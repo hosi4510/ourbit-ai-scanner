@@ -263,6 +263,56 @@ def market_structure(candles):
     return "ترکیبی/رنج"
 
 
+
+def structure_aware_targets(candles, entry, side, risk, atr_value):
+    """Set targets using nearby 15m swing levels, with ATR/R fallback."""
+    fallback1 = entry + 2 * risk if side == "LONG" else entry - 2 * risk
+    fallback2 = entry + 3 * risk if side == "LONG" else entry - 3 * risk
+    if risk <= 0 or atr_value <= 0 or len(candles) < 12:
+        return fallback1, fallback2, "ATR/R fallback"
+
+    sample = candles[-80:]
+    highs, lows = [], []
+    # Simple confirmed 5-candle pivots; last two candles are not used as pivots.
+    for i in range(2, len(sample) - 2):
+        high = sample[i]["high"]
+        low = sample[i]["low"]
+        if high >= max(x["high"] for x in sample[i-2:i+3]):
+            highs.append(high)
+        if low <= min(x["low"] for x in sample[i-2:i+3]):
+            lows.append(low)
+
+    levels = highs if side == "LONG" else lows
+    direction = 1 if side == "LONG" else -1
+    # Ignore nearby levels that cannot offer at least 1.2R after a small buffer.
+    min_distance = 1.2 * risk
+    buffer = 0.15 * atr_value
+    candidates = sorted(
+        [x for x in levels if direction * (x - entry) >= min_distance + buffer],
+        key=lambda x: direction * (x - entry)
+    )
+
+    if not candidates:
+        return fallback1, fallback2, "ATR/R fallback (no useful swing level)"
+
+    nearest = candidates[0]
+    before_level = nearest - direction * buffer
+    tp1 = min(fallback1, before_level) if side == "LONG" else max(fallback1, before_level)
+    # Keep TP1 at least 1.2R away; otherwise use the ATR fallback.
+    if direction * (tp1 - entry) < min_distance:
+        tp1 = fallback1
+
+    farther = [x for x in candidates[1:] if direction * (x - tp1) >= 0.5 * risk]
+    if farther:
+        tp2_candidate = farther[0] - direction * buffer
+        tp2 = min(fallback2, tp2_candidate) if side == "LONG" else max(fallback2, tp2_candidate)
+    else:
+        tp2 = fallback2
+
+    if direction * (tp2 - tp1) < 0.5 * risk:
+        tp2 = fallback2
+    return tp1, tp2, "15m swing levels + ATR/R"
+
 def optional_market_data(symbol):
     result = {"depth_imbalance": None, "trade_imbalance": None, "funding_rate": None}
     # Public OURBIT contract endpoints listed in its V1 API collection.
@@ -404,8 +454,7 @@ def analyze(symbol):
     entry = get_live_price(symbol)
     risk = 1.5 * current_atr
     stop = entry - risk if side == "LONG" else entry + risk
-    tp1 = entry + 2 * risk if side == "LONG" else entry - 2 * risk
-    tp2 = entry + 3 * risk if side == "LONG" else entry - 3 * risk
+    tp1, tp2, target_basis = structure_aware_targets(m15, entry, side, risk, current_atr)
 
     # Risk-based sizing. Fees, slippage and maintenance margin are estimates,
     # not confirmed contract-specific OURBIT values.
@@ -486,7 +535,7 @@ def analyze(symbol):
 
     return {
         "symbol": symbol, "side": side, "entry": entry, "stop": stop,
-        "tp1": tp1, "tp2": tp2, "rsi": current_rsi,
+        "tp1": tp1, "tp2": tp2, "target_basis": target_basis, "rsi": current_rsi,
         "adx": current_adx, "vwap": current_vwap, "structure": structure,
         "depth_imbalance": flow["depth_imbalance"],
         "trade_imbalance": flow["trade_imbalance"],
@@ -523,7 +572,8 @@ def format_signal(signal):
         f"ورود مرجع: {signal['entry']:.8g}\n"
         f"حد ضرر: {signal['stop']:.8g}\n"
         f"هدف ۱ (2R): {signal['tp1']:.8g}\n"
-        f"هدف ۲ (3R): {signal['tp2']:.8g}\n"
+        f"هدف ۲: {signal['tp2']:.8g}\n"
+        f"مبنای اهداف: {signal.get('target_basis', 'ATR/R')}\n"
         f"اهرم پیشنهادی: {signal['leverage']}x (تخمینی)\n"
         f"حجم اسمی پوزیشن: {signal['notional']:.2f} USDT\n"
         f"مارجین تخمینی: {signal['margin']:.2f} USDT (Isolated)\n"
