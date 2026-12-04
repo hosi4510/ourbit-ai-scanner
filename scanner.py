@@ -282,6 +282,19 @@ def format_signal(signal):
 
 
 def main():
+    if os.getenv("SAMPLE_SIGNAL_TEST", "false").lower() == "true":
+        send_telegram(
+            "⚠️ سیگنال کاملاً آزمایشی، غیرواقعی و فقط برای تست قالب پیام\n"
+            "OURBIT | DEMO_USDT | #LONG\n"
+            "ورود مرجع: 1.0000 (ساختگی)\n"
+            "حد ضرر: 0.9850 (ساختگی)\n"
+            "هدف ۱ (2R): 1.0300 (ساختگی)\n"
+            "هدف ۲ (3R): 1.0450 (ساختگی)\n"
+            "RSI 15m: 58.0 (نمونه)\n"
+            "این پیام سیگنال بازار نیست. هیچ سفارش یا معامله‌ای انجام نشده است."
+        )
+        logging.info("Sample signal test sent. Market scan skipped.")
+        return
     if TELEGRAM_TEST_ONLY:
         send_telegram("OURBIT Scanner: اتصال تلگرام با موفقیت آزمایش شد. ارسال سیگنال و معامله خودکار در این تست غیرفعال است.")
         logging.info("Telegram connection test sent successfully. Scanner did not run.")
