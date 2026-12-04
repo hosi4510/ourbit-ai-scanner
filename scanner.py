@@ -51,6 +51,15 @@ def as_rows(payload):
         for key in ("list", "rows", "ticker", "items"):
             if isinstance(value.get(key), list):
                 return value[key]
+        # OURBIT futures K-line endpoint can return parallel arrays.
+        columns = ("time", "open", "high", "low", "close", "vol")
+        if all(isinstance(value.get(key), list) for key in columns):
+            size = min((len(value[key]) for key in columns), default=0)
+            return [
+                [value["time"][i], value["open"][i], value["high"][i],
+                 value["low"][i], value["close"][i], value["vol"][i]]
+                for i in range(size)
+            ]
     raise ValueError(f"Unknown OURBIT response shape: {str(payload)[:500]}")
 
 
@@ -112,8 +121,26 @@ def get_candles(symbol, interval, count):
     end_ms = int(time.time() * 1000)
     start_ms = end_ms - interval_ms * (count + 5)
     path = f"/api/v1/contract/kline/{quote(symbol, safe='')}"
-    payload = api_get(path, {"interval": interval, "start": start_ms, "end": end_ms})
-    rows = as_rows(payload)
+    # Try the documented millisecond range first, then the endpoint's default
+    # recent candles, then seconds-based timestamps for API variants.
+    attempts = [
+        {"interval": interval, "start": start_ms, "end": end_ms},
+        {"interval": interval},
+        {"interval": interval, "start": start_ms // 1000, "end": end_ms // 1000},
+    ]
+    rows = []
+    last_shape = None
+    for params in attempts:
+        payload = api_get(path, params)
+        try:
+            rows = as_rows(payload)
+        except ValueError as exc:
+            last_shape = str(exc)
+            continue
+        if rows:
+            break
+    if not rows:
+        raise ValueError(f"OURBIT returned no {interval} candles for {symbol}; response shape={last_shape or 'parallel arrays empty'}")
     candles = [normalize_candle(row) for row in rows]
     candles = [c for c in candles if c["time"] > 0 and c["close"] > 0 and c["high"] >= c["low"]]
     candles.sort(key=lambda c: c["time"])
