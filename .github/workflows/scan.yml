@@ -8,6 +8,11 @@ on:
         required: false
         type: boolean
         default: false
+      sample_signal_test:
+        description: 'Send one clearly labeled fake signal example only'
+        required: false
+        type: boolean
+        default: false
   schedule:
     - cron: "*/15 * * * *"
 
@@ -41,6 +46,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           ENABLE_SIGNALS: "true"
           TELEGRAM_TEST_ONLY: ${{ inputs.telegram_test }}
+          SAMPLE_SIGNAL_TEST: ${{ inputs.sample_signal_test }}
           MAX_SYMBOLS_PER_RUN: "100"
         run: python scanner.py
 
