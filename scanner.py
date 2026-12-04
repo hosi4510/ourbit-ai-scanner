@@ -317,6 +317,29 @@ def optional_market_data(symbol):
     return result
 
 
+BTC_BIAS_CACHE = None
+
+
+def btc_market_bias():
+    global BTC_BIAS_CACHE
+    if BTC_BIAS_CACHE is not None:
+        return BTC_BIAS_CACHE
+    try:
+        candles = get_candles("BTC_USDT", "Hour4", 220)
+        closes = [c["close"] for c in candles]
+        fast, slow = ema(closes, 50), ema(closes, 200)
+        if closes[-1] > fast > slow:
+            BTC_BIAS_CACHE = "صعودی"
+        elif closes[-1] < fast < slow:
+            BTC_BIAS_CACHE = "نزولی"
+        else:
+            BTC_BIAS_CACHE = "خنثی"
+    except Exception as exc:
+        logging.info("BTC context unavailable: %s", exc)
+        BTC_BIAS_CACHE = "ناموجود"
+    return BTC_BIAS_CACHE
+
+
 def analyze(symbol):
     # Multi-timeframe trend + conservative 15m breakout confirmation.
     h4 = get_candles(symbol, "Hour4", 220)
@@ -412,6 +435,8 @@ def analyze(symbol):
         return None
 
     flow = optional_market_data(symbol)
+    btc_bias = btc_market_bias()
+    atr_pct = current_atr / entry if entry > 0 else 0.0
     score = 50
     reasons = []
     if (side == "LONG" and entry > current_vwap) or (side == "SHORT" and entry < current_vwap):
@@ -438,6 +463,15 @@ def analyze(symbol):
         if crowded:
             score -= 5
             reasons.append("هشدار ازدحام فاندینگ")
+    if (side == "LONG" and btc_bias == "صعودی") or (side == "SHORT" and btc_bias == "نزولی"):
+        score += 7
+        reasons.append("جهت بیت‌کوین هم‌سو")
+    elif btc_bias in ("صعودی", "نزولی") and btc_bias != ("صعودی" if side == "LONG" else "نزولی"):
+        score -= 5
+        reasons.append("جهت بیت‌کوین مخالف")
+    if atr_pct >= 0.03:
+        score -= 5
+        reasons.append("نوسان بسیار بالا")
     score = max(0, min(100, score))
 
     return {
@@ -447,6 +481,7 @@ def analyze(symbol):
         "depth_imbalance": flow["depth_imbalance"],
         "trade_imbalance": flow["trade_imbalance"],
         "funding_rate": flow["funding_rate"],
+        "btc_bias": btc_bias, "atr_pct": atr_pct,
         "quality_score": score, "reasons": reasons,
         "risk_budget": risk_budget, "notional": notional, "margin": margin,
         "leverage": leverage, "estimated_total_loss": estimated_total_loss,
@@ -490,6 +525,7 @@ def format_signal(signal):
         f"عدم‌تعادل دفتر سفارش: {signal['depth_imbalance'] if signal['depth_imbalance'] is not None else 'ناموجود'}\n"
         f"عدم‌تعادل معاملات: {signal['trade_imbalance'] if signal['trade_imbalance'] is not None else 'ناموجود'}\n"
         f"Funding: {signal['funding_rate'] if signal['funding_rate'] is not None else 'ناموجود'}\n"
+        f"جهت BTC چهار‌ساعته: {signal['btc_bias']} | ATR٪: {signal['atr_pct']*100:.2f}\n"
         f"دلایل تقویت: {', '.join(signal['reasons']) if signal['reasons'] else 'تأیید اضافه ثبت نشد'}\n"
         f"RSI 15m: {signal['rsi']:.1f}\n"
         "هشدار: کارمزد/لغزش و لیکوییدشدن تخمینی‌اند؛ اهرم و مارجین واقعی را در OURBIT بررسی کن. سفارش خودکار غیرفعال است."
