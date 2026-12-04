@@ -366,27 +366,35 @@ def analyze(symbol):
     if current_atr <= 0 or avg_volume <= 0:
         return None
 
-    # Require aligned trends and a non-flat 4H EMA50.
-    ema4_rising = e4_50 > ema(c4[:-5], 50)
-    ema4_falling = e4_50 < ema(c4[:-5], 50)
-    bullish = c4[-1] > e4_50 > e4_200 and ema4_rising and e1_20 > e1_50
-    bearish = c4[-1] < e4_50 < e4_200 and ema4_falling and e1_20 < e1_50
-
-    # Demand a decisive close beyond the prior candle with stronger volume.
-    volume_ok = current["volume"] >= avg_volume * 1.2
+    # Normalized setup filters:
+    # 4H direction is the main bias; EMA200 and 1H alignment are confirmations,
+    # not mandatory gates. This avoids requiring every indicator to agree.
+    ema4_prior = ema(c4[:-5], 50)
+    ema4_rising = e4_50 > ema4_prior
+    ema4_falling = e4_50 < ema4_prior
+    bullish = c4[-1] > e4_50 and (ema4_rising or c1[-1] > e1_50)
+    bearish = c4[-1] < e4_50 and (ema4_falling or c1[-1] < e1_50)
+    # Accept either a prior-candle breakout or a modest pullback/reclaim.
+    volume_ok = current["volume"] >= avg_volume * 0.90
     long_breakout = current["close"] > previous["high"]
     short_breakout = current["close"] < previous["low"]
-    # Avoid chasing a candle already stretched far from its 15m mean.
-    not_overextended = abs(current["close"] - e15_20) <= 1.5 * current_atr
+    long_reclaim = (current["close"] > current["open"] and
+                    current["close"] > e15_20 and
+                    current["low"] <= e15_20 + 0.35 * current_atr)
+    short_reclaim = (current["close"] < current["open"] and
+                     current["close"] < e15_20 and
+                     current["high"] >= e15_20 - 0.35 * current_atr)
+    # Permit normal volatility around the 15m mean; reject only extended moves.
+    not_overextended = abs(current["close"] - e15_20) <= 2.0 * current_atr
 
     side = None
     if (bullish and current["close"] > e15_20 and
-            50 <= current_rsi <= 70 and long_breakout and
-            volume_ok and not_overextended):
+            42 <= current_rsi <= 75 and
+            (long_breakout or long_reclaim) and volume_ok and not_overextended):
         side = "LONG"
     elif (bearish and current["close"] < e15_20 and
-            30 <= current_rsi <= 50 and short_breakout and
-            volume_ok and not_overextended):
+            25 <= current_rsi <= 58 and
+            (short_breakout or short_reclaim) and volume_ok and not_overextended):
         side = "SHORT"
     if not side:
         return None
@@ -418,15 +426,17 @@ def analyze(symbol):
     if required_liq_distance <= 0:
         return None
     safe_max_leverage = math.floor(1.0 / required_liq_distance)
-    if safe_max_leverage < MIN_LEVERAGE or leverage_needed > safe_max_leverage:
+    # Keep the leverage/liquidation guard, but do not reject a setup solely
+    # because the rough estimate is slightly below the configured minimum.
+    # In that case use the estimated safe cap and label the estimate clearly.
+    if safe_max_leverage < MIN_LEVERAGE:
         logging.info(
-            "%s rejected: leverage/margin safety check failed (needed=%sx, "
-            "estimated_safe_max=%sx, stop=%.3f%%)",
-            symbol, leverage_needed, safe_max_leverage, stop_pct * 100
+            "%s rejected: estimated liquidation buffer is below minimum leverage "
+            "safety (safe_max=%sx, stop=%.3f%%)",
+            symbol, safe_max_leverage, stop_pct * 100
         )
         return None
-
-    leverage = leverage_needed
+    leverage = min(leverage_needed, safe_max_leverage)
     margin = notional / leverage
     estimated_stop_loss = notional * stop_pct
     estimated_cost = notional * total_cost_rate
