@@ -14,6 +14,7 @@ BASE_URL = os.getenv("OURBIT_BASE_URL", "https://futures.ourbit.com").rstrip("/"
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "605619534")
 ENABLE_SIGNALS = os.getenv("ENABLE_SIGNALS", "false").lower() == "true"
+TELEGRAM_TEST_ONLY = os.getenv("TELEGRAM_TEST_ONLY", "false").lower() == "true"
 MAX_SYMBOLS = int(os.getenv("MAX_SYMBOLS_PER_RUN", "500"))
 MIN_QUOTE_VOLUME = float(os.getenv("MIN_QUOTE_VOLUME_USDT", "100000"))
 STATE_FILE = Path("state.json")
@@ -267,6 +268,10 @@ def format_signal(signal):
 
 
 def main():
+    if TELEGRAM_TEST_ONLY:
+        send_telegram("OURBIT Scanner: اتصال تلگرام با موفقیت آزمایش شد. ارسال سیگنال و معامله خودکار در این تست غیرفعال است.")
+        logging.info("Telegram connection test sent successfully. Scanner did not run.")
+        return
     logging.info("OURBIT scanner starting. Signals enabled=%s", ENABLE_SIGNALS)
     tickers = load_tickers()
     logging.info("Loaded %d USDT contracts.", len(tickers))
