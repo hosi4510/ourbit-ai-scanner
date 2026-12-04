@@ -17,6 +17,13 @@ ENABLE_SIGNALS = os.getenv("ENABLE_SIGNALS", "false").lower() == "true"
 TELEGRAM_TEST_ONLY = os.getenv("TELEGRAM_TEST_ONLY", "false").lower() == "true"
 MAX_SYMBOLS = int(os.getenv("MAX_SYMBOLS_PER_RUN", "500"))
 MIN_QUOTE_VOLUME = float(os.getenv("MIN_QUOTE_VOLUME_USDT", "100000"))
+ACCOUNT_EQUITY = float(os.getenv("ACCOUNT_EQUITY_USDT", "30"))
+RISK_PERCENT = float(os.getenv("RISK_PERCENT", "1.5"))
+MIN_LEVERAGE = int(os.getenv("MIN_LEVERAGE", "10"))
+MAX_MARGIN_FRACTION = float(os.getenv("MAX_MARGIN_FRACTION", "0.20"))
+EST_ROUND_TRIP_COST = float(os.getenv("EST_ROUND_TRIP_COST", "0.0015"))
+EST_MAINTENANCE_MARGIN = float(os.getenv("EST_MAINTENANCE_MARGIN", "0.005"))
+LIQUIDATION_BUFFER_MULTIPLIER = float(os.getenv("LIQUIDATION_BUFFER_MULTIPLIER", "1.5"))
 STATE_FILE = Path("state.json")
 TIMEOUT = 20
 
@@ -261,9 +268,48 @@ def analyze(symbol):
     stop = entry - risk if side == "LONG" else entry + risk
     tp1 = entry + 2 * risk if side == "LONG" else entry - 2 * risk
     tp2 = entry + 3 * risk if side == "LONG" else entry - 3 * risk
+
+    # Risk-based sizing. Fees, slippage and maintenance margin are estimates,
+    # not confirmed contract-specific OURBIT values.
+    risk_budget = ACCOUNT_EQUITY * (RISK_PERCENT / 100.0)
+    stop_pct = abs(entry - stop) / entry
+    total_cost_rate = EST_ROUND_TRIP_COST
+    effective_risk_rate = stop_pct + total_cost_rate
+    if risk_budget <= 0 or stop_pct <= 0 or effective_risk_rate <= 0:
+        return None
+
+    notional = risk_budget / effective_risk_rate
+    max_margin = ACCOUNT_EQUITY * MAX_MARGIN_FRACTION
+    leverage_needed = max(MIN_LEVERAGE, math.ceil(notional / max_margin))
+
+    # Approximate liquidation-distance screen; verify actual liquidation price in OURBIT.
+    required_liq_distance = (stop_pct * LIQUIDATION_BUFFER_MULTIPLIER
+                             + EST_MAINTENANCE_MARGIN + total_cost_rate)
+    if required_liq_distance <= 0:
+        return None
+    safe_max_leverage = math.floor(1.0 / required_liq_distance)
+    if safe_max_leverage < MIN_LEVERAGE or leverage_needed > safe_max_leverage:
+        logging.info(
+            "%s rejected: leverage/margin safety check failed (needed=%sx, "
+            "estimated_safe_max=%sx, stop=%.3f%%)",
+            symbol, leverage_needed, safe_max_leverage, stop_pct * 100
+        )
+        return None
+
+    leverage = leverage_needed
+    margin = notional / leverage
+    estimated_stop_loss = notional * stop_pct
+    estimated_cost = notional * total_cost_rate
+    estimated_total_loss = estimated_stop_loss + estimated_cost
+    if margin > max_margin * 1.001:
+        return None
+
     return {
         "symbol": symbol, "side": side, "entry": entry, "stop": stop,
         "tp1": tp1, "tp2": tp2, "rsi": current_rsi,
+        "risk_budget": risk_budget, "notional": notional, "margin": margin,
+        "leverage": leverage, "estimated_total_loss": estimated_total_loss,
+        "safe_max_leverage_est": safe_max_leverage,
         "candle_time": current["time"], "created_at": datetime.now(timezone.utc).isoformat()
     }
 
@@ -292,8 +338,13 @@ def format_signal(signal):
         f"حد ضرر: {signal['stop']:.8g}\n"
         f"هدف ۱ (2R): {signal['tp1']:.8g}\n"
         f"هدف ۲ (3R): {signal['tp2']:.8g}\n"
+        f"اهرم پیشنهادی: {signal['leverage']}x (تخمینی)\\n"
+        f"حجم اسمی پوزیشن: {signal['notional']:.2f} USDT\\n"
+        f"مارجین تخمینی: {signal['margin']:.2f} USDT (Isolated)\\n"
+        f"ریسک هدف: {signal['risk_budget']:.2f} USDT | زیان با هزینه تخمینی: {signal['estimated_total_loss']:.2f} USDT\\n"
+        f"حد امن تخمینی اهرم: {signal['safe_max_leverage_est']}x\\n"
         f"RSI 15m: {signal['rsi']:.1f}\n"
-        "هشدار آزمایشی است؛ قبل از هر تصمیم، قیمت و حدضرر را در صرافی بررسی کن. سفارش خودکار غیرفعال است."
+        "هشدار: کارمزد/لغزش و لیکوییدشدن تخمینی‌اند؛ اهرم و مارجین واقعی را در OURBIT بررسی کن. سفارش خودکار غیرفعال است."
     )
 
 
