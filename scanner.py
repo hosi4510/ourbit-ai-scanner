@@ -213,6 +213,110 @@ def atr(candles, period=14):
     return sum(trs[-period:]) / min(period, len(trs)) if trs else 0.0
 
 
+
+def adx(candles, period=14):
+    if len(candles) < period * 2 + 1:
+        return float("nan")
+    plus_dm, minus_dm, tr_values = [], [], []
+    for prev, cur in zip(candles[:-1], candles[1:]):
+        up = cur["high"] - prev["high"]
+        down = prev["low"] - cur["low"]
+        plus_dm.append(up if up > down and up > 0 else 0.0)
+        minus_dm.append(down if down > up and down > 0 else 0.0)
+        tr_values.append(max(cur["high"] - cur["low"],
+                             abs(cur["high"] - prev["close"]),
+                             abs(cur["low"] - prev["close"])))
+    dx = []
+    for i in range(period, len(tr_values) + 1):
+        tr_sum = sum(tr_values[i-period:i])
+        if tr_sum <= 0:
+            continue
+        pdi = 100 * sum(plus_dm[i-period:i]) / tr_sum
+        mdi = 100 * sum(minus_dm[i-period:i]) / tr_sum
+        denom = pdi + mdi
+        dx.append(100 * abs(pdi - mdi) / denom if denom else 0.0)
+    return sum(dx[-period:]) / len(dx[-period:]) if dx else float("nan")
+
+
+def rolling_vwap(candles):
+    sample = candles[-48:]
+    total_volume = sum(max(0.0, c["volume"]) for c in sample)
+    if total_volume <= 0:
+        return float("nan")
+    return sum(((c["high"] + c["low"] + c["close"]) / 3) * c["volume"]
+               for c in sample) / total_volume
+
+
+def market_structure(candles):
+    if len(candles) < 12:
+        return "نامشخص"
+    recent = candles[-6:]
+    prior = candles[-12:-6]
+    hh = max(c["high"] for c in recent) > max(c["high"] for c in prior)
+    hl = min(c["low"] for c in recent) > min(c["low"] for c in prior)
+    lh = max(c["high"] for c in recent) < max(c["high"] for c in prior)
+    ll = min(c["low"] for c in recent) < min(c["low"] for c in prior)
+    if hh and hl:
+        return "سقف و کف بالاتر"
+    if lh and ll:
+        return "سقف و کف پایین‌تر"
+    return "ترکیبی/رنج"
+
+
+def optional_market_data(symbol):
+    result = {"depth_imbalance": None, "trade_imbalance": None, "funding_rate": None}
+    # Public OURBIT contract endpoints listed in its V1 API collection.
+    try:
+        payload = api_get(f"/api/v1/contract/depth_commits/{quote(symbol, safe='')}/20")
+        data = unwrap(payload)
+        if isinstance(data, dict):
+            bids = get_any(data, ("bids", "bid", "buy"))
+            asks = get_any(data, ("asks", "ask", "sell"))
+            def depth_qty(levels):
+                total = 0.0
+                if isinstance(levels, list):
+                    for level in levels[:20]:
+                        if isinstance(level, dict):
+                            total += number(get_any(level, ("quantity", "qty", "vol", "amount", "size")))
+                        elif isinstance(level, (list, tuple)) and len(level) >= 2:
+                            total += number(level[1])
+                return total
+            bid_qty, ask_qty = depth_qty(bids), depth_qty(asks)
+            if bid_qty + ask_qty > 0:
+                result["depth_imbalance"] = (bid_qty - ask_qty) / (bid_qty + ask_qty)
+    except Exception as exc:
+        logging.info("%s depth data unavailable: %s", symbol, exc)
+
+    try:
+        payload = api_get(f"/api/v1/contract/deals/{quote(symbol, safe='')}")
+        rows = as_rows(payload)
+        buy_qty = sell_qty = 0.0
+        for row in rows[-100:]:
+            side = str(get_any(row, ("trade_type", "side", "direction", "type"), "")).upper()
+            qty = number(get_any(row, ("trade_quantity", "quantity", "qty", "vol", "amount")))
+            if side in ("BID", "BUY", "B"):
+                buy_qty += qty
+            elif side in ("ASK", "SELL", "S"):
+                sell_qty += qty
+        if buy_qty + sell_qty > 0:
+            result["trade_imbalance"] = (buy_qty - sell_qty) / (buy_qty + sell_qty)
+    except Exception as exc:
+        logging.info("%s trade-flow data unavailable: %s", symbol, exc)
+
+    try:
+        payload = api_get("/api/v1/contract/funding_rate/history", {
+            "symbol": symbol, "page_num": 1, "page_size": 5
+        })
+        rows = as_rows(payload)
+        rates = [number(get_any(row, ("funding_rate", "fundingRate", "rate", "settle_rate")))
+                 for row in rows if isinstance(row, dict)]
+        if rates:
+            result["funding_rate"] = rates[0]
+    except Exception as exc:
+        logging.info("%s funding data unavailable: %s", symbol, exc)
+    return result
+
+
 def analyze(symbol):
     # Multi-timeframe trend + conservative 15m breakout confirmation.
     h4 = get_candles(symbol, "Hour4", 220)
@@ -228,6 +332,9 @@ def analyze(symbol):
     current, previous = m15[-1], m15[-2]
     current_rsi = rsi(c15)
     current_atr = atr(m15)
+    current_adx = adx(m15)
+    current_vwap = rolling_vwap(m15)
+    structure = market_structure(m15)
     avg_volume = sum(x["volume"] for x in m15[-21:-1]) / 20
 
     indicators = (e4_50, e4_200, e1_20, e1_50, e15_20, current_rsi)
@@ -304,9 +411,43 @@ def analyze(symbol):
     if margin > max_margin * 1.001:
         return None
 
+    flow = optional_market_data(symbol)
+    score = 50
+    reasons = []
+    if (side == "LONG" and entry > current_vwap) or (side == "SHORT" and entry < current_vwap):
+        score += 8
+        reasons.append("هم‌جهت با VWAP")
+    if math.isfinite(current_adx) and current_adx >= 20:
+        score += 7
+        reasons.append("قدرت روند مناسب")
+    if (side == "LONG" and structure == "سقف و کف بالاتر") or (side == "SHORT" and structure == "سقف و کف پایین‌تر"):
+        score += 10
+        reasons.append("ساختار بازار هم‌جهت")
+    if flow["depth_imbalance"] is not None:
+        aligned = flow["depth_imbalance"] > 0.08 if side == "LONG" else flow["depth_imbalance"] < -0.08
+        score += 7 if aligned else -4
+        if aligned:
+            reasons.append("عدم‌تعادل دفتر سفارش هم‌جهت")
+    if flow["trade_imbalance"] is not None:
+        aligned = flow["trade_imbalance"] > 0.08 if side == "LONG" else flow["trade_imbalance"] < -0.08
+        score += 8 if aligned else -5
+        if aligned:
+            reasons.append("جریان معاملات هم‌جهت")
+    if flow["funding_rate"] is not None:
+        crowded = flow["funding_rate"] > 0.001 if side == "LONG" else flow["funding_rate"] < -0.001
+        if crowded:
+            score -= 5
+            reasons.append("هشدار ازدحام فاندینگ")
+    score = max(0, min(100, score))
+
     return {
         "symbol": symbol, "side": side, "entry": entry, "stop": stop,
         "tp1": tp1, "tp2": tp2, "rsi": current_rsi,
+        "adx": current_adx, "vwap": current_vwap, "structure": structure,
+        "depth_imbalance": flow["depth_imbalance"],
+        "trade_imbalance": flow["trade_imbalance"],
+        "funding_rate": flow["funding_rate"],
+        "quality_score": score, "reasons": reasons,
         "risk_budget": risk_budget, "notional": notional, "margin": margin,
         "leverage": leverage, "estimated_total_loss": estimated_total_loss,
         "safe_max_leverage_est": safe_max_leverage,
@@ -343,6 +484,13 @@ def format_signal(signal):
         f"مارجین تخمینی: {signal['margin']:.2f} USDT (Isolated)\n"
         f"ریسک هدف: {signal['risk_budget']:.2f} USDT | زیان با هزینه تخمینی: {signal['estimated_total_loss']:.2f} USDT\n"
         f"حد امن تخمینی اهرم: {signal['safe_max_leverage_est']}x\n"
+        f"امتیاز کیفیت: {signal['quality_score']}/100\n"
+        f"ساختار بازار: {signal['structure']} | ADX: {signal['adx']:.1f}\n"
+        f"VWAP: {signal['vwap']:.8g}\n"
+        f"عدم‌تعادل دفتر سفارش: {signal['depth_imbalance'] if signal['depth_imbalance'] is not None else 'ناموجود'}\n"
+        f"عدم‌تعادل معاملات: {signal['trade_imbalance'] if signal['trade_imbalance'] is not None else 'ناموجود'}\n"
+        f"Funding: {signal['funding_rate'] if signal['funding_rate'] is not None else 'ناموجود'}\n"
+        f"دلایل تقویت: {', '.join(signal['reasons']) if signal['reasons'] else 'تأیید اضافه ثبت نشد'}\n"
         f"RSI 15m: {signal['rsi']:.1f}\n"
         "هشدار: کارمزد/لغزش و لیکوییدشدن تخمینی‌اند؛ اهرم و مارجین واقعی را در OURBIT بررسی کن. سفارش خودکار غیرفعال است."
     )
