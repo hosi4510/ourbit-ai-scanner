@@ -12,7 +12,7 @@ import requests
 
 BASE_URL = os.getenv("OURBIT_BASE_URL", "https://futures.ourbit.com").rstrip("/")
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
-TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "605619534")
+TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
 ENABLE_SIGNALS = os.getenv("ENABLE_SIGNALS", "false").lower() == "true"
 TELEGRAM_TEST_ONLY = os.getenv("TELEGRAM_TEST_ONLY", "false").lower() == "true"
 MAX_SYMBOLS = int(os.getenv("MAX_SYMBOLS_PER_RUN", "500"))
@@ -257,12 +257,12 @@ def send_telegram(text):
 
 def format_signal(signal):
     return (
-        f"OURBIT | {signal['symbol']} | #{signal['side']}\\n"
-        f"ورود مرجع: {signal['entry']:.8g}\\n"
-        f"حد ضرر: {signal['stop']:.8g}\\n"
-        f"هدف ۱ (2R): {signal['tp1']:.8g}\\n"
-        f"هدف ۲ (3R): {signal['tp2']:.8g}\\n"
-        f"RSI 15m: {signal['rsi']:.1f}\\n"
+        f"OURBIT | {signal['symbol']} | #{signal['side']}\n"
+        f"ورود مرجع: {signal['entry']:.8g}\n"
+        f"حد ضرر: {signal['stop']:.8g}\n"
+        f"هدف ۱ (2R): {signal['tp1']:.8g}\n"
+        f"هدف ۲ (3R): {signal['tp2']:.8g}\n"
+        f"RSI 15m: {signal['rsi']:.1f}\n"
         "هشدار آزمایشی است؛ قبل از هر تصمیم، قیمت و حدضرر را در صرافی بررسی کن. سفارش خودکار غیرفعال است."
     )
 
