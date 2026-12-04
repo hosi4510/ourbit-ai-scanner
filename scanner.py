@@ -236,19 +236,19 @@ def analyze(symbol):
     bearish = c4[-1] < e4_50 < e4_200 and ema4_falling and e1_20 < e1_50
 
     # Demand a decisive close beyond the prior candle with stronger volume.
-    volume_ok = current["volume"] >= avg_volume * 1.5
+    volume_ok = current["volume"] >= avg_volume * 1.2
     long_breakout = current["close"] > previous["high"]
     short_breakout = current["close"] < previous["low"]
     # Avoid chasing a candle already stretched far from its 15m mean.
-    not_overextended = abs(current["close"] - e15_20) <= 1.25 * current_atr
+    not_overextended = abs(current["close"] - e15_20) <= 1.5 * current_atr
 
     side = None
     if (bullish and current["close"] > e15_20 and
-            52 <= current_rsi <= 67 and long_breakout and
+            50 <= current_rsi <= 70 and long_breakout and
             volume_ok and not_overextended):
         side = "LONG"
     elif (bearish and current["close"] < e15_20 and
-            33 <= current_rsi <= 48 and short_breakout and
+            30 <= current_rsi <= 50 and short_breakout and
             volume_ok and not_overextended):
         side = "SHORT"
     if not side:
