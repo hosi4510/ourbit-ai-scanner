@@ -31,10 +31,10 @@ jobs:
       - name: Run scanner (safe mode unless ENABLE_SIGNALS=true)
         env:
           OURBIT_BASE_URL: https://futures.ourbit.com
-          TELEGRAM_BOT_TOKEN: \${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: \${{ secrets.TELEGRAM_CHAT_ID }}
-          ENABLE_SIGNALS: \${{ vars.ENABLE_SIGNALS }}
-          MAX_SYMBOLS_PER_RUN: "500"
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ENABLE_SIGNALS: ${{ vars.ENABLE_SIGNALS }}
+          MAX_SYMBOLS_PER_RUN: "20"
         run: python scanner.py
 
       - name: Save duplicate-alert state
