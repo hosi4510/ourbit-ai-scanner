@@ -95,6 +95,20 @@ def load_tickers():
     return [x for x in normalized if x["quote_volume"] >= MIN_QUOTE_VOLUME][:MAX_SYMBOLS]
 
 
+def get_live_price(symbol):
+    # Refresh the ticker snapshot only when a technical setup is found,
+    # so the entry reference is current without making one request per contract.
+    rows = as_rows(api_get("/api/v1/contract/ticker"))
+    for row in rows:
+        row_symbol = str(get_any(row, ("symbol", "contractCode", "contract_code"), "")).upper()
+        if row_symbol == symbol:
+            last = number(get_any(row, ("last", "lastPrice", "last_price", "close")))
+            if last > 0:
+                return last
+            break
+    raise ValueError(f"Could not retrieve a valid live OURBIT price for {symbol}")
+
+
 def normalize_candle(row):
     if isinstance(row, list) and len(row) >= 6:
         return {
@@ -240,7 +254,9 @@ def analyze(symbol):
     if not side:
         return None
 
-    entry = current["close"]
+    # Use OURBIT's latest ticker price as the entry reference.
+    # Recalculate SL/TP around that live entry while preserving the ATR risk distance.
+    entry = get_live_price(symbol)
     risk = 1.5 * current_atr
     stop = entry - risk if side == "LONG" else entry + risk
     tp1 = entry + 2 * risk if side == "LONG" else entry - 2 * risk
