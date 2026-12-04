@@ -39,7 +39,7 @@ jobs:
           OURBIT_BASE_URL: https://futures.ourbit.com
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          ENABLE_SIGNALS: ${{ vars.ENABLE_SIGNALS }}
+          ENABLE_SIGNALS: "true"
           TELEGRAM_TEST_ONLY: ${{ inputs.telegram_test }}
           MAX_SYMBOLS_PER_RUN: "20"
         run: python scanner.py
