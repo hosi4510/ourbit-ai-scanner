@@ -193,34 +193,49 @@ def atr(candles, period=14):
 
 
 def analyze(symbol):
-    # 220 4H bars allow a stable 200-period EMA calculation.
+    # Multi-timeframe trend + conservative 15m breakout confirmation.
     h4 = get_candles(symbol, "Hour4", 220)
     h1 = get_candles(symbol, "Min60", 80)
-    m15 = get_candles(symbol, "Min15", 40)
+    m15 = get_candles(symbol, "Min15", 60)
 
     c4 = [x["close"] for x in h4]
     c1 = [x["close"] for x in h1]
     c15 = [x["close"] for x in m15]
     e4_50, e4_200 = ema(c4, 50), ema(c4, 200)
     e1_20, e1_50 = ema(c1, 20), ema(c1, 50)
+    e15_20 = ema(c15, 20)
     current, previous = m15[-1], m15[-2]
     current_rsi = rsi(c15)
     current_atr = atr(m15)
     avg_volume = sum(x["volume"] for x in m15[-21:-1]) / 20
 
-    if not all(math.isfinite(x) for x in (e4_50, e4_200, e1_20, e1_50, current_rsi)):
+    indicators = (e4_50, e4_200, e1_20, e1_50, e15_20, current_rsi)
+    if not all(math.isfinite(x) for x in indicators):
         return None
     if current_atr <= 0 or avg_volume <= 0:
         return None
 
-    bullish = c4[-1] > e4_50 > e4_200 and e1_20 > e1_50
-    bearish = c4[-1] < e4_50 < e4_200 and e1_20 < e1_50
-    volume_ok = current["volume"] > avg_volume * 1.15
+    # Require aligned trends and a non-flat 4H EMA50.
+    ema4_rising = e4_50 > ema(c4[:-5], 50)
+    ema4_falling = e4_50 < ema(c4[:-5], 50)
+    bullish = c4[-1] > e4_50 > e4_200 and ema4_rising and e1_20 > e1_50
+    bearish = c4[-1] < e4_50 < e4_200 and ema4_falling and e1_20 < e1_50
+
+    # Demand a decisive close beyond the prior candle with stronger volume.
+    volume_ok = current["volume"] >= avg_volume * 1.5
+    long_breakout = current["close"] > previous["high"]
+    short_breakout = current["close"] < previous["low"]
+    # Avoid chasing a candle already stretched far from its 15m mean.
+    not_overextended = abs(current["close"] - e15_20) <= 1.25 * current_atr
 
     side = None
-    if bullish and 50 <= current_rsi <= 68 and current["close"] > previous["high"] and volume_ok:
+    if (bullish and current["close"] > e15_20 and
+            52 <= current_rsi <= 67 and long_breakout and
+            volume_ok and not_overextended):
         side = "LONG"
-    elif bearish and 32 <= current_rsi <= 50 and current["close"] < previous["low"] and volume_ok:
+    elif (bearish and current["close"] < e15_20 and
+            33 <= current_rsi <= 48 and short_breakout and
+            volume_ok and not_overextended):
         side = "SHORT"
     if not side:
         return None
@@ -235,7 +250,6 @@ def analyze(symbol):
         "tp1": tp1, "tp2": tp2, "rsi": current_rsi,
         "candle_time": current["time"], "created_at": datetime.now(timezone.utc).isoformat()
     }
-
 
 def load_state():
     try:
