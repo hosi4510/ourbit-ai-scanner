@@ -1,4 +1,4 @@
-name: Temporary Scanner Syntax Validation
+name: Temporary Scanner and Contract Universe Validation
 
 on:
   push:
@@ -17,3 +17,27 @@ jobs:
           python-version: "3.12"
       - name: Compile scanner
         run: python -m py_compile scanner.py
+      - name: Diagnose contract detail universe
+        run: |
+          python - <<'PY'
+          import collections, json, requests
+          url = "https://futures.ourbit.com/api/v1/contract/detail"
+          payload = requests.get(url, timeout=20).json()
+          rows = payload.get("data", [])
+          print("DETAIL_TOTAL", len(rows))
+          for field in ("futureType", "type", "state", "quoteCoin", "settleCoin", "isHidden", "automaticDelivery"):
+              c = collections.Counter(str(x.get(field)) for x in rows)
+              print("FIELD_COUNTS", field, json.dumps(c.most_common(30)))
+          tests = {
+              "quote_USDT": lambda x: x.get("quoteCoin") == "USDT",
+              "quote_and_settle_USDT": lambda x: x.get("quoteCoin") == "USDT" and x.get("settleCoin") == "USDT",
+              "futureType_1_quote_settle_USDT": lambda x: x.get("futureType") == 1 and x.get("quoteCoin") == "USDT" and x.get("settleCoin") == "USDT",
+              "futureType_1_type_1_quote_settle_USDT": lambda x: x.get("futureType") == 1 and x.get("type") == 1 and x.get("quoteCoin") == "USDT" and x.get("settleCoin") == "USDT",
+              "active_not_hidden_quote_settle_USDT": lambda x: x.get("state") == 0 and not x.get("isHidden") and x.get("quoteCoin") == "USDT" and x.get("settleCoin") == "USDT",
+          }
+          for name, predicate in tests.items():
+              selected = [x for x in rows if predicate(x)]
+              print("FILTER_COUNT", name, len(selected))
+              print("FILTER_SAMPLE", name, [x.get("symbol") for x in selected[:100]])
+          print("SPECIAL_SAMPLES", json.dumps([x for x in rows if x.get("symbol") in {"SILVER_USDT","XAU_USDT","BRENTOIL_USDT","SPX500_USDT","SPY_USDT","MSFT_USDT","BTC_USDT"}], ensure_ascii=False))
+          PY
