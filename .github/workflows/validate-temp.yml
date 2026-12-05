@@ -19,6 +19,21 @@ jobs:
         run: pip install requests
       - name: Compile scanner
         run: python -m py_compile scanner.py
+      - name: Exercise scanner crypto universe loader
+        env:
+          OURBIT_BASE_URL: https://futures.ourbit.com
+        run: |
+          python - <<'PY'
+          import scanner
+          contracts = scanner.load_crypto_contracts()
+          tickers = scanner.load_tickers()
+          print("ACTUAL_LOADER_CONTRACTS", len(contracts))
+          print("ACTUAL_LOADER_TICKERS", len(tickers))
+          print("ACTUAL_LOADER_SAMPLE", [x["symbol"] for x in tickers[:100]])
+          assert len(contracts) > 8, "Crypto universe unexpectedly limited to eight contracts"
+          assert len(tickers) > 8, "Ticker matching unexpectedly limited to eight contracts"
+          assert all(x["symbol"].endswith("_USDT") for x in tickers)
+          PY
       - name: Diagnose contract detail universe
         run: |
           python - <<'PY'
