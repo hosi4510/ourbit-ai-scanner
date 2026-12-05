@@ -1,0 +1,31 @@
+name: OURBIT Telegram Sample Signal Test
+
+on:
+  push:
+    branches:
+      - test/telegram-sample-signal
+
+permissions:
+  contents: read
+
+jobs:
+  send-sample:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Validate scanner syntax
+        run: python -m py_compile scanner.py
+      - name: Send clearly labeled sample message only
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ENABLE_SIGNALS: "false"
+          SAMPLE_SIGNAL_TEST: "true"
+        run: python scanner.py
