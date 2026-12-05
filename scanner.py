@@ -1044,7 +1044,7 @@ def update_signal_outcomes(performance):
                         + ("توجه: هدف اول قبلاً ثبت شده بود.\n" if item.get("tp1_hit") else "")
                         + "این پیام بر اساس کندل ۱۵ دقیقه‌ای است؛ زمان دقیق برخورد مشخص نیست."
                     )
-                elif result in ("AMBIGUOUS_SL_TP_SAME_CANDLE", "TP1_THEN_AMBIGUOUS_SL_TP2_SAME_CANDLE"):
+                elif result in ("AMBIGUOUS_SL_TP_SAME_CANDLE", "TP1_THEN_AMBIGUOUS_SL_TP2_SAME_CANDLE", "AMBIGUOUS_SL_TP_SAME_1M_CANDLE", "AMBIGUOUS_SL_TP2_SAME_1M_CANDLE"):
                     send_telegram(
                         f"\u26a0\ufe0f نتیجه مبهم | {item['symbol']} #{item['side']}\n"
                         "در یک کندل ۱۵ دقیقه‌ای هم حد سود و هم حد ضرر لمس شده‌اند؛ ترتیب برخورد قابل تشخیص نیست."
