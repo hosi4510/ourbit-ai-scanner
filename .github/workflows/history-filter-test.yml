@@ -1,0 +1,30 @@
+name: OURBIT History Filter Dry Test
+
+on:
+  push:
+    branches:
+      - feature/performance-aware-signal-gates
+
+permissions:
+  contents: read
+
+jobs:
+  dry-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Validate syntax
+        run: python -m py_compile scanner.py
+      - name: Run limited dry scan
+        env:
+          OURBIT_BASE_URL: https://futures.ourbit.com
+          ENABLE_SIGNALS: "false"
+          MAX_SYMBOLS_PER_RUN: "30"
+          MAX_ENTRY_DRIFT_ATR: "0.75"
+          RISK_PERCENT: "1.0"
+        run: python scanner.py
