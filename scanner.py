@@ -88,17 +88,48 @@ def get_any(row, keys, default=None):
     return default
 
 
+def load_crypto_base_assets():
+    """Load OURBIT's supported contract currencies to exclude equity/index-style symbols."""
+    payload = api_get("/api/v1/contract/support_currencies")
+    value = unwrap(payload)
+    if isinstance(value, dict):
+        for key in ("currencies", "currencyList", "coins", "list", "rows", "items"):
+            if isinstance(value.get(key), list):
+                value = value[key]
+                break
+    if not isinstance(value, list):
+        raise ValueError("Could not parse OURBIT supported-currencies response; refusing to scan.")
+
+    assets = set()
+    for item in value:
+        if isinstance(item, str):
+            asset = item
+        elif isinstance(item, dict):
+            asset = get_any(item, ("currency", "coin", "symbol", "currencyCode", "code"), "")
+        else:
+            continue
+        asset = str(asset).upper().strip()
+        if asset and "_" not in asset and asset != "USDT":
+            assets.add(asset)
+    if not assets:
+        raise ValueError("OURBIT supported-currencies list was empty or unrecognized; refusing to scan.")
+    logging.info("Loaded %d supported crypto base assets from OURBIT.", len(assets))
+    return assets
+
+
 def load_tickers():
     rows = as_rows(api_get("/api/v1/contract/ticker"))
+    crypto_assets = load_crypto_base_assets()
     normalized = []
     for row in rows:
         symbol = str(get_any(row, ("symbol", "contractCode", "contract_code"), "")).upper()
         last = number(get_any(row, ("last", "lastPrice", "last_price", "close")))
         quote_volume = number(get_any(row, ("amount", "turnover", "quoteVolume", "quote_volume", "amount24")))
-        if symbol.endswith("_USDT") and last > 0:
+        base_asset = symbol[:-5] if symbol.endswith("_USDT") else ""
+        if base_asset in crypto_assets and last > 0:
             normalized.append({"symbol": symbol, "last": last, "quote_volume": quote_volume})
     if not normalized:
-        raise ValueError("Ticker response parsed but no *_USDT contracts were found; refusing to scan.")
+        raise ValueError("No USDT contracts matched OURBIT's supported crypto currencies; refusing to scan.")
     normalized.sort(key=lambda item: item["quote_volume"], reverse=True)
     return [x for x in normalized if x["quote_volume"] >= MIN_QUOTE_VOLUME][:MAX_SYMBOLS]
 
