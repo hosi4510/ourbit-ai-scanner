@@ -735,6 +735,15 @@ def analyze(symbol):
             (short_breakout or short_reclaim) and volume_ok and not_overextended):
         side = "SHORT"
     if not side:
+        logging.debug(
+            "%s no setup: bull4h=%s bear4h=%s above_ema15=%s below_ema15=%s "
+            "rsi=%.1f long_rsi_ok=%s short_rsi_ok=%s long_trigger=%s short_trigger=%s "
+            "volume_ok=%s not_overextended=%s",
+            symbol, bullish, bearish, current["close"] > e15_20, current["close"] < e15_20,
+            current_rsi, 42 <= current_rsi <= 75, 25 <= current_rsi <= 58,
+            long_breakout or long_reclaim, short_breakout or short_reclaim,
+            volume_ok, not_overextended
+        )
         return None
 
     # Use OURBIT's latest ticker price as the entry reference.
