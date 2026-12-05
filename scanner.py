@@ -25,6 +25,7 @@ EST_ROUND_TRIP_COST = float(os.getenv("EST_ROUND_TRIP_COST", "0.0015"))
 EST_MAINTENANCE_MARGIN = float(os.getenv("EST_MAINTENANCE_MARGIN", "0.005"))
 LIQUIDATION_BUFFER_MULTIPLIER = float(os.getenv("LIQUIDATION_BUFFER_MULTIPLIER", "1.5"))
 STATE_FILE = Path("state.json")
+PERFORMANCE_FILE = Path("performance.json")
 TIMEOUT = 20
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -743,6 +744,93 @@ def load_state():
         return {}
 
 
+def load_performance():
+    try:
+        data = json.loads(PERFORMANCE_FILE.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError):
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    data.setdefault("pending", [])
+    data.setdefault("closed", [])
+    if not isinstance(data["pending"], list):
+        data["pending"] = []
+    if not isinstance(data["closed"], list):
+        data["closed"] = []
+    return data
+
+
+def update_signal_outcomes(performance):
+    """Track forward outcomes from closed 15m candles; ambiguous same-candle hits are handled conservatively."""
+    still_pending = []
+    newly_closed = []
+
+    for item in performance["pending"]:
+        try:
+            candles = get_candles(item["symbol"], "Min15", 100)
+            later = [c for c in candles if c["time"] > int(item["candle_time"])]
+            result = None
+
+            for candle in later:
+                if item["side"] == "LONG":
+                    stop_hit = candle["low"] <= item["stop"]
+                    tp1_hit = candle["high"] >= item["tp1"]
+                    tp2_hit = candle["high"] >= item["tp2"]
+                else:
+                    stop_hit = candle["high"] >= item["stop"]
+                    tp1_hit = candle["low"] <= item["tp1"]
+                    tp2_hit = candle["low"] <= item["tp2"]
+
+                if not item.get("tp1_hit", False):
+                    if stop_hit and (tp1_hit or tp2_hit):
+                        result = "AMBIGUOUS_SL_TP_SAME_CANDLE"
+                        break
+                    if stop_hit:
+                        result = "SL"
+                        break
+                    if tp1_hit:
+                        item["tp1_hit"] = True
+                        item["tp1_hit_time"] = candle["time"]
+                    if tp2_hit:
+                        result = "TP2"
+                        break
+                else:
+                    if stop_hit and tp2_hit:
+                        result = "TP1_THEN_AMBIGUOUS_SL_TP2_SAME_CANDLE"
+                        break
+                    if stop_hit:
+                        result = "TP1_THEN_SL"
+                        break
+                    if tp2_hit:
+                        result = "TP2"
+                        break
+
+            created = datetime.fromisoformat(item["created_at"].replace("Z", "+00:00"))
+            if result is None and (datetime.now(timezone.utc) - created).total_seconds() >= 96 * 15 * 60:
+                result = "TP1_ONLY_EXPIRED" if item.get("tp1_hit") else "EXPIRED"
+
+            if result:
+                closed_item = dict(item)
+                closed_item["result"] = result
+                closed_item["closed_at"] = datetime.now(timezone.utc).isoformat()
+                newly_closed.append(closed_item)
+            else:
+                still_pending.append(item)
+        except Exception as exc:
+            logging.warning("Outcome tracking failed for %s: %s", item.get("symbol", "unknown"), exc)
+            still_pending.append(item)
+
+    performance["pending"] = still_pending
+    performance["closed"].extend(newly_closed)
+    performance["closed"] = performance["closed"][-500:]
+    if newly_closed:
+        counts = {}
+        for item in performance["closed"]:
+            counts[item["result"]] = counts.get(item["result"], 0) + 1
+        logging.info("Outcome tracker closed %d signals. Cumulative tracked results: %s",
+                     len(newly_closed), counts)
+
+
 def send_telegram(text):
     if not TELEGRAM_TOKEN or not TELEGRAM_CHAT_ID:
         raise RuntimeError("Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID secret.")
@@ -809,6 +897,8 @@ def main():
     tickers = load_tickers()
     logging.info("Loaded %d USDT contracts.", len(tickers))
     state = load_state()
+    performance = load_performance()
+    update_signal_outcomes(performance)
     found = 0
     for index, ticker in enumerate(tickers, start=1):
         symbol = ticker["symbol"]
@@ -824,6 +914,15 @@ def main():
             if ENABLE_SIGNALS:
                 send_telegram(format_signal(signal))
                 state[key] = signal["candle_time"]
+                performance["pending"].append({
+                    "symbol": signal["symbol"], "side": signal["side"],
+                    "entry": signal["entry"], "stop": signal["stop"],
+                    "tp1": signal["tp1"], "tp2": signal["tp2"],
+                    "candle_time": signal["candle_time"],
+                    "created_at": signal["created_at"],
+                    "quality_score": signal["quality_score"],
+                    "tp1_hit": False
+                })
             else:
                 logging.info("DRY RUN: alert suppressed for %s", symbol)
         except Exception as exc:
@@ -833,7 +932,9 @@ def main():
         time.sleep(0.12)
 
     STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
-    logging.info("Scan complete. New candidates=%d. Alerts enabled=%s", found, ENABLE_SIGNALS)
+    PERFORMANCE_FILE.write_text(json.dumps(performance, ensure_ascii=False, indent=2), encoding="utf-8")
+    logging.info("Scan complete. New candidates=%d. Alerts enabled=%s. Pending outcomes=%d. Closed outcomes=%d",
+                 found, ENABLE_SIGNALS, len(performance["pending"]), len(performance["closed"]))
 
 
 if __name__ == "__main__":
