@@ -42,4 +42,14 @@ jobs:
               print("FILTER_COUNT", name, len(selected))
               print("FILTER_SAMPLE", name, [x.get("symbol") for x in selected[:100]])
           print("SPECIAL_SAMPLES", json.dumps([x for x in rows if x.get("symbol") in {"SILVER_USDT","XAU_USDT","BRENTOIL_USDT","SPX500_USDT","SPY_USDT","MSFT_USDT","BTC_USDT"}], ensure_ascii=False))
+          plates = collections.Counter()
+          for row in rows:
+              for plate in row.get("conceptPlate") or []:
+                  plates[plate] += 1
+          print("CONCEPT_PLATES", json.dumps(plates.most_common(100)))
+          excluded = ("ob_trade_zone_commodities", "ob_trade_zone_stock_indices", "ob_trade_zone_etf", "ob_trade_zone_stock")
+          candidates = [x for x in rows if x.get("quoteCoin") == "USDT" and x.get("settleCoin") == "USDT" and not any(str(p).startswith(excluded) for p in (x.get("conceptPlate") or []))]
+          print("NO_STOCK_COMMODITY_TAG_COUNT", len(candidates))
+          print("NO_STOCK_COMMODITY_TAG_SAMPLE", [x.get("symbol") for x in candidates[:200]])
+
           PY
