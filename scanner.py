@@ -310,7 +310,8 @@ def support_resistance_analysis(candles, price, atr_value):
     """Identify clustered pivot zones, close-confirmed breaks and post-break retests."""
     empty = {"support": None, "resistance": None, "support_touches": 0,
              "resistance_touches": 0, "breakout": "بدون شکست معتبر",
-             "retest": "بدون بازآزمایی", "long_points": 0, "short_points": 0}
+             "break_level": None, "retest": "بدون بازآزمایی",
+             "long_points": 0, "short_points": 0}
     if len(candles) < 30 or atr_value <= 0 or price <= 0:
         return empty
     sample = candles[-120:]
@@ -342,6 +343,7 @@ def support_resistance_analysis(candles, price, atr_value):
     resistance, resistance_touches = min(resistance_zones, key=lambda x: x[0]) if resistance_zones else (None, 0)
     buffer = 0.15 * atr_value
     breakout, retest = "بدون شکست معتبر", "بدون بازآزمایی"
+    break_level = None
     long_points = short_points = 0
     recent = sample[-6:]
     for kind, levels in (("R", cluster(pivots["R"])), ("S", cluster(pivots["S"]))):
@@ -356,6 +358,7 @@ def support_resistance_analysis(candles, price, atr_value):
                 continue
             if kind == "R":
                 breakout = "شکست مقاومت با تثبیت کندلی"
+                break_level = level
                 long_points = max(long_points, 8)
                 for candle in recent[cross_index+1:]:
                     if candle["low"] <= level + buffer and candle["close"] > level:
@@ -364,6 +367,7 @@ def support_resistance_analysis(candles, price, atr_value):
                         break
             else:
                 breakout = "شکست حمایت با تثبیت کندلی"
+                break_level = level
                 short_points = max(short_points, 8)
                 for candle in recent[cross_index+1:]:
                     if candle["high"] >= level - buffer and candle["close"] < level:
@@ -375,12 +379,14 @@ def support_resistance_analysis(candles, price, atr_value):
         for level, _ in cluster(pivots["R"]):
             if any(x["high"] > level + buffer and x["close"] <= level for x in recent[-3:]):
                 breakout = "شکست جعلی مقاومت (سایه و برگشت)"
+                break_level = level
                 long_points -= 4
                 break
         if breakout == "بدون شکست معتبر":
             for level, _ in cluster(pivots["S"]):
                 if any(x["low"] < level - buffer and x["close"] >= level for x in recent[-3:]):
                     breakout = "شکست جعلی حمایت (سایه و برگشت)"
+                    break_level = level
                     short_points -= 4
                     break
     if support is not None and abs(price - support) <= 0.75 * atr_value:
@@ -389,8 +395,8 @@ def support_resistance_analysis(candles, price, atr_value):
         short_points += 2
     return {"support": support, "resistance": resistance,
             "support_touches": support_touches, "resistance_touches": resistance_touches,
-            "breakout": breakout, "retest": retest,
-            "long_points": long_points, "short_points": short_points}
+            "breakout": breakout, "break_level": break_level,
+            "retest": retest, "long_points": long_points, "short_points": short_points}
 
 
 def structure_aware_stop(candles, entry, side, atr_value):
@@ -621,6 +627,27 @@ def analyze(symbol):
     # Use OURBIT's latest ticker price as the entry reference.
     # Put the stop beyond a confirmed market swing with an ATR buffer.
     entry = get_live_price(symbol)
+
+    # If the 15m setup is explicitly based on a confirmed S/R breakout,
+    # do not enter after price has reclaimed the broken level.
+    # A small 0.10 ATR tolerance avoids rejecting harmless quote noise.
+    broken_level = sr_15m.get("break_level")
+    breakout_text = sr_15m.get("breakout", "")
+    entry_tolerance = 0.10 * current_atr
+    if broken_level is not None and "شکست جعلی" not in breakout_text:
+        if side == "SHORT" and "حمایت" in breakout_text and entry > broken_level + entry_tolerance:
+            logging.info(
+                "%s SHORT rejected: live entry %.8g reclaimed broken support %.8g",
+                symbol, entry, broken_level
+            )
+            return None
+        if side == "LONG" and "مقاومت" in breakout_text and entry < broken_level - entry_tolerance:
+            logging.info(
+                "%s LONG rejected: live entry fell back below broken resistance %.8g",
+                symbol, entry, broken_level
+            )
+            return None
+
     stop, stop_basis = structure_aware_stop(m15, entry, side, current_atr)
     risk = abs(entry - stop)
     if risk <= 0:
@@ -898,9 +925,9 @@ def format_signal(signal):
         f"داو تئوری: 15m {signal['dow_15m']} | 1h {signal['dow_1h']} | 4h {signal['dow_4h']}\n"
         f"حمایت/مقاومت 15m: {signal['sr_15m']['support'] if signal['sr_15m']['support'] is not None else 'نامشخص'} / {signal['sr_15m']['resistance'] if signal['sr_15m']['resistance'] is not None else 'نامشخص'}\n"
         f"تعداد برخورد 15m: حمایت {signal['sr_15m']['support_touches']} | مقاومت {signal['sr_15m']['resistance_touches']}\n"
-        f"شکست/پولبک 15m: {signal['sr_15m']['breakout']} | {signal['sr_15m']['retest']}\n"
-        f"شکست/پولبک 1h: {signal['sr_1h']['breakout']} | {signal['sr_1h']['retest']}\n"
-        f"شکست/پولبک 4h: {signal['sr_4h']['breakout']} | {signal['sr_4h']['retest']}\n"
+        f"شکست/پولبک 15m: {signal['sr_15m']['breakout']} | سطح شکست: {signal['sr_15m'].get('break_level') if signal['sr_15m'].get('break_level') is not None else 'نامشخص'} | {signal['sr_15m']['retest']}\n"
+        f"شکست/پولبک 1h: {signal['sr_1h']['breakout']} | سطح شکست: {signal['sr_1h'].get('break_level') if signal['sr_1h'].get('break_level') is not None else 'نامشخص'} | {signal['sr_1h']['retest']}\n"
+        f"شکست/پولبک 4h: {signal['sr_4h']['breakout']} | سطح شکست: {signal['sr_4h'].get('break_level') if signal['sr_4h'].get('break_level') is not None else 'نامشخص'} | {signal['sr_4h']['retest']}\n"
         f"VWAP: {signal['vwap']:.8g}\n"
         f"عدم‌تعادل دفتر سفارش: {signal['depth_imbalance'] if signal['depth_imbalance'] is not None else 'ناموجود'}\n"
         f"عدم‌تعادل معاملات: {signal['trade_imbalance'] if signal['trade_imbalance'] is not None else 'ناموجود'}\n"
