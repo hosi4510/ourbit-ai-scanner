@@ -1,18 +1,6 @@
 {
   "pending": [
     {
-      "symbol": "SPCX_USDT",
-      "side": "SHORT",
-      "entry": 130.01,
-      "stop": 131.57714285714283,
-      "tp1": 126.87571428571431,
-      "tp2": 125.30857142857147,
-      "candle_time": 1796437800,
-      "created_at": "2026-12-05T02:46:43.330955+00:00",
-      "quality_score": 100,
-      "tp1_hit": false
-    },
-    {
       "symbol": "SPY_USDT",
       "side": "SHORT",
       "entry": 726.84,
@@ -85,18 +73,6 @@
       "tp1_hit": false
     },
     {
-      "symbol": "IREN_USDT",
-      "side": "SHORT",
-      "entry": 14.08,
-      "stop": 14.324285714285715,
-      "tp1": 13.59142857142857,
-      "tp2": 13.347142857142856,
-      "candle_time": 1796437800,
-      "created_at": "2026-12-05T02:48:54.374332+00:00",
-      "quality_score": 94,
-      "tp1_hit": false
-    },
-    {
       "symbol": "1000PEPE_USDT",
       "side": "SHORT",
       "entry": 0.0027712,
@@ -106,6 +82,42 @@
       "candle_time": 1796442300,
       "created_at": "2026-12-05T04:10:30.720320+00:00",
       "quality_score": 80,
+      "tp1_hit": false
+    },
+    {
+      "symbol": "RIVER_USDT",
+      "side": "SHORT",
+      "entry": 0.5118,
+      "stop": 0.5414571428571429,
+      "tp1": 0.4524857142857144,
+      "tp2": 0.42282857142857155,
+      "candle_time": 1796450400,
+      "created_at": "2026-12-05T06:19:45.823879+00:00",
+      "quality_score": 93,
+      "tp1_hit": false
+    },
+    {
+      "symbol": "MRVL_USDT",
+      "side": "LONG",
+      "entry": 151.15,
+      "stop": 149.94714285714286,
+      "tp1": 153.5557142857143,
+      "tp2": 154.75857142857143,
+      "candle_time": 1796450400,
+      "created_at": "2026-12-05T06:20:24.283515+00:00",
+      "quality_score": 57,
+      "tp1_hit": false
+    },
+    {
+      "symbol": "CXMT_USDT",
+      "side": "LONG",
+      "entry": 5.956,
+      "stop": 5.912571428571429,
+      "tp1": 6.008742857142857,
+      "tp2": 6.086285714285715,
+      "candle_time": 1796450400,
+      "created_at": "2026-12-05T06:21:59.503305+00:00",
+      "quality_score": 81,
       "tp1_hit": false
     }
   ],
@@ -123,6 +135,34 @@
       "tp1_hit": false,
       "result": "SL",
       "closed_at": "2026-12-05T04:10:04.052165+00:00"
+    },
+    {
+      "symbol": "SPCX_USDT",
+      "side": "SHORT",
+      "entry": 130.01,
+      "stop": 131.57714285714283,
+      "tp1": 126.87571428571431,
+      "tp2": 125.30857142857147,
+      "candle_time": 1796437800,
+      "created_at": "2026-12-05T02:46:43.330955+00:00",
+      "quality_score": 100,
+      "tp1_hit": false,
+      "result": "SL",
+      "closed_at": "2026-12-05T06:18:27.962716+00:00"
+    },
+    {
+      "symbol": "IREN_USDT",
+      "side": "SHORT",
+      "entry": 14.08,
+      "stop": 14.324285714285715,
+      "tp1": 13.59142857142857,
+      "tp2": 13.347142857142856,
+      "candle_time": 1796437800,
+      "created_at": "2026-12-05T02:48:54.374332+00:00",
+      "quality_score": 94,
+      "tp1_hit": false,
+      "result": "SL",
+      "closed_at": "2026-12-05T06:18:31.101208+00:00"
     }
   ]
 }
