@@ -47,7 +47,7 @@ jobs:
           ENABLE_SIGNALS: "true"
           TELEGRAM_TEST_ONLY: ${{ inputs.telegram_test }}
           SAMPLE_SIGNAL_TEST: ${{ inputs.sample_signal_test }}
-          MAX_SYMBOLS_PER_RUN: "100"
+          MAX_SYMBOLS_PER_RUN: "200"
         run: python scanner.py
 
       - name: Save duplicate-alert state
