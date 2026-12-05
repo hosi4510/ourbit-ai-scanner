@@ -19,11 +19,11 @@ ENABLE_SIGNALS = os.getenv("ENABLE_SIGNALS", "false").lower() == "true"
 TELEGRAM_TEST_ONLY = os.getenv("TELEGRAM_TEST_ONLY", "false").lower() == "true"
 MAX_SYMBOLS = int(os.getenv("MAX_SYMBOLS_PER_RUN", "500"))
 MAX_ENTRY_DRIFT_ATR = float(os.getenv("MAX_ENTRY_DRIFT_ATR", "0.75"))
-MAX_PENDING_SIGNALS = int(os.getenv("MAX_PENDING_SIGNALS", "6"))
-MAX_PENDING_SIGNAL_RISK_PERCENT = float(os.getenv("MAX_PENDING_SIGNAL_RISK_PERCENT", "9.0"))
+MAX_PENDING_SIGNALS = int(os.getenv("MAX_PENDING_SIGNALS", "4"))
+MAX_PENDING_SIGNAL_RISK_PERCENT = float(os.getenv("MAX_PENDING_SIGNAL_RISK_PERCENT", "4.0"))
 MIN_QUOTE_VOLUME = float(os.getenv("MIN_QUOTE_VOLUME_USDT", "100000"))
 ACCOUNT_EQUITY = float(os.getenv("ACCOUNT_EQUITY_USDT", "30"))
-RISK_PERCENT = float(os.getenv("RISK_PERCENT", "1.5"))
+RISK_PERCENT = float(os.getenv("RISK_PERCENT", "1.0"))
 MIN_LEVERAGE = int(os.getenv("MIN_LEVERAGE", "10"))
 MAX_MARGIN_FRACTION = float(os.getenv("MAX_MARGIN_FRACTION", "0.20"))
 EST_ROUND_TRIP_COST = float(os.getenv("EST_ROUND_TRIP_COST", "0.0015"))
@@ -1134,7 +1134,7 @@ def format_signal(signal):
         f"جهت BTC چهار‌ساعته: {signal['btc_bias']} | ATR٪: {signal['atr_pct']*100:.2f}%\n"
         f"دلایل تقویت: {', '.join(signal['reasons']) if signal['reasons'] else 'تأیید اضافه ثبت نشد'}\n"
         f"RSI 15m: {signal['rsi']:.1f}\n"
-        "هشدار: کارمزد/لغزش و لیکوییدشدن تخمینی‌اند؛ اهرم و مارجین واقعی را در OURBIT بررسی کن. سفارش خودکار غیرفعال است."
+        "هشدار: کارمزد/لغزش و لیکوییدشدن تخمینی‌اند؛ اهرم و مارجین واقعی را در OURBIT بررسی کن. سقف هم‌زمانی بر اساس سیگنال‌های در انتظار است، نه پوزیشن واقعی حساب. سفارش خودکار غیرفعال است."
     )
 
 
