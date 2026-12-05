@@ -305,6 +305,40 @@ def dow_score(side, dow_15m, dow_1h, dow_4h):
     return score, notes
 
 
+def structure_aware_stop(candles, entry, side, atr_value):
+    """Place the stop beyond a confirmed 15m swing, with an ATR safety buffer."""
+    if atr_value <= 0 or entry <= 0:
+        return (entry - 2.25 * atr_value if side == "LONG" else
+                entry + 2.25 * atr_value), "ATR fallback (2.25x)"
+
+    sample = candles[-80:]
+    swing_highs, swing_lows = [], []
+    # Confirmed five-candle pivots; ignore the two newest candles.
+    for i in range(2, len(sample) - 2):
+        neighbors = sample[i-2:i] + sample[i+1:i+3]
+        if sample[i]["high"] > max(x["high"] for x in neighbors):
+            swing_highs.append(sample[i]["high"])
+        if sample[i]["low"] < min(x["low"] for x in neighbors):
+            swing_lows.append(sample[i]["low"])
+
+    buffer = 0.25 * atr_value
+    minimum_distance = 2.0 * atr_value
+    if side == "LONG":
+        levels = [x for x in swing_lows if x < entry]
+        if levels:
+            level = max(levels)
+            stop = min(level - buffer, entry - minimum_distance)
+            return stop, "15m swing low + 0.25 ATR buffer"
+        return entry - 2.25 * atr_value, "ATR fallback (2.25x)"
+    else:
+        levels = [x for x in swing_highs if x > entry]
+        if levels:
+            level = min(levels)
+            stop = max(level + buffer, entry + minimum_distance)
+            return stop, "15m swing high + 0.25 ATR buffer"
+        return entry + 2.25 * atr_value, "ATR fallback (2.25x)"
+
+
 def structure_aware_targets(candles, entry, side, risk, atr_value):
     """Set targets using nearby 15m swing levels, with ATR/R fallback."""
     fallback1 = entry + 2 * risk if side == "LONG" else entry - 2 * risk
@@ -494,10 +528,12 @@ def analyze(symbol):
         return None
 
     # Use OURBIT's latest ticker price as the entry reference.
-    # Recalculate SL/TP around that live entry while preserving the ATR risk distance.
+    # Put the stop beyond a confirmed market swing with an ATR buffer.
     entry = get_live_price(symbol)
-    risk = 1.5 * current_atr
-    stop = entry - risk if side == "LONG" else entry + risk
+    stop, stop_basis = structure_aware_stop(m15, entry, side, current_atr)
+    risk = abs(entry - stop)
+    if risk <= 0:
+        return None
     tp1, tp2, target_basis = structure_aware_targets(m15, entry, side, risk, current_atr)
 
     # Risk-based sizing. Fees, slippage and maintenance margin are estimates,
@@ -581,7 +617,7 @@ def analyze(symbol):
     score = max(0, min(100, score))
 
     return {
-        "symbol": symbol, "side": side, "entry": entry, "stop": stop,
+        "symbol": symbol, "side": side, "entry": entry, "stop": stop, "stop_basis": stop_basis,
         "tp1": tp1, "tp2": tp2, "tp1_r": abs(tp1 - entry) / risk, "tp2_r": abs(tp2 - entry) / risk, "target_basis": target_basis, "rsi": current_rsi,
         "adx": current_adx, "vwap": current_vwap, "structure": structure,
         "dow_15m": dow_15m, "dow_1h": dow_1h, "dow_4h": dow_4h,
@@ -619,6 +655,7 @@ def format_signal(signal):
         f"OURBIT | {signal['symbol']} | #{signal['side']}\n"
         f"ورود مرجع: {signal['entry']:.8g}\n"
         f"حد ضرر: {signal['stop']:.8g}\n"
+        f"مبنای حد ضرر: {signal.get('stop_basis', 'ATR fallback')}\n"
         f"هدف ۱ ({signal['tp1_r']:.2f}R): {signal['tp1']:.8g}\n"
         f"هدف ۲ ({signal['tp2_r']:.2f}R): {signal['tp2']:.8g}\n"
         f"مبنای اهداف: {signal.get('target_basis', 'ATR/R')}\n"
