@@ -535,7 +535,7 @@ def analyze(symbol):
 
     return {
         "symbol": symbol, "side": side, "entry": entry, "stop": stop,
-        "tp1": tp1, "tp2": tp2, "target_basis": target_basis, "rsi": current_rsi,
+        "tp1": tp1, "tp2": tp2, "tp1_r": abs(tp1 - entry) / risk, "tp2_r": abs(tp2 - entry) / risk, "target_basis": target_basis, "rsi": current_rsi,
         "adx": current_adx, "vwap": current_vwap, "structure": structure,
         "depth_imbalance": flow["depth_imbalance"],
         "trade_imbalance": flow["trade_imbalance"],
@@ -571,8 +571,8 @@ def format_signal(signal):
         f"OURBIT | {signal['symbol']} | #{signal['side']}\n"
         f"ورود مرجع: {signal['entry']:.8g}\n"
         f"حد ضرر: {signal['stop']:.8g}\n"
-        f"هدف ۱ (2R): {signal['tp1']:.8g}\n"
-        f"هدف ۲: {signal['tp2']:.8g}\n"
+        f"هدف ۱ ({signal['tp1_r']:.2f}R): {signal['tp1']:.8g}\n"
+        f"هدف ۲ ({signal['tp2_r']:.2f}R): {signal['tp2']:.8g}\n"
         f"مبنای اهداف: {signal.get('target_basis', 'ATR/R')}\n"
         f"اهرم پیشنهادی: {signal['leverage']}x (تخمینی)\n"
         f"حجم اسمی پوزیشن: {signal['notional']:.2f} USDT\n"
@@ -585,7 +585,7 @@ def format_signal(signal):
         f"عدم‌تعادل دفتر سفارش: {signal['depth_imbalance'] if signal['depth_imbalance'] is not None else 'ناموجود'}\n"
         f"عدم‌تعادل معاملات: {signal['trade_imbalance'] if signal['trade_imbalance'] is not None else 'ناموجود'}\n"
         f"Funding: {signal['funding_rate'] if signal['funding_rate'] is not None else 'ناموجود'}\n"
-        f"جهت BTC چهار‌ساعته: {signal['btc_bias']} | ATR٪: {signal['atr_pct']*100:.2f}\n"
+        f"جهت BTC چهار‌ساعته: {signal['btc_bias']} | ATR٪: {signal['atr_pct']*100:.2f}%\n"
         f"دلایل تقویت: {', '.join(signal['reasons']) if signal['reasons'] else 'تأیید اضافه ثبت نشد'}\n"
         f"RSI 15m: {signal['rsi']:.1f}\n"
         "هشدار: کارمزد/لغزش و لیکوییدشدن تخمینی‌اند؛ اهرم و مارجین واقعی را در OURBIT بررسی کن. سفارش خودکار غیرفعال است."
