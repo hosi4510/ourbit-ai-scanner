@@ -264,6 +264,47 @@ def market_structure(candles):
 
 
 
+
+def dow_theory_trend(candles):
+    """Classify Dow-style trend from confirmed swing highs and lows."""
+    if len(candles) < 15:
+        return "نامشخص"
+    sample = candles[-100:]
+    swing_highs, swing_lows = [], []
+    for i in range(2, len(sample) - 2):
+        high, low = sample[i]["high"], sample[i]["low"]
+        neighbors = sample[i-2:i] + sample[i+1:i+3]
+        if high > max(x["high"] for x in neighbors):
+            swing_highs.append(high)
+        if low < min(x["low"] for x in neighbors):
+            swing_lows.append(low)
+    if len(swing_highs) < 2 or len(swing_lows) < 2:
+        return "نامشخص"
+    hh = swing_highs[-1] > swing_highs[-2]
+    hl = swing_lows[-1] > swing_lows[-2]
+    lh = swing_highs[-1] < swing_highs[-2]
+    ll = swing_lows[-1] < swing_lows[-2]
+    if hh and hl:
+        return "صعودی (HH/HL)"
+    if lh and ll:
+        return "نزولی (LH/LL)"
+    return "ترکیبی/درحال‌تغییر"
+
+
+def dow_score(side, dow_15m, dow_1h, dow_4h):
+    """Soft Dow Theory confirmation; never blocks a signal."""
+    aligned = "صعودی" if side == "LONG" else "نزولی"
+    score, notes = 0, []
+    for timeframe, trend, weight in (("15m", dow_15m, 8), ("1h", dow_1h, 6), ("4h", dow_4h, 5)):
+        if trend.startswith(aligned):
+            score += weight
+            notes.append(f"داو {timeframe} هم‌جهت")
+        elif trend.startswith("صعودی") or trend.startswith("نزولی"):
+            score -= 3 if timeframe != "4h" else 5
+            notes.append(f"داو {timeframe} مخالف")
+    return score, notes
+
+
 def structure_aware_targets(candles, entry, side, risk, atr_value):
     """Set targets using nearby 15m swing levels, with ATR/R fallback."""
     fallback1 = entry + 2 * risk if side == "LONG" else entry - 2 * risk
@@ -408,6 +449,9 @@ def analyze(symbol):
     current_adx = adx(m15)
     current_vwap = rolling_vwap(m15)
     structure = market_structure(m15)
+    dow_15m = dow_theory_trend(m15)
+    dow_1h = dow_theory_trend(h1)
+    dow_4h = dow_theory_trend(h4)
     avg_volume = sum(x["volume"] for x in m15[-21:-1]) / 20
 
     indicators = (e4_50, e4_200, e1_20, e1_50, e15_20, current_rsi)
@@ -498,6 +542,9 @@ def analyze(symbol):
     atr_pct = current_atr / entry if entry > 0 else 0.0
     score = 50
     reasons = []
+    dow_points, dow_reasons = dow_score(side, dow_15m, dow_1h, dow_4h)
+    score += dow_points
+    reasons.extend(dow_reasons)
     if (side == "LONG" and entry > current_vwap) or (side == "SHORT" and entry < current_vwap):
         score += 8
         reasons.append("هم‌جهت با VWAP")
@@ -537,6 +584,7 @@ def analyze(symbol):
         "symbol": symbol, "side": side, "entry": entry, "stop": stop,
         "tp1": tp1, "tp2": tp2, "tp1_r": abs(tp1 - entry) / risk, "tp2_r": abs(tp2 - entry) / risk, "target_basis": target_basis, "rsi": current_rsi,
         "adx": current_adx, "vwap": current_vwap, "structure": structure,
+        "dow_15m": dow_15m, "dow_1h": dow_1h, "dow_4h": dow_4h,
         "depth_imbalance": flow["depth_imbalance"],
         "trade_imbalance": flow["trade_imbalance"],
         "funding_rate": flow["funding_rate"],
@@ -581,6 +629,7 @@ def format_signal(signal):
         f"حد امن تخمینی اهرم: {signal['safe_max_leverage_est']}x\n"
         f"امتیاز کیفیت: {signal['quality_score']}/100\n"
         f"ساختار بازار: {signal['structure']} | ADX: {signal['adx']:.1f}\n"
+        f"داو تئوری: 15m {signal['dow_15m']} | 1h {signal['dow_1h']} | 4h {signal['dow_4h']}\n"
         f"VWAP: {signal['vwap']:.8g}\n"
         f"عدم‌تعادل دفتر سفارش: {signal['depth_imbalance'] if signal['depth_imbalance'] is not None else 'ناموجود'}\n"
         f"عدم‌تعادل معاملات: {signal['trade_imbalance'] if signal['trade_imbalance'] is not None else 'ناموجود'}\n"
