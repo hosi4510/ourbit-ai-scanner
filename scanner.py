@@ -100,48 +100,91 @@ def get_any(row, keys, default=None):
     return default
 
 
-def load_crypto_base_assets():
-    """Load OURBIT's supported contract currencies to exclude equity/index-style symbols."""
-    payload = api_get("/api/v1/contract/support_currencies")
-    value = unwrap(payload)
-    if isinstance(value, dict):
-        for key in ("currencies", "currencyList", "coins", "list", "rows", "items"):
-            if isinstance(value.get(key), list):
-                value = value[key]
-                break
-    if not isinstance(value, list):
-        raise ValueError("Could not parse OURBIT supported-currencies response; refusing to scan.")
+# OURBIT's contract/detail endpoint includes crypto, equities, ETFs, indices and commodities.
+# Exclude categories that are not crypto while keeping crypto sector tags (DeFi, AI, meme, etc.).
+NON_CRYPTO_CONCEPT_PREFIXES = (
+    "ob_trade_zone_stock",
+    "ob_trade_zone_etf",
+    "ob_trade_zone_commodities",
+    "ob_trade_zone_metals",
+    "ob_trade_zone_energy",
+    "ob_trade_zone_forex",
+    "ob_trade_zone_industrials_energy",
+    "ob_trade_zone_technology",
+    "ob_trade_zone_semiconductors",
+    "ob_trade_zone_consumer_healthcare",
+    "ob_trade_zone_financial",
+    "ob_trade_zone_hk_stocks",
+    "ob_trade_zone_tw_stocks",
+    "ob_trade_zone_indian_stocks",
+    "ob_trade_zone_preipo",
+    "ob_trade_zone_robinhood",
+    "ob_trade_zone_private_technology",
+)
 
-    assets = set()
-    for item in value:
-        if isinstance(item, str):
-            asset = item
-        elif isinstance(item, dict):
-            asset = get_any(item, ("currency", "coin", "symbol", "currencyCode", "code"), "")
-        else:
+
+def load_crypto_contracts():
+    """Load active OURBIT USDT-settled perpetual crypto contracts from contract metadata."""
+    rows = as_rows(api_get("/api/v1/contract/detail"))
+    if not rows:
+        raise ValueError("OURBIT contract/detail returned no contract rows; refusing to scan.")
+
+    eligible = {}
+    rejected_quote = 0
+    rejected_state = 0
+    rejected_category = 0
+    for row in rows:
+        symbol = str(get_any(row, ("symbol",), "")).upper().strip()
+        quote = str(get_any(row, ("quoteCoin",), "")).upper().strip()
+        settle = str(get_any(row, ("settleCoin",), "")).upper().strip()
+        if not symbol or quote != "USDT" or settle != "USDT":
+            rejected_quote += 1
             continue
-        asset = str(asset).upper().strip()
-        if asset and "_" not in asset and asset != "USDT":
-            assets.add(asset)
-    if not assets:
-        raise ValueError("OURBIT supported-currencies list was empty or unrecognized; refusing to scan.")
-    logging.info("Loaded %d supported crypto base assets from OURBIT.", len(assets))
-    return assets
+        if number(get_any(row, ("state",), -1), -1) != 0 or bool(get_any(row, ("isHidden",), False)):
+            rejected_state += 1
+            continue
+        concepts = get_any(row, ("conceptPlate",), []) or []
+        if not isinstance(concepts, list):
+            concepts = []
+        if any(str(tag).lower().startswith(NON_CRYPTO_CONCEPT_PREFIXES) for tag in concepts):
+            rejected_category += 1
+            continue
+        eligible[symbol] = row
+
+    if not eligible:
+        raise ValueError("No active crypto USDT-M contracts matched OURBIT contract metadata; refusing to scan.")
+
+    logging.info(
+        "OURBIT contract universe: total=%d, excluded_quote_or_settlement=%d, "
+        "excluded_inactive_or_hidden=%d, excluded_non_crypto_categories=%d, crypto_candidates=%d.",
+        len(rows), rejected_quote, rejected_state, rejected_category, len(eligible)
+    )
+    return eligible
 
 
 def load_tickers():
     rows = as_rows(api_get("/api/v1/contract/ticker"))
-    crypto_assets = load_crypto_base_assets()
+    crypto_contracts = load_crypto_contracts()
     normalized = []
+    matched_tickers = set()
     for row in rows:
         symbol = str(get_any(row, ("symbol", "contractCode", "contract_code"), "")).upper()
+        if symbol not in crypto_contracts:
+            continue
         last = number(get_any(row, ("last", "lastPrice", "last_price", "close")))
+        if last <= 0:
+            continue
         quote_volume = number(get_any(row, ("amount", "turnover", "quoteVolume", "quote_volume", "amount24")))
-        base_asset = symbol[:-5] if symbol.endswith("_USDT") else ""
-        if base_asset in crypto_assets and last > 0:
-            normalized.append({"symbol": symbol, "last": last, "quote_volume": quote_volume})
+        normalized.append({"symbol": symbol, "last": last, "quote_volume": quote_volume})
+        matched_tickers.add(symbol)
+
     if not normalized:
-        raise ValueError("No USDT contracts matched OURBIT's supported crypto currencies; refusing to scan.")
+        raise ValueError("No crypto USDT-M contracts matched OURBIT ticker data; refusing to scan.")
+    missing_tickers = len(crypto_contracts) - len(matched_tickers)
+    logging.info(
+        "OURBIT crypto ticker coverage: contract_candidates=%d, matched_with_price=%d, missing_or_invalid_ticker=%d.",
+        len(crypto_contracts), len(matched_tickers), missing_tickers
+    )
     normalized.sort(key=lambda item: item["quote_volume"], reverse=True)
     return normalized
 
