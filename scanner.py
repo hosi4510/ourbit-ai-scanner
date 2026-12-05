@@ -545,55 +545,99 @@ def structure_aware_stop(m15_candles, h1_candles, entry, side, atr_15m, atr_1h):
     return stop, f"ATR floor fallback ({minimum_distance:.8g} distance)"
 
 
-def structure_aware_targets(candles, entry, side, risk, atr_value):
-    """Set nearer, structure-aware targets with conservative ATR/R caps."""
-    fallback1 = entry + 1.5 * risk if side == "LONG" else entry - 1.5 * risk
-    fallback2 = entry + 2.5 * risk if side == "LONG" else entry - 2.5 * risk
-    if risk <= 0 or atr_value <= 0 or len(candles) < 12:
-        return fallback1, fallback2, "ATR/R fallback (1.5R/2.5R caps)"
-
-    sample = candles[-80:]
-    highs, lows = [], []
-    # Simple confirmed 5-candle pivots; last two candles are not used as pivots.
-    for i in range(2, len(sample) - 2):
-        high = sample[i]["high"]
-        low = sample[i]["low"]
-        if high >= max(x["high"] for x in sample[i-2:i+3]):
-            highs.append(high)
-        if low <= min(x["low"] for x in sample[i-2:i+3]):
-            lows.append(low)
-
-    levels = highs if side == "LONG" else lows
+def structure_aware_targets(m15_candles, h1_candles, h4_candles, entry, side, risk, atr_15m, atr_1h, atr_4h):
+    """Choose targets from the nearest confirmed support/resistance across 15m, 1h and 4h."""
     direction = 1 if side == "LONG" else -1
-    # TP1 uses the nearest valid swing level, but never stretches beyond 1.5R.
-    # Levels closer than 1.2R are ignored to avoid targets inside nearby noise.
-    min_distance = 1.2 * risk
-    buffer = 0.15 * atr_value
-    candidates = sorted(
-        [x for x in levels if direction * (x - entry) >= min_distance + buffer],
-        key=lambda x: direction * (x - entry)
-    )
+    fallback1 = entry + direction * 1.5 * risk
+    fallback2 = entry + direction * 2.5 * risk
+    if risk <= 0 or entry <= 0:
+        return fallback1, fallback2, "ATR/R fallback (invalid risk or entry)"
 
-    if not candidates:
-        return fallback1, fallback2, "ATR/R fallback (no useful swing level)"
+    # A target must leave at least 1.2R gross room to avoid selecting a level
+    # that is too close to cover ordinary fees/slippage. Targets are capped,
+    # not stretched, at 1.5R and 2.5R respectively.
+    minimum_tp1_distance = 1.2 * risk
+    tp1_cap = 1.5 * risk
+    tp2_cap = 2.5 * risk
+    candidates = []
 
-    nearest = candidates[0]
-    before_level = nearest - direction * buffer
-    tp1 = min(fallback1, before_level) if side == "LONG" else max(fallback1, before_level)
-    # Keep TP1 within the 1.2R to 1.5R band; otherwise use the 1.5R fallback.
-    if direction * (tp1 - entry) < min_distance:
-        tp1 = fallback1
+    for timeframe, candles, atr_value in (
+        ("15m", m15_candles, atr_15m),
+        ("1h", h1_candles, atr_1h),
+        ("4h", h4_candles, atr_4h),
+    ):
+        if not candles or len(candles) < 12 or atr_value <= 0:
+            continue
+        sample = candles[-120:]
+        buffer = max(0.15 * atr_value, entry * 0.0003)
+        tolerance = max(0.25 * atr_value, entry * 0.0005)
+        for i in range(2, len(sample) - 2):
+            neighbors = sample[i-2:i] + sample[i+1:i+3]
+            level = (sample[i]["high"] if side == "LONG" else sample[i]["low"])
+            is_pivot = (
+                level >= max(x["high"] for x in neighbors + [sample[i]]) if side == "LONG"
+                else level <= min(x["low"] for x in neighbors + [sample[i]])
+            )
+            if not is_pivot:
+                continue
+            if direction * (level - entry) <= 0:
+                continue
 
-    farther = [x for x in candidates[1:] if direction * (x - tp1) >= 0.5 * risk]
+            # Count independent candle interactions with the pivot zone.
+            touches = sum(
+                1 for candle in sample[-80:]
+                if candle["low"] <= level + tolerance and candle["high"] >= level - tolerance
+            )
+            target_before_level = level - direction * buffer
+            distance = direction * (target_before_level - entry)
+            if distance < minimum_tp1_distance:
+                continue
+            candidates.append({
+                "distance": distance,
+                "target": target_before_level,
+                "timeframe": timeframe,
+                "touches": touches,
+            })
+
+    # Merge nearly identical levels seen on multiple timeframes.
+    candidates.sort(key=lambda x: (x["distance"], -x["touches"]))
+    unique = []
+    for candidate in candidates:
+        merge_tolerance = max(entry * 0.001, 0.10 * risk)
+        if any(abs(candidate["target"] - item["target"]) <= merge_tolerance for item in unique):
+            continue
+        unique.append(candidate)
+
+    if not unique:
+        return fallback1, fallback2, "ATR/R fallback (no valid 15m/1h/4h structure)"
+
+    nearest = unique[0]
+    tp1_distance = min(nearest["distance"], tp1_cap)
+    tp1 = entry + direction * tp1_distance
+    tp1_source = nearest["timeframe"]
+
+    # TP2 uses the next distinct structural level with enough separation.
+    tp2_min_distance = tp1_distance + 0.5 * risk
+    farther = [x for x in unique[1:] if x["distance"] >= tp2_min_distance]
     if farther:
-        tp2_candidate = farther[0] - direction * buffer
-        tp2 = min(fallback2, tp2_candidate) if side == "LONG" else max(fallback2, tp2_candidate)
+        second = farther[0]
+        tp2_distance = min(second["distance"], tp2_cap)
+        tp2 = entry + direction * max(tp1_distance + 0.5 * risk, tp2_distance)
+        tp2_source = second["timeframe"]
+        basis = (
+            f"ساختار چندتایم‌فریمی: TP1 از {tp1_source}، TP2 از {tp2_source} "
+            f"(سقف 1.5R/2.5R)"
+        )
     else:
         tp2 = fallback2
+        basis = f"TP1 ساختاری از {tp1_source}؛ TP2 جایگزین 2.5R (سطح بعدی معتبر پیدا نشد)"
 
+    # Guard against rounding or malformed levels that invert the target order.
     if direction * (tp2 - tp1) < 0.5 * risk:
         tp2 = fallback2
-    return tp1, tp2, "15m swing levels + ATR/R (TP1 max 1.5R, TP2 max 2.5R)"
+        basis = f"TP1 ساختاری از {tp1_source}؛ TP2 جایگزین 2.5R"
+
+    return tp1, tp2, basis
 
 def optional_market_data(symbol):
     result = {"depth_imbalance": None, "trade_imbalance": None, "funding_rate": None}
@@ -781,7 +825,7 @@ def analyze(symbol):
     risk = abs(entry - stop)
     if risk <= 0:
         return None
-    tp1, tp2, target_basis = structure_aware_targets(m15, entry, side, risk, current_atr)
+    tp1, tp2, target_basis = structure_aware_targets(m15, h1, h4, entry, side, risk, current_atr, atr(h1), atr(h4))
 
     # Risk-based sizing. Fees, slippage and maintenance margin are estimates,
     # not confirmed contract-specific OURBIT values.
@@ -893,6 +937,9 @@ def analyze(symbol):
     if atr_pct >= 0.03:
         score -= 5
         reasons.append("نوسان بسیار بالا")
+    if "fallback" in target_basis or "جایگزین" in target_basis:
+        score -= 4
+        reasons.append("تارگت دوم/سطح ساختاری کامل نیست؛ امتیاز اندکی کاهش یافت")
     score = max(0, min(100, score))
 
     return {
