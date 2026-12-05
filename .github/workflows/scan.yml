@@ -52,10 +52,10 @@ jobs:
 
       - name: Save duplicate-alert state
         run: |
-          if ! git diff --quiet -- state.json; then
+          if ! git diff --quiet -- state.json performance.json; then
             git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add state.json
-            git commit -m "Update scanner alert state"
+            git config user.email "41898282+users.noreply.github.com"
+            git add state.json performance.json
+            git commit -m "Update scanner state and signal outcomes"
             git push
           fi
