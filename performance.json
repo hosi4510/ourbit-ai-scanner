@@ -53,6 +53,71 @@
       "created_at": "2026-12-05T18:48:02.279423+00:00",
       "quality_score": 72,
       "tp1_hit": false
+    },
+    {
+      "symbol": "H_USDT",
+      "side": "SHORT",
+      "entry": 0.003604,
+      "stop": 0.003824,
+      "tp1": 0.003274,
+      "tp2": 0.0030539999999999994,
+      "candle_time": 1796503500,
+      "created_at": "2026-12-05T21:10:03.502298+00:00",
+      "quality_score": 97,
+      "risk_budget": 0.3,
+      "tp1_hit": false
+    },
+    {
+      "symbol": "DUSK_USDT",
+      "side": "SHORT",
+      "entry": 0.04501,
+      "stop": 0.04712450000000001,
+      "tp1": 0.041838249999999994,
+      "tp2": 0.03972374999999999,
+      "candle_time": 1796503500,
+      "created_at": "2026-12-05T21:10:54.742688+00:00",
+      "quality_score": 100,
+      "risk_budget": 0.3,
+      "tp1_hit": false
+    },
+    {
+      "symbol": "B2_USDT",
+      "side": "SHORT",
+      "entry": 0.3147,
+      "stop": 0.3255725,
+      "tp1": 0.29839125,
+      "tp2": 0.28751874999999993,
+      "candle_time": 1796503500,
+      "created_at": "2026-12-05T21:11:18.520125+00:00",
+      "quality_score": 100,
+      "risk_budget": 0.3,
+      "tp1_hit": false
+    },
+    {
+      "symbol": "HEI_USDT",
+      "side": "SHORT",
+      "entry": 0.05134,
+      "stop": 0.05324168571428571,
+      "tp1": 0.048487471428571426,
+      "tp2": 0.04658578571428571,
+      "candle_time": 1796503500,
+      "created_at": "2026-12-05T21:11:28.943234+00:00",
+      "quality_score": 82,
+      "risk_budget": 0.3,
+      "tp1_hit": false
+    },
+    {
+      "symbol": "1000LUNC_USDT",
+      "side": "SHORT",
+      "entry": 0.03542,
+      "stop": 0.03639582857142857,
+      "tp1": 0.033956257142857146,
+      "tp2": 0.03298042857142858,
+      "candle_time": 1796503500,
+      "created_at": "2026-12-05T21:12:16.250494+00:00",
+      "quality_score": 71,
+      "risk_budget": 0.3,
+      "tp1_hit": false
     }
   ],
   "closed": [
