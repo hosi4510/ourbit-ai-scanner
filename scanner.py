@@ -305,6 +305,80 @@ def dow_score(side, dow_15m, dow_1h, dow_4h):
     return score, notes
 
 
+def support_resistance_analysis(candles, price, atr_value):
+    """Identify clustered pivot zones, close-confirmed breaks and post-break retests."""
+    empty = {"support": None, "resistance": None, "support_touches": 0,
+             "resistance_touches": 0, "breakout": "بدون شکست معتبر",
+             "retest": "بدون بازآزمایی", "long_points": 0, "short_points": 0}
+    if len(candles) < 30 or atr_value <= 0 or price <= 0:
+        return empty
+    sample = candles[-120:]
+    pivots = {"S": [], "R": []}
+    for i in range(2, len(sample) - 5):
+        neighbors = sample[i-2:i] + sample[i+1:i+3]
+        if sample[i]["low"] < min(x["low"] for x in neighbors):
+            pivots["S"].append(sample[i]["low"])
+        if sample[i]["high"] > max(x["high"] for x in neighbors):
+            pivots["R"].append(sample[i]["high"])
+    tolerance = 0.35 * atr_value
+    def cluster(values):
+        groups = []
+        for value in sorted(values):
+            if not groups or value - sum(groups[-1]) / len(groups[-1]) > tolerance:
+                groups.append([value])
+            else:
+                groups[-1].append(value)
+        result = []
+        for group in groups:
+            level = sum(group) / len(group)
+            touches = sum(1 for candle in sample[-60:]
+                          if candle["low"] <= level + tolerance and candle["high"] >= level - tolerance)
+            result.append((level, touches))
+        return result
+    support_zones = [(v, n) for v, n in cluster(pivots["S"]) if v < price]
+    resistance_zones = [(v, n) for v, n in cluster(pivots["R"]) if v > price]
+    support, support_touches = max(support_zones, key=lambda x: x[0]) if support_zones else (None, 0)
+    resistance, resistance_touches = min(resistance_zones, key=lambda x: x[0]) if resistance_zones else (None, 0)
+    buffer = 0.15 * atr_value
+    breakout, retest = "بدون شکست معتبر", "بدون بازآزمایی"
+    long_points = short_points = 0
+    recent = sample[-6:]
+    for kind, levels in (("R", cluster(pivots["R"])), ("S", cluster(pivots["S"]))):
+        for level, _ in levels:
+            cross_index = None
+            for j in range(1, len(recent)):
+                before, after = recent[j-1], recent[j]
+                crossed = (before["close"] <= level + buffer and after["close"] > level + buffer) if kind == "R" else (before["close"] >= level - buffer and after["close"] < level - buffer)
+                if crossed:
+                    cross_index = j
+            if cross_index is None:
+                continue
+            if kind == "R":
+                breakout = "شکست مقاومت با تثبیت کندلی"
+                long_points = max(long_points, 8)
+                for candle in recent[cross_index+1:]:
+                    if candle["low"] <= level + buffer and candle["close"] > level:
+                        retest = "پولبک موفق به مقاومت شکسته‌شده"
+                        long_points = max(long_points, 12)
+                        break
+            else:
+                breakout = "شکست حمایت با تثبیت کندلی"
+                short_points = max(short_points, 8)
+                for candle in recent[cross_index+1:]:
+                    if candle["high"] >= level - buffer and candle["close"] < level:
+                        retest = "پولبک موفق به حمایت شکسته‌شده"
+                        short_points = max(short_points, 12)
+                        break
+    if support is not None and abs(price - support) <= 0.75 * atr_value:
+        long_points += 2
+    if resistance is not None and abs(resistance - price) <= 0.75 * atr_value:
+        short_points += 2
+    return {"support": support, "resistance": resistance,
+            "support_touches": support_touches, "resistance_touches": resistance_touches,
+            "breakout": breakout, "retest": retest,
+            "long_points": long_points, "short_points": short_points}
+
+
 def structure_aware_stop(candles, entry, side, atr_value):
     """Place the stop beyond a confirmed 15m swing, with an ATR safety buffer."""
     if atr_value <= 0 or entry <= 0:
@@ -483,6 +557,9 @@ def analyze(symbol):
     current_adx = adx(m15)
     current_vwap = rolling_vwap(m15)
     structure = market_structure(m15)
+    sr_15m = support_resistance_analysis(m15, m15[-1]["close"], current_atr)
+    sr_1h = support_resistance_analysis(h1, h1[-1]["close"], atr(h1))
+    sr_4h = support_resistance_analysis(h4, h4[-1]["close"], atr(h4))
     dow_15m = dow_theory_trend(m15)
     dow_1h = dow_theory_trend(h1)
     dow_4h = dow_theory_trend(h4)
@@ -578,6 +655,17 @@ def analyze(symbol):
     atr_pct = current_atr / entry if entry > 0 else 0.0
     score = 50
     reasons = []
+    # Soft multi-timeframe S/R confirmation. It never blocks a setup.
+    sr_points = 0
+    for timeframe, sr_data, weight in (("15m", sr_15m, 1.0), ("1h", sr_1h, 0.5), ("4h", sr_4h, 0.5)):
+        points = sr_data["long_points"] if side == "LONG" else sr_data["short_points"]
+        sr_points += int(points * weight)
+        aligned_break = (side == "LONG" and "مقاومت" in sr_data["breakout"]) or (side == "SHORT" and "حمایت" in sr_data["breakout"])
+        if points >= 8 and aligned_break:
+            reasons.append(f"شکست سطح در {timeframe}: {sr_data['breakout']}")
+            if "پولبک موفق" in sr_data["retest"]:
+                reasons.append(f"بازآزمایی موفق در {timeframe}")
+    score += sr_points
     dow_points, dow_reasons = dow_score(side, dow_15m, dow_1h, dow_4h)
     score += dow_points
     reasons.extend(dow_reasons)
@@ -621,6 +709,7 @@ def analyze(symbol):
         "tp1": tp1, "tp2": tp2, "tp1_r": abs(tp1 - entry) / risk, "tp2_r": abs(tp2 - entry) / risk, "target_basis": target_basis, "rsi": current_rsi,
         "adx": current_adx, "vwap": current_vwap, "structure": structure,
         "dow_15m": dow_15m, "dow_1h": dow_1h, "dow_4h": dow_4h,
+        "sr_15m": sr_15m, "sr_1h": sr_1h, "sr_4h": sr_4h,
         "depth_imbalance": flow["depth_imbalance"],
         "trade_imbalance": flow["trade_imbalance"],
         "funding_rate": flow["funding_rate"],
@@ -667,6 +756,11 @@ def format_signal(signal):
         f"امتیاز کیفیت: {signal['quality_score']}/100\n"
         f"ساختار بازار: {signal['structure']} | ADX: {signal['adx']:.1f}\n"
         f"داو تئوری: 15m {signal['dow_15m']} | 1h {signal['dow_1h']} | 4h {signal['dow_4h']}\n"
+        f"حمایت/مقاومت 15m: {signal['sr_15m']['support'] if signal['sr_15m']['support'] is not None else 'نامشخص'} / {signal['sr_15m']['resistance'] if signal['sr_15m']['resistance'] is not None else 'نامشخص'}\n"
+        f"تعداد برخورد 15m: حمایت {signal['sr_15m']['support_touches']} | مقاومت {signal['sr_15m']['resistance_touches']}\n"
+        f"شکست/پولبک 15m: {signal['sr_15m']['breakout']} | {signal['sr_15m']['retest']}\n"
+        f"شکست/پولبک 1h: {signal['sr_1h']['breakout']} | {signal['sr_1h']['retest']}\n"
+        f"شکست/پولبک 4h: {signal['sr_4h']['breakout']} | {signal['sr_4h']['retest']}\n"
         f"VWAP: {signal['vwap']:.8g}\n"
         f"عدم‌تعادل دفتر سفارش: {signal['depth_imbalance'] if signal['depth_imbalance'] is not None else 'ناموجود'}\n"
         f"عدم‌تعادل معاملات: {signal['trade_imbalance'] if signal['trade_imbalance'] is not None else 'ناموجود'}\n"
