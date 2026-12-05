@@ -9,6 +9,8 @@ from pathlib import Path
 from urllib.parse import quote
 
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 BASE_URL = os.getenv("OURBIT_BASE_URL", "https://futures.ourbit.com").rstrip("/")
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
@@ -16,6 +18,9 @@ TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
 ENABLE_SIGNALS = os.getenv("ENABLE_SIGNALS", "false").lower() == "true"
 TELEGRAM_TEST_ONLY = os.getenv("TELEGRAM_TEST_ONLY", "false").lower() == "true"
 MAX_SYMBOLS = int(os.getenv("MAX_SYMBOLS_PER_RUN", "500"))
+MAX_ENTRY_DRIFT_ATR = float(os.getenv("MAX_ENTRY_DRIFT_ATR", "0.75"))
+MAX_PENDING_SIGNALS = int(os.getenv("MAX_PENDING_SIGNALS", "6"))
+MAX_PENDING_SIGNAL_RISK_PERCENT = float(os.getenv("MAX_PENDING_SIGNAL_RISK_PERCENT", "9.0"))
 MIN_QUOTE_VOLUME = float(os.getenv("MIN_QUOTE_VOLUME_USDT", "100000"))
 ACCOUNT_EQUITY = float(os.getenv("ACCOUNT_EQUITY_USDT", "30"))
 RISK_PERCENT = float(os.getenv("RISK_PERCENT", "1.5"))
@@ -31,6 +36,16 @@ TIMEOUT = 20
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 session = requests.Session()
 session.headers.update({"User-Agent": "ourbit-ai-scanner/0.1"})
+retry_policy = Retry(
+    total=3, connect=3, read=2, status=3,
+    backoff_factor=0.5,
+    status_forcelist=(429, 500, 502, 503, 504),
+    allowed_methods=frozenset(("GET",)),
+    respect_retry_after_header=True,
+)
+http_adapter = HTTPAdapter(max_retries=retry_policy)
+session.mount("https://", http_adapter)
+session.mount("http://", http_adapter)
 
 
 def api_get(path, params=None):
@@ -685,6 +700,13 @@ def analyze(symbol):
     # Use OURBIT's latest ticker price as the entry reference.
     # Put the stop beyond a confirmed market swing with an ATR buffer.
     entry = get_live_price(symbol)
+    entry_drift_atr = abs(entry - current["close"]) / current_atr
+    if entry_drift_atr > MAX_ENTRY_DRIFT_ATR:
+        logging.info(
+            "%s rejected: live price drift %.2f ATR exceeds %.2f ATR from the signal candle close",
+            symbol, entry_drift_atr, MAX_ENTRY_DRIFT_ATR
+        )
+        return None
 
     # If the 15m setup is explicitly based on a confirmed S/R breakout,
     # do not enter after price has reclaimed the broken level.
@@ -833,7 +855,7 @@ def analyze(symbol):
         "depth_imbalance": flow["depth_imbalance"],
         "trade_imbalance": flow["trade_imbalance"],
         "funding_rate": flow["funding_rate"],
-        "btc_bias": btc_bias, "atr_pct": atr_pct,
+        "btc_bias": btc_bias, "atr_pct": atr_pct, "entry_drift_atr": entry_drift_atr,
         "quality_score": score, "reasons": reasons,
         "risk_budget": risk_budget, "notional": notional, "margin": margin,
         "leverage": leverage, "estimated_total_loss": estimated_total_loss,
@@ -1086,6 +1108,7 @@ def format_signal(signal):
     return (
         f"OURBIT | {signal['symbol']} | #{signal['side']}\n"
         f"ورود مرجع: {signal['entry']:.8g}\n"
+        f"فاصله ورود از بسته‌شدن کندل سیگنال: {signal.get('entry_drift_atr', 0):.2f} ATR\n"
         f"حد ضرر: {signal['stop']:.8g}\n"
         f"مبنای حد ضرر: {signal.get('stop_basis', 'ATR fallback')}\n"
         f"هدف ۱ ({signal['tp1_r']:.2f}R): {signal['tp1']:.8g}\n"
@@ -1149,6 +1172,32 @@ def main():
         cursor + 1, ((cursor + batch_size - 1) % total_symbols) + 1
     )
     performance = load_performance()
+    eligible_symbols = {ticker["symbol"] for ticker in all_tickers}
+
+    # Remove stale pending trackers and duplicate-alert keys for contracts no longer
+    # present in OURBIT's current supported crypto USDT-M universe. Keep closed history.
+    old_pending_count = len(performance["pending"])
+    performance["pending"] = [
+        item for item in performance["pending"]
+        if str(item.get("symbol", "")).upper() in eligible_symbols
+    ]
+    removed_pending = old_pending_count - len(performance["pending"])
+    if removed_pending:
+        logging.info("Removed %d stale pending records for unsupported/non-crypto contracts.", removed_pending)
+
+    cleaned_state = {}
+    for key, value in state.items():
+        if str(key).startswith("_"):
+            cleaned_state[key] = value
+            continue
+        state_symbol = str(key).rsplit(":", 1)[0].upper()
+        if state_symbol in eligible_symbols:
+            cleaned_state[key] = value
+    removed_state = len(state) - len(cleaned_state)
+    state = cleaned_state
+    if removed_state:
+        logging.info("Removed %d stale duplicate-alert state keys for unsupported contracts.", removed_state)
+
     update_signal_outcomes(performance)
     found = 0
     for index, ticker in enumerate(tickers, start=1):
@@ -1162,6 +1211,19 @@ def main():
                 continue
             found += 1
             logging.info("Candidate: %s %s", symbol, signal["side"])
+            pending_risk = sum(
+                max(0.0, number(item.get("risk_budget"), ACCOUNT_EQUITY * RISK_PERCENT / 100.0))
+                for item in performance["pending"]
+            )
+            pending_risk_cap = ACCOUNT_EQUITY * (MAX_PENDING_SIGNAL_RISK_PERCENT / 100.0)
+            if (len(performance["pending"]) >= MAX_PENDING_SIGNALS or
+                    pending_risk + signal["risk_budget"] > pending_risk_cap + 1e-9):
+                logging.info(
+                    "%s %s suppressed: pending signal tracker cap reached (%d/%d, estimated risk %.2f/%.2f USDT).",
+                    symbol, signal["side"], len(performance["pending"]), MAX_PENDING_SIGNALS,
+                    pending_risk, pending_risk_cap
+                )
+                continue
             if ENABLE_SIGNALS:
                 send_telegram(format_signal(signal))
                 state[key] = signal["candle_time"]
@@ -1172,6 +1234,7 @@ def main():
                     "candle_time": signal["candle_time"],
                     "created_at": signal["created_at"],
                     "quality_score": signal["quality_score"],
+                    "risk_budget": signal["risk_budget"],
                     "tp1_hit": False
                 })
             else:
