@@ -8,7 +8,7 @@ Rule-based alert-only prototype for OURBIT USDT-margined crypto futures.
 - Does not submit, edit, or cancel exchange orders.
 - Telegram alerts are enabled by the GitHub Actions workflow.
 - Position size, leverage, margin, fees, slippage and liquidation distance are estimates. Verify all trade details in OURBIT before acting.
-- Pending-signal limits are a proxy based on unresolved scanner alerts. They do not read or know the user's actual open exchange positions.
+- Pending signal records are used only to track alert outcomes. They do not read or know the user's actual open exchange positions and do not block new alerts.
 
 ## Scheduling
 
@@ -28,8 +28,6 @@ Never place these secrets in source code or share them in chat.
 - `MAX_SYMBOLS_PER_RUN`: maximum contracts scanned per run; the universe includes all returned `_USDT` contracts whose base asset appears in OURBIT's supported-currencies list. No minimum-volume filter is applied.
 - `MAX_ENTRY_DRIFT_ATR`: reject a setup if live price has moved too far from the signal candle close.
 - `RISK_PERCENT`: estimated risk budget per signal; currently 1% of configured account equity.
-- `MAX_PENDING_SIGNALS`: maximum unresolved signal trackers; currently 4.
-- `MAX_PENDING_SIGNAL_RISK_PERCENT`: maximum estimated risk budget represented by unresolved signal trackers; currently 4% of configured account equity.
 
 ## Strategy status
 
