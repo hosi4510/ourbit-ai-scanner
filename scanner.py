@@ -936,6 +936,68 @@ def load_performance():
 
 
 
+
+def apply_signal_history_rules(signal, performance):
+    """Apply modest history-aware penalties and prevent overlapping same-side alerts."""
+    symbol = str(signal.get("symbol", "")).upper()
+    side = str(signal.get("side", "")).upper()
+    now = datetime.now(timezone.utc)
+    pending = [
+        item for item in performance.get("pending", [])
+        if str(item.get("symbol", "")).upper() == symbol
+        and str(item.get("side", "")).upper() == side
+    ]
+    if pending:
+        logging.info("%s %s suppressed: same-side signal is already pending outcome.", symbol, side)
+        return False
+
+    closed = [
+        item for item in performance.get("closed", [])
+        if str(item.get("symbol", "")).upper() == symbol
+        and str(item.get("side", "")).upper() == side
+    ]
+    closed.sort(key=lambda item: item.get("closed_at", ""), reverse=True)
+
+    if closed:
+        try:
+            last_closed = datetime.fromisoformat(closed[0]["closed_at"].replace("Z", "+00:00"))
+            if (now - last_closed).total_seconds() < 45 * 60:
+                logging.info("%s %s suppressed: 45-minute post-outcome cooldown.", symbol, side)
+                return False
+        except (KeyError, ValueError, TypeError):
+            pass
+
+    adjustment = 0
+    recent = closed[:5]
+    if len(recent) >= 3:
+        losses = sum(1 for item in recent if item.get("result") in ("SL", "TP1_THEN_SL"))
+        if losses >= 4:
+            adjustment -= 12
+            signal.setdefault("reasons", []).append("جریمه سابقه: حداقل ۴ حد ضرر در ۵ سیگنال اخیر همین ارز/جهت")
+        elif losses >= 3:
+            adjustment -= 7
+            signal.setdefault("reasons", []).append("جریمه سابقه: حداقل ۳ حد ضرر در ۵ سیگنال اخیر همین ارز/جهت")
+
+    recent_side = [
+        item for item in performance.get("closed", [])
+        if str(item.get("side", "")).upper() == side
+    ][-8:]
+    if len(recent_side) >= 5:
+        losses = sum(1 for item in recent_side if item.get("result") in ("SL", "TP1_THEN_SL"))
+        if losses / len(recent_side) >= 0.60:
+            adjustment -= 5
+            signal.setdefault("reasons", []).append("جریمه سابقه: عملکرد اخیر این جهت در کل اسکنر ضعیف بوده")
+
+    if adjustment:
+        signal["quality_score"] = max(0, min(100, int(signal.get("quality_score", 0)) + adjustment))
+        signal["history_adjustment"] = adjustment
+        if signal["quality_score"] < 55:
+            logging.info("%s %s suppressed: history-adjusted score %d is below 55.",
+                         symbol, side, signal["quality_score"])
+            return False
+    return True
+
+
 def get_candles_in_range(symbol, interval, start_ms, end_ms):
     """Fetch fully closed candles for an exact time window."""
     interval_ms = {"Min1": 60_000, "Min5": 5 * 60_000}[interval]
@@ -1257,6 +1319,8 @@ def main():
                 continue
             key = f"{symbol}:{signal['side']}"
             if state.get(key) == signal["candle_time"]:
+                continue
+            if not apply_signal_history_rules(signal, performance):
                 continue
             found += 1
             logging.info("Candidate: %s %s", symbol, signal["side"])
