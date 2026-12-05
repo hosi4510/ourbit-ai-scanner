@@ -25,7 +25,7 @@ Never place these secrets in source code or share them in chat.
 
 ## Main controls
 
-- `MAX_SYMBOLS_PER_RUN`: maximum contracts scanned per run; the universe includes all returned `_USDT` contracts whose base asset appears in OURBIT's supported-currencies list. No minimum-volume filter is applied.
+- `MAX_SYMBOLS_PER_RUN`: maximum contracts scanned per run; the universe is built from OURBIT contract metadata, selecting active USDT-quoted and USDT-settled contracts while excluding categories tagged as stocks, ETFs, indices, commodities and forex. No minimum-volume filter is applied.
 - `MAX_ENTRY_DRIFT_ATR`: reject a setup if live price has moved too far from the signal candle close.
 - `RISK_PERCENT`: estimated risk budget per signal; currently 1% of configured account equity.
 
