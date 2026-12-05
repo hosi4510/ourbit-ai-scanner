@@ -107,15 +107,54 @@
       "tp1_hit": false
     },
     {
-      "symbol": "1000LUNC_USDT",
+      "symbol": "KAVA_USDT",
       "side": "SHORT",
-      "entry": 0.03542,
-      "stop": 0.03639582857142857,
-      "tp1": 0.033956257142857146,
-      "tp2": 0.03298042857142858,
-      "candle_time": 1796503500,
-      "created_at": "2026-12-05T21:12:16.250494+00:00",
-      "quality_score": 71,
+      "entry": 0.02023,
+      "stop": 0.021126,
+      "tp1": 0.018886000000000007,
+      "tp2": 0.017990000000000006,
+      "candle_time": 1796508000,
+      "created_at": "2026-12-05T22:19:37.714478+00:00",
+      "quality_score": 68,
+      "risk_budget": 0.3,
+      "tp1_hit": false
+    },
+    {
+      "symbol": "TA_USDT",
+      "side": "SHORT",
+      "entry": 0.08698,
+      "stop": 0.08922025,
+      "tp1": 0.083619625,
+      "tp2": 0.081379375,
+      "candle_time": 1796508000,
+      "created_at": "2026-12-05T22:20:00.884619+00:00",
+      "quality_score": 100,
+      "risk_budget": 0.3,
+      "tp1_hit": false
+    },
+    {
+      "symbol": "PREDICT_USDT",
+      "side": "SHORT",
+      "entry": 1.0024,
+      "stop": 1.0247875,
+      "tp1": 0.96881875,
+      "tp2": 0.94643125,
+      "candle_time": 1796508000,
+      "created_at": "2026-12-05T22:21:26.500510+00:00",
+      "quality_score": 99,
+      "risk_budget": 0.3,
+      "tp1_hit": false
+    },
+    {
+      "symbol": "SHELL_USDT",
+      "side": "SHORT",
+      "entry": 0.02012,
+      "stop": 0.020846371428571427,
+      "tp1": 0.01903044285714286,
+      "tp2": 0.018304071428571426,
+      "candle_time": 1796508000,
+      "created_at": "2026-12-05T22:24:00.694535+00:00",
+      "quality_score": 57,
       "risk_budget": 0.3,
       "tp1_hit": false
     }
@@ -326,6 +365,21 @@
       "tp1_hit": false,
       "result": "SL",
       "closed_at": "2026-12-05T17:56:37.946626+00:00"
+    },
+    {
+      "symbol": "1000LUNC_USDT",
+      "side": "SHORT",
+      "entry": 0.03542,
+      "stop": 0.03639582857142857,
+      "tp1": 0.033956257142857146,
+      "tp2": 0.03298042857142858,
+      "candle_time": 1796503500,
+      "created_at": "2026-12-05T21:12:16.250494+00:00",
+      "quality_score": 71,
+      "risk_budget": 0.3,
+      "tp1_hit": false,
+      "result": "SL",
+      "closed_at": "2026-12-05T22:18:13.288911+00:00"
     }
   ]
 }
