@@ -115,6 +115,18 @@
       "tp1_hit": true,
       "tp1_hit_time": 1796474700,
       "tp1_alerted": true
+    },
+    {
+      "symbol": "BTC_USDT",
+      "side": "SHORT",
+      "entry": 43400.7,
+      "stop": 45430.1375,
+      "tp1": 40928.301785714284,
+      "tp2": 37312.3875,
+      "candle_time": 1796495400,
+      "created_at": "2026-12-05T18:48:02.279423+00:00",
+      "quality_score": 72,
+      "tp1_hit": false
     }
   ],
   "closed": [
