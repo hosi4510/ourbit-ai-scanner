@@ -19,6 +19,7 @@ ENABLE_SIGNALS = os.getenv("ENABLE_SIGNALS", "false").lower() == "true"
 TELEGRAM_TEST_ONLY = os.getenv("TELEGRAM_TEST_ONLY", "false").lower() == "true"
 MAX_SYMBOLS = int(os.getenv("MAX_SYMBOLS_PER_RUN", "500"))
 MAX_ENTRY_DRIFT_ATR = float(os.getenv("MAX_ENTRY_DRIFT_ATR", "0.75"))
+VOLUME_THRESHOLD = float(os.getenv("VOLUME_THRESHOLD", "0.90"))
 ACCOUNT_EQUITY = float(os.getenv("ACCOUNT_EQUITY_USDT", "30"))
 RISK_PERCENT = float(os.getenv("RISK_PERCENT", "1.0"))
 MIN_LEVERAGE = int(os.getenv("MIN_LEVERAGE", "10"))
@@ -713,7 +714,7 @@ def analyze(symbol):
     bullish = c4[-1] > e4_50 and (ema4_rising or c1[-1] > e1_50)
     bearish = c4[-1] < e4_50 and (ema4_falling or c1[-1] < e1_50)
     # Accept either a prior-candle breakout or a modest pullback/reclaim.
-    volume_ok = current["volume"] >= avg_volume * 0.90
+    volume_ok = current["volume"] >= avg_volume * VOLUME_THRESHOLD
     long_breakout = current["close"] > previous["high"]
     short_breakout = current["close"] < previous["low"]
     long_reclaim = (current["close"] > current["open"] and
