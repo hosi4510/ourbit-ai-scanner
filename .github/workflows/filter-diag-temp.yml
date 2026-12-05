@@ -1,0 +1,52 @@
+name: Temporary OURBIT Filter Diagnostics
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  filter-diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Compile scanner
+        run: python -m py_compile scanner.py
+      - name: Analyze 100 spread-out crypto contracts without sending alerts
+        env:
+          OURBIT_BASE_URL: https://futures.ourbit.com
+        run: |
+          python - <<'PY'
+          import logging, scanner, time, collections
+          logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+          logging.getLogger().setLevel(logging.DEBUG)
+          tickers = scanner.load_tickers()
+          step = max(1, len(tickers) // 100)
+          sample = tickers[::step][:100]
+          candidates, errors = [], []
+          print("FILTER_DIAG_UNIVERSE", len(tickers), "SAMPLE_SIZE", len(sample))
+          for i, ticker in enumerate(sample, 1):
+              symbol = ticker["symbol"]
+              try:
+                  signal = scanner.analyze(symbol)
+                  if signal:
+                      candidates.append({"symbol": symbol, "side": signal["side"], "score": signal["quality_score"], "drift_atr": round(signal["entry_drift_atr"], 3)})
+                      print("FILTER_DIAG_CANDIDATE", candidates[-1])
+                  else:
+                      print("FILTER_DIAG_NO_SETUP", symbol)
+              except Exception as exc:
+                  errors.append((symbol, str(exc)))
+                  print("FILTER_DIAG_ERROR", symbol, repr(exc))
+              if i % 20 == 0:
+                  print("FILTER_DIAG_PROGRESS", i, "/", len(sample))
+              time.sleep(0.12)
+          print("FILTER_DIAG_SUMMARY", {"universe": len(tickers), "sampled": len(sample), "candidates": len(candidates), "errors": len(errors), "candidate_details": candidates, "error_details": errors[:30]})
+          PY
