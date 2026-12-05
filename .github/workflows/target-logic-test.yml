@@ -1,0 +1,58 @@
+name: Multi-timeframe target logic test
+
+on:
+  push:
+    branches:
+      - feature/multitimeframe-structure-targets
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  target-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Compile scanner
+        run: python -m py_compile scanner.py
+      - name: Test multi-timeframe target selection
+        run: |
+          python - <<'PY'
+          from scanner import structure_aware_targets
+
+          def candles_with_lows(levels):
+              candles = []
+              for i in range(90):
+                  candles.append({
+                      "time": i, "open": 100.0, "high": 102.0,
+                      "low": 98.0, "close": 100.0, "volume": 1000.0
+                  })
+              for index, low in levels:
+                  candles[index]["low"] = low
+                  candles[index]["close"] = low + 0.5
+              return candles
+
+          h1 = candles_with_lows([(25, 92.0), (55, 85.0)])
+          tp1, tp2, basis = structure_aware_targets(
+              [], h1, [], 100.0, "SHORT", 5.0, 0.5, 1.0, 2.0
+          )
+          assert tp1 < 100.0 and tp2 < tp1, (tp1, tp2, basis)
+          assert "1h" in basis, basis
+          assert 1.19 <= (100.0 - tp1) / 5.0 <= 1.51, (tp1, basis)
+          assert (100.0 - tp2) / 5.0 <= 2.51, (tp2, basis)
+
+          # If no valid structure exists, the fallback must be explicitly labelled.
+          fallback1, fallback2, fallback_basis = structure_aware_targets(
+              [], [], [], 100.0, "SHORT", 5.0, 0.5, 1.0, 2.0
+          )
+          assert fallback1 == 92.5 and fallback2 == 87.5
+          assert "fallback" in fallback_basis
+
+          print("PASS: higher-timeframe levels selected; R caps and fallback verified.")
+          PY
