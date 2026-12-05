@@ -171,7 +171,7 @@ def normalize_candle(row):
 
 
 def get_candles(symbol, interval, count):
-    interval_ms = {"Min15": 15 * 60_000, "Min60": 60 * 60_000, "Hour4": 4 * 60 * 60_000}[interval]
+    interval_ms = {"Min1": 60_000, "Min15": 15 * 60_000, "Min60": 60 * 60_000, "Hour4": 4 * 60 * 60_000}[interval]
     end_ms = int(time.time() * 1000)
     start_ms = end_ms - interval_ms * (count + 5)
     path = f"/api/v1/contract/kline/{quote(symbol, safe='')}"
@@ -863,6 +863,93 @@ def load_performance():
     return data
 
 
+
+def get_candles_in_range(symbol, interval, start_ms, end_ms):
+    """Fetch fully closed candles for an exact time window."""
+    interval_ms = {"Min1": 60_000, "Min5": 5 * 60_000}[interval]
+    path = f"/api/v1/contract/kline/{quote(symbol, safe='')}"
+    attempts = [
+        {"interval": interval, "start": start_ms, "end": end_ms},
+        {"interval": interval, "start": start_ms // 1000, "end": end_ms // 1000},
+    ]
+    last_error = None
+    for params in attempts:
+        try:
+            rows = as_rows(api_get(path, params))
+            candles = [normalize_candle(row) for row in rows]
+            now_ms = int(time.time() * 1000)
+            selected = []
+            for candle in candles:
+                stamp = int(candle["time"])
+                stamp_ms = stamp if stamp > 100_000_000_000 else stamp * 1000
+                if (start_ms <= stamp_ms < end_ms
+                        and stamp_ms + interval_ms <= now_ms
+                        and candle["close"] > 0
+                        and candle["high"] >= candle["low"]):
+                    candle["time"] = stamp_ms
+                    selected.append(candle)
+            selected.sort(key=lambda c: c["time"])
+            if selected:
+                return selected
+        except Exception as exc:
+            last_error = exc
+    raise ValueError(f"No closed {interval} candles for {symbol} in requested window: {last_error}")
+
+
+def resolve_same_15m_candle(item, candle):
+    """Use closed 1m candles to resolve target/stop order inside an ambiguous 15m candle."""
+    stamp = int(candle["time"])
+    start_ms = stamp if stamp > 100_000_000_000 else stamp * 1000
+    minutes = get_candles_in_range(item["symbol"], "Min1", start_ms, start_ms + 15 * 60_000)
+    if not minutes:
+        raise ValueError("No 1m candles available to resolve the 15m candle")
+
+    for minute in minutes:
+        if item["side"] == "LONG":
+            stop_hit = minute["low"] <= item["stop"]
+            tp1_hit = minute["high"] >= item["tp1"]
+            tp2_hit = minute["high"] >= item["tp2"]
+        else:
+            stop_hit = minute["high"] >= item["stop"]
+            tp1_hit = minute["low"] <= item["tp1"]
+            tp2_hit = minute["low"] <= item["tp2"]
+
+        if not item.get("tp1_hit", False):
+            if stop_hit and (tp1_hit or tp2_hit):
+                return "AMBIGUOUS_SL_TP_SAME_1M_CANDLE"
+            if stop_hit:
+                return "SL"
+            if tp1_hit:
+                send_telegram(
+                    f"\\u2705 هدف اول فعال شد | {item['symbol']} #{item['side']}\\n"
+                    f"ورود مرجع: {item['entry']:.8g} | TP1: {item['tp1']:.8g}\\n"
+                    "ترتیب برخورد با کندل‌های بسته‌شده ۱ دقیقه‌ای تأیید شد."
+                )
+                item["tp1_hit"] = True
+                item["tp1_hit_time"] = minute["time"]
+                item["tp1_alerted"] = True
+            if tp2_hit:
+                send_telegram(
+                    f"🎯 هدف دوم فعال شد | {item['symbol']} #{item['side']}\\n"
+                    f"TP2: {item['tp2']:.8g} | ورود مرجع: {item['entry']:.8g}\\n"
+                    "ترتیب برخورد با کندل‌های بسته‌شده ۱ دقیقه‌ای تأیید شد."
+                )
+                return "TP2"
+        else:
+            if stop_hit and tp2_hit:
+                return "AMBIGUOUS_SL_TP2_SAME_1M_CANDLE"
+            if stop_hit:
+                return "TP1_THEN_SL"
+            if tp2_hit:
+                send_telegram(
+                    f"🎯 هدف دوم فعال شد | {item['symbol']} #{item['side']}\\n"
+                    f"TP2: {item['tp2']:.8g} | ورود مرجع: {item['entry']:.8g}\\n"
+                    "ترتیب برخورد با کندل‌های بسته‌شده ۱ دقیقه‌ای تأیید شد."
+                )
+                return "TP2"
+    return None
+
+
 def update_signal_outcomes(performance):
     """Track forward outcomes from closed 15m candles; ambiguous same-candle hits are handled conservatively."""
     still_pending = []
@@ -895,7 +982,13 @@ def update_signal_outcomes(performance):
 
                 if not item.get("tp1_hit", False):
                     if stop_hit and (tp1_hit or tp2_hit):
-                        result = "AMBIGUOUS_SL_TP_SAME_CANDLE"
+                        try:
+                            result = resolve_same_15m_candle(item, candle)
+                        except Exception as exc:
+                            logging.warning("1m ambiguity resolution failed for %s: %s", item["symbol"], exc)
+                            result = None
+                        if result is None:
+                            result = "AMBIGUOUS_SL_TP_SAME_CANDLE"
                         break
                     if stop_hit:
                         result = "SL"
@@ -919,7 +1012,13 @@ def update_signal_outcomes(performance):
                         break
                 else:
                     if stop_hit and tp2_hit:
-                        result = "TP1_THEN_AMBIGUOUS_SL_TP2_SAME_CANDLE"
+                        try:
+                            result = resolve_same_15m_candle(item, candle)
+                        except Exception as exc:
+                            logging.warning("1m TP2 ambiguity resolution failed for %s: %s", item["symbol"], exc)
+                            result = None
+                        if result is None:
+                            result = "TP1_THEN_AMBIGUOUS_SL_TP2_SAME_CANDLE"
                         break
                     if stop_hit:
                         result = "TP1_THEN_SL"
