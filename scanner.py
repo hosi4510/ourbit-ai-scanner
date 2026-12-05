@@ -131,7 +131,7 @@ def load_tickers():
     if not normalized:
         raise ValueError("No USDT contracts matched OURBIT's supported crypto currencies; refusing to scan.")
     normalized.sort(key=lambda item: item["quote_volume"], reverse=True)
-    return [x for x in normalized if x["quote_volume"] >= MIN_QUOTE_VOLUME][:MAX_SYMBOLS]
+    return [x for x in normalized if x["quote_volume"] >= MIN_QUOTE_VOLUME]
 
 
 def get_live_price(symbol):
@@ -989,9 +989,20 @@ def main():
         logging.info("Telegram connection test sent successfully. Scanner did not run.")
         return
     logging.info("OURBIT scanner starting. Signals enabled=%s", ENABLE_SIGNALS)
-    tickers = load_tickers()
-    logging.info("Loaded %d USDT contracts.", len(tickers))
+    all_tickers = load_tickers()
     state = load_state()
+    total_symbols = len(all_tickers)
+    if total_symbols == 0:
+        raise ValueError("No eligible OURBIT crypto USDT-M contracts found.")
+    cursor = int(state.get("_scan_cursor", 0)) % total_symbols
+    batch_size = min(max(1, MAX_SYMBOLS), total_symbols)
+    tickers = [all_tickers[(cursor + offset) % total_symbols] for offset in range(batch_size)]
+    state["_scan_cursor"] = (cursor + batch_size) % total_symbols
+    logging.info(
+        "Loaded %d eligible crypto USDT-M contracts; scanning batch %d/%d (symbols %d-%d).",
+        total_symbols, batch_size, total_symbols,
+        cursor + 1, ((cursor + batch_size - 1) % total_symbols) + 1
+    )
     performance = load_performance()
     update_signal_outcomes(performance)
     found = 0
