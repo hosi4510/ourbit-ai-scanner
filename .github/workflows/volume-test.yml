@@ -1,0 +1,57 @@
+name: OURBIT Volume Threshold 70 Percent Dry Test
+
+on:
+  push:
+    branches:
+      - test/volume-threshold-070
+
+permissions:
+  contents: read
+
+jobs:
+  dry-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Validate syntax
+        run: python -m py_compile scanner.py
+      - name: Dry scan 100 contracts at 70 percent volume threshold
+        env:
+          VOLUME_THRESHOLD: "0.70"
+          ENABLE_SIGNALS: "false"
+          MAX_ENTRY_DRIFT_ATR: "0.75"
+          RISK_PERCENT: "1.0"
+        run: |
+          python - <<'PY'
+          import logging
+          import scanner
+          logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+          tickers = scanner.load_tickers()
+          sample = tickers[:100]
+          print(f"TEST_CONFIG volume_threshold={scanner.VOLUME_THRESHOLD:.2f} universe={len(tickers)} sample={len(sample)}")
+          candidates = []
+          errors = []
+          for i, ticker in enumerate(sample, 1):
+              symbol = ticker["symbol"]
+              try:
+                  signal = scanner.analyze(symbol)
+                  if signal:
+                      candidates.append((symbol, signal["side"], signal.get("quality_score")))
+                      print(f"DRY_CANDIDATE {symbol} {signal['side']} score={signal.get('quality_score')}")
+              except Exception as exc:
+                  errors.append((symbol, str(exc)))
+                  print(f"DRY_ERROR {symbol} {exc}")
+              if i % 25 == 0:
+                  print(f"PROGRESS {i}/{len(sample)}")
+          print(f"DRY_SUMMARY universe={len(tickers)} sampled={len(sample)} candidates={len(candidates)} errors={len(errors)}")
+          print("CANDIDATES", candidates)
+          print("ERRORS", errors)
+          PY
