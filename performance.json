@@ -97,42 +97,6 @@
       "tp1_hit": false
     },
     {
-      "symbol": "MRVL_USDT",
-      "side": "LONG",
-      "entry": 151.15,
-      "stop": 149.94714285714286,
-      "tp1": 153.5557142857143,
-      "tp2": 154.75857142857143,
-      "candle_time": 1796450400,
-      "created_at": "2026-12-05T06:20:24.283515+00:00",
-      "quality_score": 57,
-      "tp1_hit": false
-    },
-    {
-      "symbol": "CXMT_USDT",
-      "side": "LONG",
-      "entry": 5.956,
-      "stop": 5.912571428571429,
-      "tp1": 6.008742857142857,
-      "tp2": 6.086285714285715,
-      "candle_time": 1796450400,
-      "created_at": "2026-12-05T06:21:59.503305+00:00",
-      "quality_score": 81,
-      "tp1_hit": false
-    },
-    {
-      "symbol": "BTC_USDT",
-      "side": "SHORT",
-      "entry": 44421.7,
-      "stop": 45184.357142857145,
-      "tp1": 43400.79928571428,
-      "tp2": 42133.72857142855,
-      "candle_time": 1796462100,
-      "created_at": "2026-12-05T09:35:40.433993+00:00",
-      "quality_score": 75,
-      "tp1_hit": false
-    },
-    {
       "symbol": "SOL_USDT",
       "side": "SHORT",
       "entry": 56.81,
@@ -154,7 +118,9 @@
       "candle_time": 1796462100,
       "created_at": "2026-12-05T09:35:46.583231+00:00",
       "quality_score": 100,
-      "tp1_hit": false
+      "tp1_hit": true,
+      "tp1_hit_time": 1796466600,
+      "tp1_alerted": true
     },
     {
       "symbol": "BNB_USDT",
@@ -166,7 +132,9 @@
       "candle_time": 1796462100,
       "created_at": "2026-12-05T09:35:49.872952+00:00",
       "quality_score": 52,
-      "tp1_hit": false
+      "tp1_hit": true,
+      "tp1_hit_time": 1796466600,
+      "tp1_alerted": true
     },
     {
       "symbol": "ETH_USDT",
@@ -273,6 +241,50 @@
       "tp1_hit": false,
       "result": "SL",
       "closed_at": "2026-12-05T10:36:24.239344+00:00"
+    },
+    {
+      "symbol": "MRVL_USDT",
+      "side": "LONG",
+      "entry": 151.15,
+      "stop": 149.94714285714286,
+      "tp1": 153.5557142857143,
+      "tp2": 154.75857142857143,
+      "candle_time": 1796450400,
+      "created_at": "2026-12-05T06:20:24.283515+00:00",
+      "quality_score": 57,
+      "tp1_hit": false,
+      "result": "SL",
+      "closed_at": "2026-12-05T11:33:39.189503+00:00"
+    },
+    {
+      "symbol": "CXMT_USDT",
+      "side": "LONG",
+      "entry": 5.956,
+      "stop": 5.912571428571429,
+      "tp1": 6.008742857142857,
+      "tp2": 6.086285714285715,
+      "candle_time": 1796450400,
+      "created_at": "2026-12-05T06:21:59.503305+00:00",
+      "quality_score": 81,
+      "tp1_hit": false,
+      "result": "SL",
+      "closed_at": "2026-12-05T11:33:39.703034+00:00"
+    },
+    {
+      "symbol": "BTC_USDT",
+      "side": "SHORT",
+      "entry": 44421.7,
+      "stop": 45184.357142857145,
+      "tp1": 43400.79928571428,
+      "tp2": 42133.72857142855,
+      "candle_time": 1796462100,
+      "created_at": "2026-12-05T09:35:40.433993+00:00",
+      "quality_score": 75,
+      "tp1_hit": true,
+      "tp1_hit_time": 1796466600,
+      "tp1_alerted": true,
+      "result": "TP2",
+      "closed_at": "2026-12-05T11:33:40.400348+00:00"
     }
   ]
 }
