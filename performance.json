@@ -75,30 +75,6 @@
       "tp1_hit": false
     },
     {
-      "symbol": "1000PEPE_USDT",
-      "side": "SHORT",
-      "entry": 0.0027712,
-      "stop": 0.002874028571428572,
-      "tp1": 0.0025655428571428568,
-      "tp2": 0.002462714285714285,
-      "candle_time": 1796442300,
-      "created_at": "2026-12-05T04:10:30.720320+00:00",
-      "quality_score": 80,
-      "tp1_hit": false
-    },
-    {
-      "symbol": "RIVER_USDT",
-      "side": "SHORT",
-      "entry": 0.5118,
-      "stop": 0.5414571428571429,
-      "tp1": 0.4524857142857144,
-      "tp2": 0.42282857142857155,
-      "candle_time": 1796450400,
-      "created_at": "2026-12-05T06:19:45.823879+00:00",
-      "quality_score": 93,
-      "tp1_hit": false
-    },
-    {
       "symbol": "SOL_USDT",
       "side": "SHORT",
       "entry": 56.63,
@@ -317,6 +293,34 @@
       "tp1_alerted": true,
       "result": "TP2",
       "closed_at": "2026-12-05T13:46:33.344605+00:00"
+    },
+    {
+      "symbol": "1000PEPE_USDT",
+      "side": "SHORT",
+      "entry": 0.0027712,
+      "stop": 0.002874028571428572,
+      "tp1": 0.0025655428571428568,
+      "tp2": 0.002462714285714285,
+      "candle_time": 1796442300,
+      "created_at": "2026-12-05T04:10:30.720320+00:00",
+      "quality_score": 80,
+      "tp1_hit": false,
+      "result": "SL",
+      "closed_at": "2026-12-05T14:34:20.279019+00:00"
+    },
+    {
+      "symbol": "RIVER_USDT",
+      "side": "SHORT",
+      "entry": 0.5118,
+      "stop": 0.5414571428571429,
+      "tp1": 0.4524857142857144,
+      "tp2": 0.42282857142857155,
+      "candle_time": 1796450400,
+      "created_at": "2026-12-05T06:19:45.823879+00:00",
+      "quality_score": 93,
+      "tp1_hit": false,
+      "result": "SL",
+      "closed_at": "2026-12-05T14:34:20.719178+00:00"
     }
   ]
 }
