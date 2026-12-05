@@ -19,8 +19,6 @@ ENABLE_SIGNALS = os.getenv("ENABLE_SIGNALS", "false").lower() == "true"
 TELEGRAM_TEST_ONLY = os.getenv("TELEGRAM_TEST_ONLY", "false").lower() == "true"
 MAX_SYMBOLS = int(os.getenv("MAX_SYMBOLS_PER_RUN", "500"))
 MAX_ENTRY_DRIFT_ATR = float(os.getenv("MAX_ENTRY_DRIFT_ATR", "0.75"))
-MAX_PENDING_SIGNALS = int(os.getenv("MAX_PENDING_SIGNALS", "4"))
-MAX_PENDING_SIGNAL_RISK_PERCENT = float(os.getenv("MAX_PENDING_SIGNAL_RISK_PERCENT", "4.0"))
 ACCOUNT_EQUITY = float(os.getenv("ACCOUNT_EQUITY_USDT", "30"))
 RISK_PERCENT = float(os.getenv("RISK_PERCENT", "1.0"))
 MIN_LEVERAGE = int(os.getenv("MIN_LEVERAGE", "10"))
@@ -1210,19 +1208,7 @@ def main():
                 continue
             found += 1
             logging.info("Candidate: %s %s", symbol, signal["side"])
-            pending_risk = sum(
-                max(0.0, number(item.get("risk_budget"), ACCOUNT_EQUITY * max(RISK_PERCENT, 1.5) / 100.0))
-                for item in performance["pending"]
-            )
-            pending_risk_cap = ACCOUNT_EQUITY * (MAX_PENDING_SIGNAL_RISK_PERCENT / 100.0)
-            if (len(performance["pending"]) >= MAX_PENDING_SIGNALS or
-                    pending_risk + signal["risk_budget"] > pending_risk_cap + 1e-9):
-                logging.info(
-                    "%s %s suppressed: pending signal tracker cap reached (%d/%d, estimated risk %.2f/%.2f USDT).",
-                    symbol, signal["side"], len(performance["pending"]), MAX_PENDING_SIGNALS,
-                    pending_risk, pending_risk_cap
-                )
-                continue
+            # Pending records are outcome trackers only, never a gate on new alerts.
             if ENABLE_SIGNALS:
                 send_telegram(format_signal(signal))
                 state[key] = signal["candle_time"]
