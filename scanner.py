@@ -435,38 +435,59 @@ def support_resistance_analysis(candles, price, atr_value):
             "retest": retest, "long_points": long_points, "short_points": short_points}
 
 
-def structure_aware_stop(candles, entry, side, atr_value):
-    """Place the stop beyond a confirmed 15m swing, with an ATR safety buffer."""
-    if atr_value <= 0 or entry <= 0:
-        return (entry - 2.25 * atr_value if side == "LONG" else
-                entry + 2.25 * atr_value), "ATR fallback (2.25x)"
+def structure_aware_stop(m15_candles, h1_candles, entry, side, atr_15m, atr_1h):
+    """Use confirmed 15m/1h pivots and a wider volatility floor for stop placement."""
+    if entry <= 0:
+        return 0.0, "Invalid entry"
 
-    sample = candles[-80:]
-    swing_highs, swing_lows = [], []
-    # Confirmed five-candle pivots; ignore the two newest candles.
-    for i in range(2, len(sample) - 2):
-        neighbors = sample[i-2:i] + sample[i+1:i+3]
-        if sample[i]["high"] > max(x["high"] for x in neighbors):
-            swing_highs.append(sample[i]["high"])
-        if sample[i]["low"] < min(x["low"] for x in neighbors):
-            swing_lows.append(sample[i]["low"])
+    valid_atrs = [x for x in (atr_15m, atr_1h) if x and x > 0]
+    if not valid_atrs:
+        return (entry * 0.985 if side == "LONG" else
+                entry * 1.015), "Fallback 1.5% (ATR unavailable)"
 
-    buffer = 0.25 * atr_value
-    minimum_distance = 2.0 * atr_value
-    if side == "LONG":
-        levels = [x for x in swing_lows if x < entry]
-        if levels:
-            level = max(levels)
-            stop = min(level - buffer, entry - minimum_distance)
-            return stop, "15m swing low + 0.25 ATR buffer"
-        return entry - 2.25 * atr_value, "ATR fallback (2.25x)"
-    else:
-        levels = [x for x in swing_highs if x > entry]
-        if levels:
-            level = min(levels)
-            stop = max(level + buffer, entry + minimum_distance)
-            return stop, "15m swing high + 0.25 ATR buffer"
-        return entry + 2.25 * atr_value, "ATR fallback (2.25x)"
+    # Keep stops clear of ordinary 15m noise while respecting broader 1h volatility.
+    minimum_distance = max(
+        2.5 * (atr_15m if atr_15m > 0 else 0.0),
+        0.75 * (atr_1h if atr_1h > 0 else 0.0),
+        entry * 0.005
+    )
+    buffer = max(
+        0.35 * (atr_15m if atr_15m > 0 else 0.0),
+        0.12 * (atr_1h if atr_1h > 0 else 0.0)
+    )
+
+    def confirmed_pivots(candles):
+        sample = candles[-100:]
+        highs, lows = [], []
+        # Five-candle pivots; the two newest candles are excluded from confirmation.
+        for i in range(2, len(sample) - 2):
+            neighbors = sample[i-2:i] + sample[i+1:i+3]
+            if sample[i]["high"] > max(x["high"] for x in neighbors):
+                highs.append(sample[i]["high"])
+            if sample[i]["low"] < min(x["low"] for x in neighbors):
+                lows.append(sample[i]["low"])
+        return highs, lows
+
+    candidates = []
+    for timeframe, candles in (("15m", m15_candles), ("1h", h1_candles)):
+        highs, lows = confirmed_pivots(candles)
+        levels = [x for x in (lows if side == "LONG" else highs)
+                  if (x < entry if side == "LONG" else x > entry)]
+        for level in levels:
+            stop = level - buffer if side == "LONG" else level + buffer
+            distance = abs(entry - stop)
+            if distance >= minimum_distance:
+                candidates.append((distance, stop, timeframe))
+
+    if candidates:
+        # Select the nearest confirmed structure that still clears the volatility floor.
+        _, stop, timeframe = min(candidates, key=lambda item: item[0])
+        pivot_type = "swing low" if side == "LONG" else "swing high"
+        return stop, f"{timeframe} {pivot_type} + volatility buffer; min {minimum_distance:.8g}"
+
+    # No confirmed pivot has enough clearance: use the wider ATR-derived floor.
+    stop = entry - minimum_distance if side == "LONG" else entry + minimum_distance
+    return stop, f"ATR floor fallback ({minimum_distance:.8g} distance)"
 
 
 def structure_aware_targets(candles, entry, side, risk, atr_value):
@@ -684,7 +705,7 @@ def analyze(symbol):
             )
             return None
 
-    stop, stop_basis = structure_aware_stop(m15, entry, side, current_atr)
+    stop, stop_basis = structure_aware_stop(m15, h1, entry, side, current_atr, atr(h1))
     risk = abs(entry - stop)
     if risk <= 0:
         return None
