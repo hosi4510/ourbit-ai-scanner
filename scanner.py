@@ -21,7 +21,6 @@ MAX_SYMBOLS = int(os.getenv("MAX_SYMBOLS_PER_RUN", "500"))
 MAX_ENTRY_DRIFT_ATR = float(os.getenv("MAX_ENTRY_DRIFT_ATR", "0.75"))
 MAX_PENDING_SIGNALS = int(os.getenv("MAX_PENDING_SIGNALS", "4"))
 MAX_PENDING_SIGNAL_RISK_PERCENT = float(os.getenv("MAX_PENDING_SIGNAL_RISK_PERCENT", "4.0"))
-MIN_QUOTE_VOLUME = float(os.getenv("MIN_QUOTE_VOLUME_USDT", "100000"))
 ACCOUNT_EQUITY = float(os.getenv("ACCOUNT_EQUITY_USDT", "30"))
 RISK_PERCENT = float(os.getenv("RISK_PERCENT", "1.0"))
 MIN_LEVERAGE = int(os.getenv("MIN_LEVERAGE", "10"))
@@ -146,7 +145,7 @@ def load_tickers():
     if not normalized:
         raise ValueError("No USDT contracts matched OURBIT's supported crypto currencies; refusing to scan.")
     normalized.sort(key=lambda item: item["quote_volume"], reverse=True)
-    return [x for x in normalized if x["quote_volume"] >= MIN_QUOTE_VOLUME]
+    return normalized
 
 
 def get_live_price(symbol):
