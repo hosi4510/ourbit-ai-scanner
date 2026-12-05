@@ -14,7 +14,7 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "2/5 * * * *"
 
 permissions:
   contents: write
@@ -51,6 +51,9 @@ jobs:
           TELEGRAM_TEST_ONLY: ${{ inputs.telegram_test }}
           SAMPLE_SIGNAL_TEST: ${{ inputs.sample_signal_test }}
           MAX_SYMBOLS_PER_RUN: "200"
+          MAX_ENTRY_DRIFT_ATR: "0.75"
+          MAX_PENDING_SIGNALS: "6"
+          MAX_PENDING_SIGNAL_RISK_PERCENT: "9.0"
         run: python scanner.py
 
       - name: Save duplicate-alert state
