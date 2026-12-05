@@ -491,11 +491,11 @@ def structure_aware_stop(m15_candles, h1_candles, entry, side, atr_15m, atr_1h):
 
 
 def structure_aware_targets(candles, entry, side, risk, atr_value):
-    """Set targets using nearby 15m swing levels, with ATR/R fallback."""
-    fallback1 = entry + 2 * risk if side == "LONG" else entry - 2 * risk
-    fallback2 = entry + 3 * risk if side == "LONG" else entry - 3 * risk
+    """Set nearer, structure-aware targets with conservative ATR/R caps."""
+    fallback1 = entry + 1.5 * risk if side == "LONG" else entry - 1.5 * risk
+    fallback2 = entry + 2.5 * risk if side == "LONG" else entry - 2.5 * risk
     if risk <= 0 or atr_value <= 0 or len(candles) < 12:
-        return fallback1, fallback2, "ATR/R fallback"
+        return fallback1, fallback2, "ATR/R fallback (1.5R/2.5R caps)"
 
     sample = candles[-80:]
     highs, lows = [], []
@@ -510,7 +510,8 @@ def structure_aware_targets(candles, entry, side, risk, atr_value):
 
     levels = highs if side == "LONG" else lows
     direction = 1 if side == "LONG" else -1
-    # Ignore nearby levels that cannot offer at least 1.2R after a small buffer.
+    # TP1 uses the nearest valid swing level, but never stretches beyond 1.5R.
+    # Levels closer than 1.2R are ignored to avoid targets inside nearby noise.
     min_distance = 1.2 * risk
     buffer = 0.15 * atr_value
     candidates = sorted(
@@ -524,7 +525,7 @@ def structure_aware_targets(candles, entry, side, risk, atr_value):
     nearest = candidates[0]
     before_level = nearest - direction * buffer
     tp1 = min(fallback1, before_level) if side == "LONG" else max(fallback1, before_level)
-    # Keep TP1 at least 1.2R away; otherwise use the ATR fallback.
+    # Keep TP1 within the 1.2R to 1.5R band; otherwise use the 1.5R fallback.
     if direction * (tp1 - entry) < min_distance:
         tp1 = fallback1
 
@@ -537,7 +538,7 @@ def structure_aware_targets(candles, entry, side, risk, atr_value):
 
     if direction * (tp2 - tp1) < 0.5 * risk:
         tp2 = fallback2
-    return tp1, tp2, "15m swing levels + ATR/R"
+    return tp1, tp2, "15m swing levels + ATR/R (TP1 max 1.5R, TP2 max 2.5R)"
 
 def optional_market_data(symbol):
     result = {"depth_imbalance": None, "trade_imbalance": None, "funding_rate": None}
