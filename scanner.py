@@ -324,15 +324,20 @@ def dow_theory_trend(candles):
 
 
 def dow_score(side, dow_15m, dow_1h, dow_4h):
-    """Soft Dow Theory confirmation; never blocks a signal."""
+    """Soft multi-timeframe Dow scoring; opposing short-term trends matter more."""
     aligned = "صعودی" if side == "LONG" else "نزولی"
     score, notes = 0, []
-    for timeframe, trend, weight in (("15m", dow_15m, 8), ("1h", dow_1h, 6), ("4h", dow_4h, 5)):
+    settings = (
+        ("15m", dow_15m, 8, 7),
+        ("1h", dow_1h, 6, 7),
+        ("4h", dow_4h, 5, 5),
+    )
+    for timeframe, trend, reward, penalty in settings:
         if trend.startswith(aligned):
-            score += weight
+            score += reward
             notes.append(f"داو {timeframe} هم‌جهت")
         elif trend.startswith("صعودی") or trend.startswith("نزولی"):
-            score -= 3 if timeframe != "4h" else 5
+            score -= penalty
             notes.append(f"داو {timeframe} مخالف")
     return score, notes
 
@@ -737,7 +742,12 @@ def analyze(symbol):
             reasons.append(f"شکست سطح در {timeframe}: {sr_data['breakout']}")
             if "پولبک موفق" in sr_data["retest"]:
                 reasons.append(f"بازآزمایی موفق در {timeframe}")
+            elif timeframe == "15m":
+                score -= 3
+                reasons.append("شکست 15m بدون پولبک؛ تأیید ورود ضعیف‌تر")
         elif "شکست جعلی" in sr_data["breakout"]:
+            fake_break_penalty = {"15m": 5, "1h": 5, "4h": 6}[timeframe]
+            score -= fake_break_penalty
             reasons.append(f"هشدار شکست جعلی در {timeframe}: {sr_data['breakout']}")
     score += sr_points
     dow_points, dow_reasons = dow_score(side, dow_15m, dow_1h, dow_4h)
@@ -746,12 +756,26 @@ def analyze(symbol):
     if (side == "LONG" and entry > current_vwap) or (side == "SHORT" and entry < current_vwap):
         score += 8
         reasons.append("هم‌جهت با VWAP")
+    structure_aligned = (
+        (side == "LONG" and structure == "سقف و کف بالاتر") or
+        (side == "SHORT" and structure == "سقف و کف پایین‌تر")
+    )
+    structure_opposed = (
+        (side == "LONG" and structure == "سقف و کف پایین‌تر") or
+        (side == "SHORT" and structure == "سقف و کف بالاتر")
+    )
     if math.isfinite(current_adx) and current_adx >= 20:
-        score += 7
-        reasons.append("قدرت روند مناسب")
-    if (side == "LONG" and structure == "سقف و کف بالاتر") or (side == "SHORT" and structure == "سقف و کف پایین‌تر"):
-        score += 10
-        reasons.append("ساختار بازار هم‌جهت")
+        if structure_aligned or dow_15m.startswith("صعودی" if side == "LONG" else "نزولی"):
+            score += 3
+            reasons.append("قدرت روند مناسب و دارای تأیید جهت")
+        else:
+            reasons.append("ADX بالا است، اما جهت روند به‌تنهایی تأیید نشده")
+    if structure_aligned:
+        score += 8
+        reasons.append("ساختار بازار 15m هم‌جهت")
+    elif structure_opposed:
+        score -= 8
+        reasons.append("ساختار بازار 15m مخالف جهت سیگنال")
     if flow["depth_imbalance"] is not None:
         aligned = flow["depth_imbalance"] > 0.08 if side == "LONG" else flow["depth_imbalance"] < -0.08
         score += 7 if aligned else -4
