@@ -120,19 +120,6 @@
       "tp1_hit": false
     },
     {
-      "symbol": "TA_USDT",
-      "side": "SHORT",
-      "entry": 0.08698,
-      "stop": 0.08922025,
-      "tp1": 0.083619625,
-      "tp2": 0.081379375,
-      "candle_time": 1796508000,
-      "created_at": "2026-12-05T22:20:00.884619+00:00",
-      "quality_score": 100,
-      "risk_budget": 0.3,
-      "tp1_hit": false
-    },
-    {
       "symbol": "PREDICT_USDT",
       "side": "SHORT",
       "entry": 1.0024,
@@ -458,6 +445,84 @@
       "quality_score": 59,
       "risk_budget": 0.3,
       "tp1_hit": false
+    },
+    {
+      "symbol": "FHE_USDT",
+      "side": "LONG",
+      "entry": 0.01828,
+      "stop": 0.017507500000000002,
+      "tp1": 0.019438749999999998,
+      "tp2": 0.02021125,
+      "candle_time": 1796513400,
+      "created_at": "2026-12-05T23:49:32.126167+00:00",
+      "quality_score": 48,
+      "risk_budget": 0.3,
+      "tp1_hit": false
+    },
+    {
+      "symbol": "XTEN_USDT",
+      "side": "SHORT",
+      "entry": 0.09723,
+      "stop": 0.10110257142857143,
+      "tp1": 0.09142114285714284,
+      "tp2": 0.08873321428571429,
+      "candle_time": 1796513400,
+      "created_at": "2026-12-05T23:50:07.341037+00:00",
+      "quality_score": 78,
+      "risk_budget": 0.3,
+      "tp1_hit": false
+    },
+    {
+      "symbol": "SOMI_USDT",
+      "side": "LONG",
+      "entry": 0.1198,
+      "stop": 0.11520714285714286,
+      "tp1": 0.12668928571428573,
+      "tp2": 0.13128214285714288,
+      "candle_time": 1796513400,
+      "created_at": "2026-12-05T23:50:23.142456+00:00",
+      "quality_score": 82,
+      "risk_budget": 0.3,
+      "tp1_hit": false
+    },
+    {
+      "symbol": "CELO_USDT",
+      "side": "SHORT",
+      "entry": 0.04446,
+      "stop": 0.04571517142857143,
+      "tp1": 0.04288646428571429,
+      "tp2": 0.042257857142857146,
+      "candle_time": 1796513400,
+      "created_at": "2026-12-05T23:50:41.478454+00:00",
+      "quality_score": 68,
+      "risk_budget": 0.3,
+      "tp1_hit": false
+    },
+    {
+      "symbol": "SXT_USDT",
+      "side": "SHORT",
+      "entry": 0.006953,
+      "stop": 0.007119928571428571,
+      "tp1": 0.006702607142857143,
+      "tp2": 0.006614021428571429,
+      "candle_time": 1796513400,
+      "created_at": "2026-12-05T23:51:05.284690+00:00",
+      "quality_score": 77,
+      "risk_budget": 0.3,
+      "tp1_hit": false
+    },
+    {
+      "symbol": "GWEI_USDT",
+      "side": "SHORT",
+      "entry": 0.00895,
+      "stop": 0.009249857142857143,
+      "tp1": 0.00858175,
+      "tp2": 0.008200357142857141,
+      "candle_time": 1796513400,
+      "created_at": "2026-12-05T23:52:03.533046+00:00",
+      "quality_score": 100,
+      "risk_budget": 0.3,
+      "tp1_hit": false
     }
   ],
   "closed": [
@@ -681,6 +746,21 @@
       "tp1_hit": false,
       "result": "SL",
       "closed_at": "2026-12-05T22:18:13.288911+00:00"
+    },
+    {
+      "symbol": "TA_USDT",
+      "side": "SHORT",
+      "entry": 0.08698,
+      "stop": 0.08922025,
+      "tp1": 0.083619625,
+      "tp2": 0.081379375,
+      "candle_time": 1796508000,
+      "created_at": "2026-12-05T22:20:00.884619+00:00",
+      "quality_score": 100,
+      "risk_budget": 0.3,
+      "tp1_hit": false,
+      "result": "SL",
+      "closed_at": "2026-12-05T23:48:54.206035+00:00"
     }
   ]
 }
