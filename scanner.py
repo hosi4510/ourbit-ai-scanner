@@ -369,6 +369,19 @@ def support_resistance_analysis(candles, price, atr_value):
                         retest = "پولبک موفق به حمایت شکسته‌شده"
                         short_points = max(short_points, 12)
                         break
+    if breakout == "بدون شکست معتبر":
+        # Wick-only penetration followed by a close back inside the old range is a failed break.
+        for level, _ in cluster(pivots["R"]):
+            if any(x["high"] > level + buffer and x["close"] <= level for x in recent[-3:]):
+                breakout = "شکست جعلی مقاومت (سایه و برگشت)"
+                long_points -= 4
+                break
+        if breakout == "بدون شکست معتبر":
+            for level, _ in cluster(pivots["S"]):
+                if any(x["low"] < level - buffer and x["close"] >= level for x in recent[-3:]):
+                    breakout = "شکست جعلی حمایت (سایه و برگشت)"
+                    short_points -= 4
+                    break
     if support is not None and abs(price - support) <= 0.75 * atr_value:
         long_points += 2
     if resistance is not None and abs(resistance - price) <= 0.75 * atr_value:
@@ -665,6 +678,8 @@ def analyze(symbol):
             reasons.append(f"شکست سطح در {timeframe}: {sr_data['breakout']}")
             if "پولبک موفق" in sr_data["retest"]:
                 reasons.append(f"بازآزمایی موفق در {timeframe}")
+        elif "شکست جعلی" in sr_data["breakout"]:
+            reasons.append(f"هشدار شکست جعلی در {timeframe}: {sr_data['breakout']}")
     score += sr_points
     dow_points, dow_reasons = dow_score(side, dow_15m, dow_1h, dow_4h)
     score += dow_points
