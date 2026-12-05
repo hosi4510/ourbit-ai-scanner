@@ -768,7 +768,16 @@ def update_signal_outcomes(performance):
     for item in performance["pending"]:
         try:
             candles = get_candles(item["symbol"], "Min15", 100)
-            later = [c for c in candles if c["time"] > int(item["candle_time"])]
+            now_ms = int(time.time() * 1000)
+            signal_time = int(item["candle_time"])
+            signal_time_ms = signal_time if signal_time > 100_000_000_000 else signal_time * 1000
+            later = []
+            for candle in candles:
+                candle_time = int(candle["time"])
+                candle_time_ms = candle_time if candle_time > 100_000_000_000 else candle_time * 1000
+                # Evaluate only fully closed 15m candles after the signal candle.
+                if candle_time_ms > signal_time_ms and candle_time_ms + 15 * 60_000 <= now_ms:
+                    later.append(candle)
             result = None
 
             for candle in later:
