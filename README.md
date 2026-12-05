@@ -1,32 +1,36 @@
 # OURBIT Futures Scanner
 
-A rule-based, alert-only prototype for OURBIT USDT-margined futures.
+Rule-based alert-only prototype for OURBIT USDT-margined crypto futures.
 
-## Safety defaults
+## Safety and execution
 
-- No private OURBIT API key is used.
-- The program only reads public market data.
-- It never submits, edits, or cancels exchange orders.
-- Signal notifications are disabled unless the repository Actions variable `ENABLE_SIGNALS` is explicitly set to `true`.
-- When disabled, the scanner only logs candidate signals for testing.
+- Uses public market data only. No private OURBIT API key is required.
+- Does not submit, edit, or cancel exchange orders.
+- Telegram alerts are enabled by the GitHub Actions workflow.
+- Position size, leverage, margin, fees, slippage and liquidation distance are estimates. Verify all trade details in OURBIT before acting.
+- Pending-signal limits are a proxy based on unresolved scanner alerts. They do not read or know the user's actual open exchange positions.
 
-## Deployment
+## Scheduling
 
-The GitHub Actions workflow runs every 15 minutes and can also be started manually from the Actions tab.
+- GitHub Actions schedule: every five minutes, offset to minute 2 to reduce top-of-hour contention.
+- GitHub documents that scheduled events may be delayed or dropped during periods of high load. This is best-effort scheduling, not a real-time guarantee.
+- The workflow can also be started manually from the Actions tab.
 
-Add these repository Actions secrets:
+## Required repository secrets
 
-- `TELEGRAM_BOT_TOKEN`: the token from BotFather. Never put it in source code or a chat.
-- `TELEGRAM_CHAT_ID`: your Telegram chat ID.
+- `TELEGRAM_BOT_TOKEN`
+- `TELEGRAM_CHAT_ID`
 
-Leave the Actions variable `ENABLE_SIGNALS` unset or set it to `false` during initial testing. Do not enable alerts until the live OURBIT response format and the workflow run have been checked.
+Never place these secrets in source code or share them in chat.
 
-## Strategy prototype
+## Main controls
 
-- 4H: EMA 50 / EMA 200 trend filter
-- 1H: EMA 20 / EMA 50 structure filter
-- 15m: RSI, ATR, volume confirmation and previous-candle breakout
-- Stop distance: 1.5 × ATR
-- Targets: 2R and 3R
+- `MAX_SYMBOLS_PER_RUN`: maximum contracts scanned per run; the actual universe is limited by OURBIT's supported crypto USDT-M contracts and the minimum quote-volume filter.
+- `MIN_QUOTE_VOLUME_USDT`: minimum 24h quote turnover.
+- `MAX_ENTRY_DRIFT_ATR`: reject a setup if live price has moved too far from the signal candle close.
+- `MAX_PENDING_SIGNALS`: maximum unresolved signal trackers.
+- `MAX_PENDING_SIGNAL_RISK_PERCENT`: maximum estimated risk budget represented by unresolved signal trackers as a percentage of configured account equity.
 
-This is an experimental rule-based scanner, not an AI model and not a profitability guarantee. Treat every candidate as unverified until checked against the live exchange chart.
+## Strategy status
+
+This is an experimental rule-based scanner, not an AI model and not a profitability guarantee. Its quality score is not a calibrated win probability. Validate it with historical backtests, out-of-sample tests, fees, spread, slippage and forward paper trading before risking capital.
