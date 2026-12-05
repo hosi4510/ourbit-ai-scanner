@@ -1212,7 +1212,7 @@ def main():
             found += 1
             logging.info("Candidate: %s %s", symbol, signal["side"])
             pending_risk = sum(
-                max(0.0, number(item.get("risk_budget"), ACCOUNT_EQUITY * RISK_PERCENT / 100.0))
+                max(0.0, number(item.get("risk_budget"), ACCOUNT_EQUITY * max(RISK_PERCENT, 1.5) / 100.0))
                 for item in performance["pending"]
             )
             pending_risk_cap = ACCOUNT_EQUITY * (MAX_PENDING_SIGNAL_RISK_PERCENT / 100.0)
