@@ -1,0 +1,51 @@
+name: Temporary OURBIT Dry Scan Validation
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  dry-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Compile scanner
+        run: python -m py_compile scanner.py
+      - name: Dry scan a representative sample without Telegram alerts
+        env:
+          OURBIT_BASE_URL: https://futures.ourbit.com
+        run: |
+          python - <<'PY'
+          import logging, scanner, time
+          logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+          tickers = scanner.load_tickers()
+          step = max(1, len(tickers) // 40)
+          sample = tickers[::step][:40]
+          candidates, errors = [], []
+          print("DRY_SAMPLE_UNIVERSE", len(tickers), "SAMPLE_SIZE", len(sample))
+          for i, ticker in enumerate(sample, 1):
+              symbol = ticker["symbol"]
+              try:
+                  signal = scanner.analyze(symbol)
+                  if signal:
+                      candidates.append({"symbol": symbol, "side": signal["side"], "score": signal["quality_score"], "drift_atr": round(signal["entry_drift_atr"], 3)})
+                      print("DRY_CANDIDATE", candidates[-1])
+                  else:
+                      print("DRY_NO_SETUP", symbol)
+              except Exception as exc:
+                  errors.append((symbol, str(exc)))
+                  print("DRY_ERROR", symbol, repr(exc))
+              if i % 10 == 0:
+                  print("DRY_PROGRESS", i, "/", len(sample))
+              time.sleep(0.12)
+          print("DRY_SCAN_SUMMARY", {"universe": len(tickers), "sampled": len(sample), "candidates": len(candidates), "errors": len(errors), "candidate_details": candidates, "error_details": errors[:20]})
+          PY
