@@ -790,8 +790,8 @@ def update_signal_outcomes(performance):
                         break
                     if tp1_hit:
                         send_telegram(
-                            f"\u2705 هدف اول فعال شد | {item['symbol']} #{item['side']}\\n"
-                            f"ورود مرجع: {item['entry']:.8g} | TP1: {item['tp1']:.8g}\\n"
+                            f"\u2705 هدف اول فعال شد | {item['symbol']} #{item['side']}\n"
+                            f"ورود مرجع: {item['entry']:.8g} | TP1: {item['tp1']:.8g}\n"
                             "این پیام بر اساس کندل ۱۵ دقیقه‌ای است؛ زمان دقیق برخورد مشخص نیست."
                         )
                         item["tp1_hit"] = True
@@ -799,8 +799,8 @@ def update_signal_outcomes(performance):
                         item["tp1_alerted"] = True
                     if tp2_hit:
                         send_telegram(
-                            f"\u{1F3AF} هدف دوم فعال شد | {item['symbol']} #{item['side']}\\n"
-                            f"TP2: {item['tp2']:.8g} | ورود مرجع: {item['entry']:.8g}\\n"
+                            f"🎯 هدف دوم فعال شد | {item['symbol']} #{item['side']}\n"
+                            f"TP2: {item['tp2']:.8g} | ورود مرجع: {item['entry']:.8g}\n"
                             "این پیام بر اساس کندل ۱۵ دقیقه‌ای است؛ زمان دقیق برخورد مشخص نیست."
                         )
                         result = "TP2"
@@ -814,8 +814,8 @@ def update_signal_outcomes(performance):
                         break
                     if tp2_hit:
                         send_telegram(
-                            f"\u{1F3AF} هدف دوم فعال شد | {item['symbol']} #{item['side']}\\n"
-                            f"TP2: {item['tp2']:.8g} | ورود مرجع: {item['entry']:.8g}\\n"
+                            f"🎯 هدف دوم فعال شد | {item['symbol']} #{item['side']}\n"
+                            f"TP2: {item['tp2']:.8g} | ورود مرجع: {item['entry']:.8g}\n"
                             "این پیام بر اساس کندل ۱۵ دقیقه‌ای است؛ زمان دقیق برخورد مشخص نیست."
                         )
                         result = "TP2"
@@ -828,14 +828,14 @@ def update_signal_outcomes(performance):
             if result:
                 if result in ("SL", "TP1_THEN_SL"):
                     send_telegram(
-                        f"\u{1F6D1} حد ضرر فعال شد | {item['symbol']} #{item['side']}\\n"
-                        f"ورود مرجع: {item['entry']:.8g} | حد ضرر: {item['stop']:.8g}\\n"
-                        + ("توجه: هدف اول قبلاً ثبت شده بود.\\n" if item.get("tp1_hit") else "")
+                        f"🛑 حد ضرر فعال شد | {item['symbol']} #{item['side']}\n"
+                        f"ورود مرجع: {item['entry']:.8g} | حد ضرر: {item['stop']:.8g}\n"
+                        + ("توجه: هدف اول قبلاً ثبت شده بود.\n" if item.get("tp1_hit") else "")
                         + "این پیام بر اساس کندل ۱۵ دقیقه‌ای است؛ زمان دقیق برخورد مشخص نیست."
                     )
                 elif result in ("AMBIGUOUS_SL_TP_SAME_CANDLE", "TP1_THEN_AMBIGUOUS_SL_TP2_SAME_CANDLE"):
                     send_telegram(
-                        f"\u26a0\ufe0f نتیجه مبهم | {item['symbol']} #{item['side']}\\n"
+                        f"\u26a0\ufe0f نتیجه مبهم | {item['symbol']} #{item['side']}\n"
                         "در یک کندل ۱۵ دقیقه‌ای هم حد سود و هم حد ضرر لمس شده‌اند؛ ترتیب برخورد قابل تشخیص نیست."
                     )
                 closed_item = dict(item)
