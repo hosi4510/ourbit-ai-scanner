@@ -80,6 +80,16 @@ def summarize_performance(performance: dict[str, Any]) -> dict[str, Any]:
         if group:
             by_quality_bucket[label] = _summarize(group)
 
+    by_regime: dict[str, Any] = {}
+    regime_groups: dict[str, list[dict[str, Any]]] = {}
+    for item in closed:
+        context = item.get("market_context")
+        regime = context.get("regime") if isinstance(context, dict) else None
+        regime = str(regime or "legacy_or_unknown")
+        regime_groups.setdefault(regime, []).append(item)
+    for regime, group in sorted(regime_groups.items()):
+        by_regime[regime] = _summarize(group)
+
     scored_count = sum(_finite_number(item.get("estimated_r")) is not None for item in closed)
     return {
         "schema_version": 1,
@@ -91,6 +101,7 @@ def summarize_performance(performance: dict[str, Any]) -> dict[str, Any]:
         "overall": _summarize(closed),
         "by_side": by_side,
         "by_quality_bucket": by_quality_bucket,
+        "by_regime": by_regime,
         "result_counts": dict(sorted(result_counts.items())),
         "interpretation": {
             "minimum_scored_sample_for_directional_review": MIN_SAMPLE_FOR_DIRECTIONAL_REVIEW,
