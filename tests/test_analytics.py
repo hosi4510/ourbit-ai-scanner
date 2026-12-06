@@ -29,6 +29,18 @@ class PerformanceAnalyticsTests(unittest.TestCase):
         self.assertIsNone(report["overall"]["profit_factor"])
         self.assertEqual(report["overall"]["sample_status"], "insufficient_sample")
 
+    def test_regime_groups_use_captured_context_and_keep_legacy_visible(self):
+        report = summarize_performance({"closed": [
+            {"side": "LONG", "result": "TP2", "estimated_r": 1.5,
+             "market_context": {"regime": "trend_up"}},
+            {"side": "SHORT", "result": "SL", "estimated_r": -1.0,
+             "market_context": {"regime": "range"}},
+            {"side": "SHORT", "result": "SL", "estimated_r": -1.0},
+        ]})
+        self.assertEqual(report["by_regime"]["trend_up"]["expectancy_r"], 1.5)
+        self.assertEqual(report["by_regime"]["range"]["expectancy_r"], -1.0)
+        self.assertEqual(report["by_regime"]["legacy_or_unknown"]["scored_count"], 1)
+
     def test_quality_buckets_only_include_scored_records(self):
         report = summarize_performance({"closed": [
             {"side": "LONG", "result": "TP2", "estimated_r": 2.0, "quality_score": 88},
