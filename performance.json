@@ -31,21 +31,6 @@
       "tp1_alerted": true
     },
     {
-      "symbol": "TAKE_USDT",
-      "side": "LONG",
-      "entry": 0.06123,
-      "stop": 0.0592556,
-      "tp1": 0.06372114285714285,
-      "tp2": 0.06478114285714286,
-      "candle_time": 1796516100,
-      "created_at": "2026-12-06T00:38:38.622216+00:00",
-      "quality_score": 51,
-      "risk_budget": 0.3,
-      "tp1_hit": true,
-      "tp1_hit_time": 1796528700,
-      "tp1_alerted": true
-    },
-    {
       "symbol": "RIVER_USDT",
       "side": "SHORT",
       "entry": 0.5183,
@@ -56,7 +41,9 @@
       "created_at": "2026-12-06T03:47:35.000272+00:00",
       "quality_score": 58,
       "risk_budget": 0.3,
-      "tp1_hit": false
+      "tp1_hit": true,
+      "tp1_hit_time": 1796591700,
+      "tp1_alerted": true
     },
     {
       "symbol": "KMNO_USDT",
@@ -72,6 +59,43 @@
       "tp1_hit": true,
       "tp1_hit_time": 1796547600,
       "tp1_alerted": true
+    },
+    {
+      "symbol": "BASED_USDT",
+      "side": "SHORT",
+      "entry": 0.03371,
+      "stop": 0.03434675,
+      "tp1": 0.03275487499999999,
+      "tp2": 0.032118124999999983,
+      "candle_time": 1796593500,
+      "created_at": "2026-12-06T22:11:10.756369+00:00",
+      "quality_score": 90,
+      "risk_budget": 0.3,
+      "rsi": 35.94520407117305,
+      "adx": 18.57175317203637,
+      "atr_pct": 0.006505064203076671,
+      "btc_bias": "نزولی",
+      "structure": "سقف و کف پایین‌تر",
+      "dow_15m": "نزولی (LH/LL)",
+      "dow_1h": "ترکیبی/درحال‌تغییر",
+      "dow_4h": "ترکیبی/درحال‌تغییر",
+      "entry_drift_atr": 0.09120521172641219,
+      "tp1_r": 1.5,
+      "tp2_r": 2.5,
+      "stop_basis": "15m swing high + volatility buffer; min 0.00054821429",
+      "target_basis": "TP1 جایگزین 1.5R پیش از مانع ساختاری 4h؛ TP2 ساختاری از 1h (با سقف 1.5R/2.5R)",
+      "reasons": [
+        "شکست سطح در 15m: شکست حمایت با تثبیت کندلی",
+        "بازآزمایی موفق در 15m",
+        "شکست سطح در 1h: شکست حمایت با تثبیت کندلی",
+        "داو 15m هم‌جهت",
+        "هم‌جهت با VWAP",
+        "ساختار بازار 15m هم‌جهت",
+        "جهت بیت‌کوین هم‌سو",
+        "تارگت دوم/سطح ساختاری کامل نیست؛ امتیاز اندکی کاهش یافت",
+        "سقف امتیاز اعمال شد: چند داده بازار در دسترس نیست"
+      ],
+      "tp1_hit": false
     }
   ],
   "closed": [
@@ -2468,6 +2492,27 @@
       "tracking_type": "signal_path_only",
       "execution_status": "not_verified",
       "closed_at": "2026-12-06T16:07:33.913665+00:00"
+    },
+    {
+      "symbol": "TAKE_USDT",
+      "side": "LONG",
+      "entry": 0.06123,
+      "stop": 0.0592556,
+      "tp1": 0.06372114285714285,
+      "tp2": 0.06478114285714286,
+      "candle_time": 1796516100,
+      "created_at": "2026-12-06T00:38:38.622216+00:00",
+      "quality_score": 51,
+      "risk_budget": 0.3,
+      "tp1_hit": true,
+      "tp1_hit_time": 1796528700,
+      "tp1_alerted": true,
+      "result": "TP2",
+      "estimated_r": 1.4836,
+      "outcome_model": "50% TP1, 50% TP2/SL; estimated round-trip cost",
+      "tracking_type": "signal_path_only",
+      "execution_status": "not_verified",
+      "closed_at": "2026-12-06T22:07:51.916987+00:00"
     }
   ],
   "notification_outbox": []
