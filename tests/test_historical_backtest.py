@@ -86,6 +86,14 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual(result["estimated_cost_r"], 0.0)
         self.assertLess(result["gross_r"], -1.0)
 
+    def test_truncated_forward_history_is_unresolved(self):
+        signal = {"symbol": "X_USDT", "side": "LONG", "signal_time_ms": 1000,
+                  "reference_entry": 100, "stop": 95, "tp1": 105, "tp2": 110}
+        candles = [
+            {"symbol": "X_USDT", "time": 2000, "open": 100, "high": 101, "low": 99, "close": 100},
+        ]
+        self.assertIsNone(simulate_signal(signal, candles, max_holding_bars=3))
+
     def test_no_future_bar_is_unresolved(self):
         signal = {"symbol": "X_USDT", "side": "SHORT", "signal_time_ms": 2000,
                   "reference_entry": 100, "stop": 105, "tp1": 95, "tp2": 90}
