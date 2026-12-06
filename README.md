@@ -31,6 +31,17 @@ Never place these secrets in source code or share them in chat.
 - `SIGNAL_COOLDOWN_MINUTES`: suppress another alert on the same symbol while a prior signal is pending, then apply a default 60-minute cooldown after closure.
 - `MIN_TP1_R`: minimum structural room to the first target; default 1.0R.
 
+## Performance analytics
+
+The read-only `analytics.py` utility summarizes the stored `performance.json` file by overall results, direction and quality-score bucket. It reports scored-sample coverage, expectancy in R, median R and profit factor. Run it with:
+
+```bash
+python analytics.py performance.json
+python analytics.py performance.json --output performance_report.json
+```
+
+This report is signal-path analysis, not verified account PnL. Historical outcomes without `estimated_r` remain visible as unscored legacy records. Directional groups with fewer than 30 scored outcomes are labeled insufficient for strategy review. The utility does not change scanner settings or make automatic strategy adjustments.
+
 ## Strategy status
 
 This is an experimental rule-based scanner, not an AI model and not a profitability guarantee. Its quality score is not a calibrated win probability. Pullback/reclaim entries require a closer EMA20 probe and directional candle close. A symbol cannot generate another alert while its previous signal is pending, and a 60-minute same-symbol cooldown applies after closure. Closed outcomes include an estimated R multiple under an explicitly hypothetical 50% TP1 / 50% TP2-or-stop model with estimated round-trip costs; this is signal-path analysis, not verified account PnL. Validate it with historical backtests, out-of-sample tests, fees, spread, slippage and forward paper trading before risking capital.
