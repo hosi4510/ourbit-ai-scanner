@@ -98,19 +98,6 @@
       "tp1_hit": true,
       "tp1_hit_time": 1796547600,
       "tp1_alerted": true
-    },
-    {
-      "symbol": "ROBO_USDT",
-      "side": "SHORT",
-      "entry": 0.00208,
-      "stop": 0.00219895,
-      "tp1": 0.0019015749999999997,
-      "tp2": 0.0017826249999999997,
-      "candle_time": 1796531400,
-      "created_at": "2026-12-06T04:52:01.742251+00:00",
-      "quality_score": 36,
-      "risk_budget": 0.3,
-      "tp1_hit": false
     }
   ],
   "closed": [
@@ -2448,6 +2435,25 @@
       "tracking_type": "signal_path_only",
       "execution_status": "not_verified",
       "closed_at": "2026-12-06T13:37:13.870166+00:00"
+    },
+    {
+      "symbol": "ROBO_USDT",
+      "side": "SHORT",
+      "entry": 0.00208,
+      "stop": 0.00219895,
+      "tp1": 0.0019015749999999997,
+      "tp2": 0.0017826249999999997,
+      "candle_time": 1796531400,
+      "created_at": "2026-12-06T04:52:01.742251+00:00",
+      "quality_score": 36,
+      "risk_budget": 0.3,
+      "tp1_hit": false,
+      "result": "SL",
+      "estimated_r": -1.0262,
+      "outcome_model": "50% TP1, 50% TP2/SL; estimated round-trip cost",
+      "tracking_type": "signal_path_only",
+      "execution_status": "not_verified",
+      "closed_at": "2026-12-06T14:26:24.615301+00:00"
     }
   ],
   "notification_outbox": []
