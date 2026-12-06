@@ -268,19 +268,6 @@
       "tp1_hit": false
     },
     {
-      "symbol": "PORTAL_USDT",
-      "side": "SHORT",
-      "entry": 0.00917,
-      "stop": 0.00945975,
-      "tp1": 0.008735375,
-      "tp2": 0.008445624999999998,
-      "candle_time": 1796516100,
-      "created_at": "2026-12-06T00:36:18.856580+00:00",
-      "quality_score": 58,
-      "risk_budget": 0.3,
-      "tp1_hit": false
-    },
-    {
       "symbol": "CTK_USDT",
       "side": "SHORT",
       "entry": 0.05297,
@@ -413,21 +400,6 @@
       "tp1_hit": false
     },
     {
-      "symbol": "ACT_USDT",
-      "side": "LONG",
-      "entry": 0.009727,
-      "stop": 0.009331925,
-      "tp1": 0.010319612499999999,
-      "tp2": 0.0107146875,
-      "candle_time": 1796524200,
-      "created_at": "2026-12-06T02:47:33.714137+00:00",
-      "quality_score": 82,
-      "risk_budget": 0.3,
-      "tp1_hit": true,
-      "tp1_hit_time": 1796526900,
-      "tp1_alerted": true
-    },
-    {
       "symbol": "SENT_USDT",
       "side": "SHORT",
       "entry": 0.01941,
@@ -528,19 +500,6 @@
       "candle_time": 1796527800,
       "created_at": "2026-12-06T03:47:35.000272+00:00",
       "quality_score": 58,
-      "risk_budget": 0.3,
-      "tp1_hit": false
-    },
-    {
-      "symbol": "PIEVERSE_USDT",
-      "side": "SHORT",
-      "entry": 3.0078,
-      "stop": 3.1070225,
-      "tp1": 2.876005357142857,
-      "tp2": 2.8027053571428575,
-      "candle_time": 1796527800,
-      "created_at": "2026-12-06T03:48:01.912792+00:00",
-      "quality_score": 78,
       "risk_budget": 0.3,
       "tp1_hit": false
     },
@@ -1258,6 +1217,19 @@
       "quality_score": 68,
       "risk_budget": 0.3,
       "tp1_hit": false
+    },
+    {
+      "symbol": "DUSK_USDT",
+      "side": "SHORT",
+      "entry": 0.04416,
+      "stop": 0.04536282857142857,
+      "tp1": 0.04235575714285714,
+      "tp2": 0.04115292857142856,
+      "candle_time": 1796535000,
+      "created_at": "2026-12-06T05:49:53.234635+00:00",
+      "quality_score": 100,
+      "risk_budget": 0.3,
+      "tp1_hit": false
     }
   ],
   "closed": [
@@ -1921,6 +1893,54 @@
       "tp1_hit": false,
       "result": "SL",
       "closed_at": "2026-12-06T04:48:58.341720+00:00"
+    },
+    {
+      "symbol": "PORTAL_USDT",
+      "side": "SHORT",
+      "entry": 0.00917,
+      "stop": 0.00945975,
+      "tp1": 0.008735375,
+      "tp2": 0.008445624999999998,
+      "candle_time": 1796516100,
+      "created_at": "2026-12-06T00:36:18.856580+00:00",
+      "quality_score": 58,
+      "risk_budget": 0.3,
+      "tp1_hit": false,
+      "result": "SL",
+      "closed_at": "2026-12-06T05:45:08.800801+00:00"
+    },
+    {
+      "symbol": "ACT_USDT",
+      "side": "LONG",
+      "entry": 0.009727,
+      "stop": 0.009331925,
+      "tp1": 0.010319612499999999,
+      "tp2": 0.0107146875,
+      "candle_time": 1796524200,
+      "created_at": "2026-12-06T02:47:33.714137+00:00",
+      "quality_score": 82,
+      "risk_budget": 0.3,
+      "tp1_hit": true,
+      "tp1_hit_time": 1796526900,
+      "tp1_alerted": true,
+      "result": "TP1_THEN_SL",
+      "closed_at": "2026-12-06T05:45:13.203547+00:00"
+    },
+    {
+      "symbol": "PIEVERSE_USDT",
+      "side": "SHORT",
+      "entry": 3.0078,
+      "stop": 3.1070225,
+      "tp1": 2.876005357142857,
+      "tp2": 2.8027053571428575,
+      "candle_time": 1796527800,
+      "created_at": "2026-12-06T03:48:01.912792+00:00",
+      "quality_score": 78,
+      "risk_budget": 0.3,
+      "tp1_hit": false,
+      "result": "SL",
+      "closed_at": "2026-12-06T05:45:16.701846+00:00"
     }
-  ]
+  ],
+  "notification_outbox": []
 }
