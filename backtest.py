@@ -113,7 +113,7 @@ def simulate_signal(signal, candles, fee_rate=0.0006, slippage_rate=0.0005, max_
             stop_fill = min(open_price, stop) if side == "LONG" else max(open_price, stop)
             exit_fill = stop_fill * (1 - slippage_rate if side == "LONG" else 1 + slippage_rate)
             if tp1_done:
-                realized_gross_r += 0.5 * ((tp1 - entry) / risk if side == "LONG" else (entry - tp1) / risk)
+                # TP1's half was already booked on the bar that first reached it.
                 realized_gross_r += 0.5 * ((exit_fill - entry) / risk if side == "LONG" else (entry - exit_fill) / risk)
             else:
                 realized_gross_r = ((exit_fill - entry) / risk if side == "LONG" else (entry - exit_fill) / risk)
