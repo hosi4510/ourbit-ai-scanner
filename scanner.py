@@ -555,10 +555,9 @@ def structure_aware_targets(m15_candles, h1_candles, h4_candles, entry, side, ri
     if risk <= 0 or entry <= 0:
         return fallback1, fallback2, "ATR/R fallback (invalid risk or entry)"
 
-    # A target must leave at least 1.2R gross room to avoid selecting a level
-    # that is too close to cover ordinary fees/slippage. Targets are capped,
-    # not stretched, at 1.5R and 2.5R respectively.
-    minimum_tp1_distance = 1.2 * risk
+    # Prefer at least 1.2R, but retain nearer obstacles in the analysis.
+    # A level below 0.8R is too close for a realistic first target.
+    minimum_tp1_distance = 0.8 * risk
     tp1_cap = 1.5 * risk
     tp2_cap = 2.5 * risk
     candidates = []
@@ -651,6 +650,10 @@ def structure_aware_targets(m15_candles, h1_candles, h4_candles, entry, side, ri
     if direction * (tp2 - tp1) < 0.5 * risk:
         tp2 = fallback2
         basis = f"TP1 ساختاری از {tp1_source}؛ TP2 جایگزین 2.5R"
+
+    # Preserve the quality warning even if the TP2 fallback guard rewrites the basis.
+    if near_obstacle and "مانع نزدیک" not in basis:
+        basis += "؛ مانع نزدیک، TP1 زیر 1.2R"
 
     return tp1, tp2, basis
 
