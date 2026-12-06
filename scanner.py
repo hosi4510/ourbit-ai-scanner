@@ -383,9 +383,11 @@ def dow_score(side, dow_15m, dow_1h, dow_4h):
     aligned = "صعودی" if side == "LONG" else "نزولی"
     score, notes = 0, []
     settings = (
-        ("15m", dow_15m, 8, 7),
-        ("1h", dow_1h, 6, 7),
-        ("4h", dow_4h, 5, 5),
+        # The nearest timeframe carries the strongest weight; higher timeframes
+        # remain meaningful but should not dominate a fresh 15m setup.
+        ("15m", dow_15m, 8, 10),
+        ("1h", dow_1h, 6, 8),
+        ("4h", dow_4h, 5, 4),
     )
     for timeframe, trend, reward, penalty in settings:
         if trend.startswith(aligned):
@@ -790,6 +792,12 @@ def analyze(symbol):
         )
         return None
 
+    # A countertrend signal is still possible, but opposing 15m + 1h Dow
+    # structures require a confirmed break-and-retest in the trade direction.
+    opposing_trend = "نزولی" if side == "LONG" else "صعودی"
+    dow_15m_opposed = dow_15m.startswith(opposing_trend)
+    dow_1h_opposed = dow_1h.startswith(opposing_trend)
+
     # Use OURBIT's latest ticker price as the entry reference.
     # Put the stop beyond a confirmed market swing with an ATR buffer.
     entry = get_live_price(symbol)
@@ -890,6 +898,25 @@ def analyze(symbol):
     dow_points, dow_reasons = dow_score(side, dow_15m, dow_1h, dow_4h)
     score += dow_points
     reasons.extend(dow_reasons)
+    if dow_15m_opposed and dow_1h_opposed:
+        aligned_breaks = (
+            (side == "LONG" and "مقاومت" in sr_15m["breakout"] and
+             "پولبک موفق" in sr_15m["retest"] and sr_15m["long_points"] >= 12) or
+            (side == "SHORT" and "حمایت" in sr_15m["breakout"] and
+             "پولبک موفق" in sr_15m["retest"] and sr_15m["short_points"] >= 12) or
+            (side == "LONG" and "مقاومت" in sr_1h["breakout"] and
+             "پولبک موفق" in sr_1h["retest"] and sr_1h["long_points"] >= 12) or
+            (side == "SHORT" and "حمایت" in sr_1h["breakout"] and
+             "پولبک موفق" in sr_1h["retest"] and sr_1h["short_points"] >= 12)
+        )
+        if not aligned_breaks:
+            logging.info(
+                "%s rejected: Dow 15m and 1h both oppose %s; no confirmed aligned break-and-retest",
+                symbol, side
+            )
+            return None
+        score -= 6
+        reasons.append("داو 15m و 1h مخالف‌اند؛ فقط با شکست و پولبک تأییدشده پذیرفته شد")
     if (side == "LONG" and entry > current_vwap) or (side == "SHORT" and entry < current_vwap):
         score += 8
         reasons.append("هم‌جهت با VWAP")
