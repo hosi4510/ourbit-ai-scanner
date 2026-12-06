@@ -4,6 +4,38 @@ from unittest.mock import patch
 import scanner
 
 
+class SignalControlTests(unittest.TestCase):
+    def test_pending_signal_blocks_same_symbol(self):
+        performance = {"pending": [{"symbol": "BTC_USDT"}], "closed": []}
+        self.assertIn("هنوز", scanner.signal_block_reason(performance, "BTC_USDT"))
+
+    def test_recent_closed_signal_triggers_cooldown(self):
+        now = scanner.datetime(2026, 12, 6, 12, 0, tzinfo=scanner.timezone.utc)
+        performance = {"pending": [], "closed": [{
+            "symbol": "ETH_USDT",
+            "closed_at": "2026-12-06T11:30:00+00:00",
+        }]}
+        self.assertIn("وقفه", scanner.signal_block_reason(performance, "ETH_USDT", now))
+
+    def test_old_closed_signal_does_not_trigger_cooldown(self):
+        now = scanner.datetime(2026, 12, 6, 12, 0, tzinfo=scanner.timezone.utc)
+        performance = {"pending": [], "closed": [{
+            "symbol": "ETH_USDT",
+            "closed_at": "2026-12-06T10:00:00+00:00",
+        }]}
+        self.assertIsNone(scanner.signal_block_reason(performance, "ETH_USDT", now))
+
+    def test_partial_tp1_then_stop_uses_half_exit_model(self):
+        item = {"entry": 100.0, "stop": 95.0, "tp1": 110.0, "tp2": 120.0}
+        expected = 0.5 * 2.0 - 0.5 - (100.0 * scanner.EST_ROUND_TRIP_COST / 5.0)
+        self.assertAlmostEqual(scanner.estimated_outcome_r(item, "TP1_THEN_SL"), round(expected, 4))
+
+    def test_stop_before_tp1_is_negative_one_r_before_costs(self):
+        item = {"entry": 100.0, "stop": 95.0, "tp1": 110.0, "tp2": 120.0}
+        expected = -1.0 - (100.0 * scanner.EST_ROUND_TRIP_COST / 5.0)
+        self.assertAlmostEqual(scanner.estimated_outcome_r(item, "SL"), round(expected, 4))
+
+
 class SameCandleResolutionTests(unittest.TestCase):
     def setUp(self):
         self.item = {
