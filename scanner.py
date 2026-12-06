@@ -557,7 +557,6 @@ def structure_aware_targets(m15_candles, h1_candles, h4_candles, entry, side, ri
 
     # Prefer at least 1.2R, but retain nearer obstacles in the analysis.
     # A level below 0.8R is too close for a realistic first target.
-    minimum_tp1_distance = 0.8 * risk
     tp1_cap = 1.5 * risk
     tp2_cap = 2.5 * risk
     candidates = []
