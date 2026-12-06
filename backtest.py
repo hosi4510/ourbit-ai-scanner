@@ -27,9 +27,10 @@ def _validate_candles(candles):
     seen = set()
     for candle in ordered:
         stamp = int(candle["time"])
-        if stamp in seen:
-            raise ValueError(f"Duplicate candle timestamp: {stamp}")
-        seen.add(stamp)
+        key = (str(candle.get("symbol", "")), stamp)
+        if key in seen:
+            raise ValueError(f"Duplicate candle timestamp for {key[0]}: {stamp}")
+        seen.add(key)
         o, h, low, close = (_number(candle[k], k) for k in ("open", "high", "low", "close"))
         if min(o, h, low, close) <= 0 or h < max(o, low, close) or low > min(o, h, close):
             raise ValueError(f"Invalid OHLC values at {stamp}")
@@ -136,8 +137,8 @@ def simulate_signal(signal, candles, fee_rate=0.0006, slippage_rate=0.0005, max_
             realized_gross_r += remaining * remaining_r
             exit_time = int(last_bar["time"])
 
-    # Approximate round-trip costs on full notional, expressed in initial-risk units.
-    cost_r = (2 * fee_rate + 2 * slippage_rate) * entry / risk
+    # Slippage is already reflected in entry/exit fill prices; subtract fees only.
+    cost_r = (2 * fee_rate) * entry / risk
     net_r = realized_gross_r - cost_r
     return {
         "symbol": symbol,
