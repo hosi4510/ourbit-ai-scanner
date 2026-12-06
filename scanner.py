@@ -742,11 +742,6 @@ def analyze(symbol):
     dow_15m = dow_theory_trend(m15)
     dow_1h = dow_theory_trend(h1)
     dow_4h = dow_theory_trend(h4)
-    # A countertrend signal is still possible, but opposing 15m + 1h Dow
-    # structures require a confirmed break-and-retest in the trade direction.
-    opposing_trend = "نزولی" if side == "LONG" else "صعودی"
-    dow_15m_opposed = dow_15m.startswith(opposing_trend)
-    dow_1h_opposed = dow_1h.startswith(opposing_trend)
     avg_volume = sum(x["volume"] for x in m15[-21:-1]) / 20
 
     indicators = (e4_50, e4_200, e1_20, e1_50, e15_20, current_rsi)
@@ -796,6 +791,12 @@ def analyze(symbol):
             volume_ok, not_overextended
         )
         return None
+
+    # A countertrend signal is still possible, but opposing 15m + 1h Dow
+    # structures require a confirmed break-and-retest in the trade direction.
+    opposing_trend = "نزولی" if side == "LONG" else "صعودی"
+    dow_15m_opposed = dow_15m.startswith(opposing_trend)
+    dow_1h_opposed = dow_1h.startswith(opposing_trend)
 
     # Use OURBIT's latest ticker price as the entry reference.
     # Put the stop beyond a confirmed market swing with an ATR buffer.
