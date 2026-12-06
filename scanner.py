@@ -1015,7 +1015,8 @@ def get_candles_in_range(symbol, interval, start_ms, end_ms):
     raise ValueError(f"No closed {interval} candles for {symbol} in requested window: {last_error}")
 
 
-def resolve_same_15m_candle(item, candle):
+def resolve_same_15m_candle(item, candle, performance):
+
     """Use closed 1m candles to resolve target/stop order inside an ambiguous 15m candle."""
     stamp = int(candle["time"])
     start_ms = stamp if stamp > 100_000_000_000 else stamp * 1000
@@ -1039,7 +1040,8 @@ def resolve_same_15m_candle(item, candle):
             if stop_hit:
                 return "SL"
             if tp1_hit:
-                send_telegram(
+                enqueue_outcome_alert(
+                    performance, item, "TP1",
                     f"\\u2705 هدف اول فعال شد | {item['symbol']} #{item['side']}\\n"
                     f"ورود مرجع: {item['entry']:.8g} | TP1: {item['tp1']:.8g}\\n"
                     "ترتیب برخورد با کندل‌های بسته‌شده ۱ دقیقه‌ای تأیید شد."
@@ -1048,7 +1050,8 @@ def resolve_same_15m_candle(item, candle):
                 item["tp1_hit_time"] = minute["time"]
                 item["tp1_alerted"] = True
             if tp2_hit:
-                send_telegram(
+                enqueue_outcome_alert(
+                    performance, item, "TP2",
                     f"🎯 هدف دوم فعال شد | {item['symbol']} #{item['side']}\\n"
                     f"TP2: {item['tp2']:.8g} | ورود مرجع: {item['entry']:.8g}\\n"
                     "ترتیب برخورد با کندل‌های بسته‌شده ۱ دقیقه‌ای تأیید شد."
@@ -1060,7 +1063,8 @@ def resolve_same_15m_candle(item, candle):
             if stop_hit:
                 return "TP1_THEN_SL"
             if tp2_hit:
-                send_telegram(
+                enqueue_outcome_alert(
+                    performance, item, "TP2",
                     f"🎯 هدف دوم فعال شد | {item['symbol']} #{item['side']}\\n"
                     f"TP2: {item['tp2']:.8g} | ورود مرجع: {item['entry']:.8g}\\n"
                     "ترتیب برخورد با کندل‌های بسته‌شده ۱ دقیقه‌ای تأیید شد."
@@ -1102,7 +1106,7 @@ def update_signal_outcomes(performance):
                 if not item.get("tp1_hit", False):
                     if stop_hit and (tp1_hit or tp2_hit):
                         try:
-                            result = resolve_same_15m_candle(item, candle)
+                            result = resolve_same_15m_candle(item, candle, performance)
                         except Exception as exc:
                             logging.warning("1m ambiguity resolution failed for %s: %s", item["symbol"], exc)
                             result = None
@@ -1132,7 +1136,7 @@ def update_signal_outcomes(performance):
                 else:
                     if stop_hit and tp2_hit:
                         try:
-                            result = resolve_same_15m_candle(item, candle)
+                            result = resolve_same_15m_candle(item, candle, performance)
                         except Exception as exc:
                             logging.warning("1m TP2 ambiguity resolution failed for %s: %s", item["symbol"], exc)
                             result = None
@@ -1189,15 +1193,62 @@ def update_signal_outcomes(performance):
                      len(newly_closed), counts)
 
 
-def send_telegram(text):
+def enqueue_outcome_alert(performance, item, alert_type, message):
+    """Persist an outcome alert in the outbox before attempting Telegram delivery."""
+    alert_id = f"{item['symbol']}:{item['side']}:{item['candle_time']}:{alert_type}"
+    outbox = performance.setdefault("notification_outbox", [])
+    if any(alert.get("id") == alert_id for alert in outbox):
+        return
+    outbox.append({
+        "id": alert_id,
+        "text": message,
+        "attempts": 0,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    })
+    logging.info("Outcome alert queued: %s", alert_id)
+
+
+def flush_telegram_outbox(performance):
+    """Deliver queued outcome alerts; retain failures for retry on the next scheduled run."""
+    outbox = performance.setdefault("notification_outbox", [])
+    remaining = []
+    for alert in outbox:
+        try:
+            result = send_telegram(alert["text"], alert_id=alert["id"])
+            logging.info(
+                "Outcome alert delivered: %s (telegram_message_id=%s)",
+                alert["id"], result.get("message_id")
+            )
+        except Exception as exc:
+            alert["attempts"] = int(alert.get("attempts", 0)) + 1
+            alert["last_error"] = str(exc)[:500]
+            alert["last_attempt_at"] = datetime.now(timezone.utc).isoformat()
+            remaining.append(alert)
+            logging.error(
+                "Outcome alert delivery failed; will retry: %s (attempt=%d): %s",
+                alert.get("id", "unknown"), alert["attempts"], exc
+            )
+    performance["notification_outbox"] = remaining
+    logging.info("Outcome notification outbox: delivered=%d remaining=%d",
+                 len(outbox) - len(remaining), len(remaining))
+
+
+def send_telegram(text, alert_id=None):
     if not TELEGRAM_TOKEN or not TELEGRAM_CHAT_ID:
         raise RuntimeError("Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID secret.")
     url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage"
-    response = session.post(url, json={"chat_id": TELEGRAM_CHAT_ID, "text": text}, timeout=TIMEOUT)
-    response.raise_for_status()
-    result = response.json()
-    if not result.get("ok"):
-        raise RuntimeError(f"Telegram API error: {result}")
+    try:
+        response = session.post(url, json={"chat_id": TELEGRAM_CHAT_ID, "text": text}, timeout=TIMEOUT)
+        response.raise_for_status()
+        result = response.json()
+        if not result.get("ok"):
+            raise RuntimeError(f"Telegram API error: {result}")
+        logging.info("Telegram send accepted: alert_id=%s message_id=%s",
+                     alert_id or "signal", result.get("result", {}).get("message_id"))
+        return result.get("result", {})
+    except Exception:
+        logging.exception("Telegram send failed: alert_id=%s", alert_id or "signal")
+        raise
 
 
 def format_signal(signal):
@@ -1295,6 +1346,7 @@ def main():
         logging.info("Removed %d stale duplicate-alert state keys for unsupported contracts.", removed_state)
 
     update_signal_outcomes(performance)
+    flush_telegram_outbox(performance)
     found = 0
     for index, ticker in enumerate(tickers, start=1):
         symbol = ticker["symbol"]
