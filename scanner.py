@@ -424,10 +424,27 @@ def support_resistance_analysis(candles, price, atr_value):
             else:
                 groups[-1].append(value)
         result = []
+        recent_candles = sample[-60:]
         for group in groups:
             level = sum(group) / len(group)
-            touches = sum(1 for candle in sample[-60:]
-                          if candle["low"] <= level + tolerance and candle["high"] >= level - tolerance)
+            touches = 0
+            in_touch_episode = False
+            last_touch_index = None
+            for index, candle in enumerate(recent_candles):
+                intersects_zone = (
+                    candle["low"] <= level + tolerance
+                    and candle["high"] >= level - tolerance
+                )
+                if intersects_zone:
+                    # Consecutive candles in one visit count once. Require a
+                    # three-candle separation before counting a fresh retest.
+                    if (not in_touch_episode
+                            and (last_touch_index is None or index - last_touch_index >= 3)):
+                        touches += 1
+                        last_touch_index = index
+                    in_touch_episode = True
+                else:
+                    in_touch_episode = False
             result.append((level, touches))
         return result
     support_zones = [(v, n) for v, n in cluster(pivots["S"]) if v < price]
@@ -623,6 +640,11 @@ def structure_aware_targets(m15_candles, h1_candles, h4_candles, entry, side, ri
     tp1_distance = min(nearest["distance"], tp1_cap)
     tp1 = entry + direction * tp1_distance
     tp1_source = nearest["timeframe"]
+    tp1_label = (
+        f"TP1 ساختاری از {tp1_source}"
+        if nearest["distance"] <= tp1_cap
+        else f"TP1 جایگزین 1.5R پیش از مانع ساختاری {tp1_source}"
+    )
     near_obstacle = nearest["distance"] < 1.2 * risk
 
     # Prefer the next structural level. Never fall back through a nearer obstacle
@@ -639,26 +661,26 @@ def structure_aware_targets(m15_candles, h1_candles, h4_candles, entry, side, ri
         tp2 = entry + direction * tp2_distance
         tp2_source = second["timeframe"]
         basis = (
-            f"ساختار چندتایم‌فریمی: TP1 از {tp1_source}، TP2 از {tp2_source} "
-            f"(سقف 1.5R/2.5R)"
+            f"{tp1_label}؛ TP2 ساختاری از {tp2_source} "
+            f"(با سقف 1.5R/2.5R)"
         )
     elif closer_farther:
         second = closer_farther[0]
         tp2 = entry + direction * min(second["distance"], tp2_cap)
         basis = (
-            f"TP1 ساختاری از {tp1_source}؛ TP2 پیش از مانع بعدی {second['timeframe']} "
+            f"{tp1_label}؛ TP2 پیش از مانع بعدی {second['timeframe']} "
             "(فاصله اهداف کمتر از 0.5R است)"
         )
     else:
         tp2 = fallback2
-        basis = f"TP1 ساختاری از {tp1_source}؛ TP2 جایگزین 2.5R (سطح بعدی معتبر پیدا نشد)"
+        basis = f"{tp1_label}؛ TP2 جایگزین 2.5R (سطح بعدی معتبر پیدا نشد)"
     if near_obstacle:
         basis += "؛ مانع نزدیک، TP1 زیر 1.2R"
 
     # Guard against rounding or malformed levels that invert the target order.
     if direction * (tp2 - tp1) < 0.5 * risk:
         tp2 = fallback2
-        basis = f"TP1 ساختاری از {tp1_source}؛ TP2 جایگزین 2.5R"
+        basis = f"{tp1_label}؛ TP2 جایگزین 2.5R"
 
     # Preserve the quality warning even if the TP2 fallback guard rewrites the basis.
     if near_obstacle and "مانع نزدیک" not in basis:
@@ -1004,6 +1026,30 @@ def analyze(symbol):
     if "فاصله اهداف کمتر از 0.5R" in target_basis:
         score -= 4
         reasons.append("مانع بعدی نزدیک است؛ هدف دوم پیش از آن و با فاصله محدود تعیین شد")
+
+    aligned_15m_break = (
+        (side == "LONG" and "مقاومت" in sr_15m["breakout"])
+        or (side == "SHORT" and "حمایت" in sr_15m["breakout"])
+    )
+    if aligned_15m_break and "پولبک موفق" not in sr_15m["retest"]:
+        score = min(score, 84)
+        reasons.append("سقف امتیاز اعمال شد: شکست 15m هنوز پولبک تأییدشده ندارد")
+
+    missing_flow_data = sum(
+        value is None for value in (
+            flow["depth_imbalance"], flow["trade_imbalance"], flow["funding_rate"]
+        )
+    )
+    if missing_flow_data >= 2:
+        score = min(score, 90)
+        reasons.append("سقف امتیاز اعمال شد: چند داده بازار در دسترس نیست")
+    elif missing_flow_data == 1:
+        score = min(score, 96)
+        reasons.append("یک داده بازار در دسترس نیست؛ سقف امتیاز تعدیل شد")
+    if btc_bias == "ناموجود":
+        score = min(score, 94)
+        reasons.append("جهت بیت‌کوین در دسترس نیست؛ سقف امتیاز تعدیل شد")
+
     score = max(0, min(100, score))
 
     return {
@@ -1242,6 +1288,8 @@ def update_signal_outcomes(performance):
                     )
                 closed_item = dict(item)
                 closed_item["result"] = result
+                closed_item["tracking_type"] = "signal_path_only"
+                closed_item["execution_status"] = "not_verified"
                 closed_item["closed_at"] = datetime.now(timezone.utc).isoformat()
                 newly_closed.append(closed_item)
             else:
@@ -1334,7 +1382,7 @@ def format_signal(signal):
         f"مارجین تخمینی: {signal['margin']:.2f} USDT (Isolated)\n"
         f"ریسک هدف: {signal['risk_budget']:.2f} USDT | زیان با هزینه تخمینی: {signal['estimated_total_loss']:.2f} USDT\n"
         f"حد امن تخمینی اهرم: {signal['safe_max_leverage_est']}x\n"
-        f"امتیاز کیفیت: {signal['quality_score']}/100\n"
+        f"امتیاز کیفیت (شاخص داخلی، نه احتمال برد): {signal['quality_score']}/100\n"
         f"ساختار بازار: {signal['structure']} | ADX: {signal['adx']:.1f}\n"
         f"داو تئوری: 15m {signal['dow_15m']} | 1h {signal['dow_1h']} | 4h {signal['dow_4h']}\n"
         f"حمایت/مقاومت 15m: {signal['sr_15m']['support'] if signal['sr_15m']['support'] is not None else 'نامشخص'} / {signal['sr_15m']['resistance'] if signal['sr_15m']['resistance'] is not None else 'نامشخص'}\n"
@@ -1349,7 +1397,7 @@ def format_signal(signal):
         f"جهت BTC چهار‌ساعته: {signal['btc_bias']} | ATR٪: {signal['atr_pct']*100:.2f}%\n"
         f"دلایل تقویت: {', '.join(signal['reasons']) if signal['reasons'] else 'تأیید اضافه ثبت نشد'}\n"
         f"RSI 15m: {signal['rsi']:.1f}\n"
-        "هشدار: کارمزد/لغزش و لیکوییدشدن تخمینی‌اند؛ اهرم و مارجین واقعی را در OURBIT بررسی کن. سقف هم‌زمانی بر اساس سیگنال‌های در انتظار است، نه پوزیشن واقعی حساب. سفارش خودکار غیرفعال است."
+        "هشدار: کارمزد/لغزش و فاصله لیکوییدیشن تخمینی‌اند و تضمین ایمنی نیستند؛ اهرم و مارجین واقعی را در OURBIT بررسی کن. امتیاز کیفیت احتمال برد نیست. پیگیری TP/SL فقط مسیر فرضی قیمت سیگنال را می‌سنجد، نه اجرای واقعی سفارش یا پوزیشن حساب. سفارش خودکار غیرفعال است."
     )
 
 
