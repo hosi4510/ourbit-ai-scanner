@@ -75,7 +75,9 @@ def simulate_signal(signal, candles, fee_rate=0.0006, slippage_rate=0.0005, max_
     if fee_rate < 0 or slippage_rate < 0 or max_holding_bars < 1:
         raise ValueError("Costs must be non-negative and max_holding_bars positive")
 
+    selected_interval = str(signal.get("interval", "Min15"))
     bars = [bar for bar in candles if str(bar.get("symbol", symbol)) == symbol
+            and str(bar.get("interval", selected_interval)) == selected_interval
             and int(bar["time"]) > signal_time]
     if not bars:
         return None
@@ -84,10 +86,6 @@ def simulate_signal(signal, candles, fee_rate=0.0006, slippage_rate=0.0005, max_
     if interval_ms is not None and "interval" in bars[0]:
         if int(bars[0]["time"]) != signal_time + interval_ms:
             return None
-        for previous, current in zip(bars, bars[1:]):
-            if int(current["time"]) != int(previous["time"]) + interval_ms:
-                # Missing bars make the path unknowable; do not jump across the gap.
-                return None
     entry_bar = bars[0]
     raw_entry = _number(entry_bar["open"], "entry open")
     entry = raw_entry * (1 + slippage_rate if side == "LONG" else 1 - slippage_rate)
@@ -104,7 +102,13 @@ def simulate_signal(signal, candles, fee_rate=0.0006, slippage_rate=0.0005, max_
     exit_reason = "TIME_EXIT"
     exit_time = None
     last_bar = None
+    previous_stamp = None
     for bar in bars[:max_holding_bars]:
+        stamp = int(bar["time"])
+        if interval_ms is not None and "interval" in bar and previous_stamp is not None:
+            if stamp != previous_stamp + interval_ms:
+                return None
+        previous_stamp = stamp
         last_bar = bar
         high, low = _number(bar["high"], "high"), _number(bar["low"], "low")
         open_price, close = _number(bar["open"], "open"), _number(bar["close"], "close")
