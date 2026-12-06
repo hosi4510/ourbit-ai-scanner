@@ -226,20 +226,9 @@
       "created_at": "2026-12-05T23:51:05.284690+00:00",
       "quality_score": 77,
       "risk_budget": 0.3,
-      "tp1_hit": false
-    },
-    {
-      "symbol": "GWEI_USDT",
-      "side": "SHORT",
-      "entry": 0.00895,
-      "stop": 0.009249857142857143,
-      "tp1": 0.00858175,
-      "tp2": 0.008200357142857141,
-      "candle_time": 1796513400,
-      "created_at": "2026-12-05T23:52:03.533046+00:00",
-      "quality_score": 100,
-      "risk_budget": 0.3,
-      "tp1_hit": false
+      "tp1_hit": true,
+      "tp1_hit_time": 1796537700,
+      "tp1_alerted": true
     },
     {
       "symbol": "T_USDT",
@@ -777,19 +766,6 @@
       "tp1_hit": false
     },
     {
-      "symbol": "BMT_USDT",
-      "side": "SHORT",
-      "entry": 0.01167,
-      "stop": 0.011947000000000001,
-      "tp1": 0.011254499999999997,
-      "tp2": 0.010977499999999998,
-      "candle_time": 1796531400,
-      "created_at": "2026-12-06T04:51:35.349332+00:00",
-      "quality_score": 77,
-      "risk_budget": 0.3,
-      "tp1_hit": false
-    },
-    {
       "symbol": "BABY_USDT",
       "side": "SHORT",
       "entry": 0.005692,
@@ -1124,19 +1100,6 @@
       "candle_time": 1796531400,
       "created_at": "2026-12-06T04:54:47.482282+00:00",
       "quality_score": 48,
-      "risk_budget": 0.3,
-      "tp1_hit": false
-    },
-    {
-      "symbol": "FORM_USDT",
-      "side": "SHORT",
-      "entry": 0.1138,
-      "stop": 0.1172775,
-      "tp1": 0.10858374999999998,
-      "tp2": 0.10510624999999998,
-      "candle_time": 1796531400,
-      "created_at": "2026-12-06T04:54:52.836929+00:00",
-      "quality_score": 55,
       "risk_budget": 0.3,
       "tp1_hit": false
     },
@@ -1940,6 +1903,51 @@
       "tp1_hit": false,
       "result": "SL",
       "closed_at": "2026-12-06T05:45:16.701846+00:00"
+    },
+    {
+      "symbol": "GWEI_USDT",
+      "side": "SHORT",
+      "entry": 0.00895,
+      "stop": 0.009249857142857143,
+      "tp1": 0.00858175,
+      "tp2": 0.008200357142857141,
+      "candle_time": 1796513400,
+      "created_at": "2026-12-05T23:52:03.533046+00:00",
+      "quality_score": 100,
+      "risk_budget": 0.3,
+      "tp1_hit": false,
+      "result": "SL",
+      "closed_at": "2026-12-06T06:44:04.565403+00:00"
+    },
+    {
+      "symbol": "BMT_USDT",
+      "side": "SHORT",
+      "entry": 0.01167,
+      "stop": 0.011947000000000001,
+      "tp1": 0.011254499999999997,
+      "tp2": 0.010977499999999998,
+      "candle_time": 1796531400,
+      "created_at": "2026-12-06T04:51:35.349332+00:00",
+      "quality_score": 77,
+      "risk_budget": 0.3,
+      "tp1_hit": false,
+      "result": "SL",
+      "closed_at": "2026-12-06T06:44:16.899957+00:00"
+    },
+    {
+      "symbol": "FORM_USDT",
+      "side": "SHORT",
+      "entry": 0.1138,
+      "stop": 0.1172775,
+      "tp1": 0.10858374999999998,
+      "tp2": 0.10510624999999998,
+      "candle_time": 1796531400,
+      "created_at": "2026-12-06T04:54:52.836929+00:00",
+      "quality_score": 55,
+      "risk_budget": 0.3,
+      "tp1_hit": false,
+      "result": "SL",
+      "closed_at": "2026-12-06T06:44:24.795311+00:00"
     }
   ],
   "notification_outbox": []
