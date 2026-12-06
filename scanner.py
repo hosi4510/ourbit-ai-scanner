@@ -1192,13 +1192,20 @@ def update_signal_outcomes(performance):
         try:
             candles = get_candles(item["symbol"], "Min15", 100)
             now_ms = int(time.time() * 1000)
-            signal_time = int(item["candle_time"])
-            signal_time_ms = signal_time if signal_time > 100_000_000_000 else signal_time * 1000
+            # Evaluate only candles that begin at or after the signal was created.
+            # candle_time is the setup candle timestamp, not the actual alert/entry time.
+            # Using it as the tracking boundary can count price movement that happened
+            # before the Telegram alert existed, creating false TP/SL outcomes.
+            created = datetime.fromisoformat(item["created_at"].replace("Z", "+00:00"))
+            signal_created_ms = int(created.timestamp() * 1000)
             later = []
             for candle in candles:
                 candle_time = int(candle["time"])
                 candle_time_ms = candle_time if candle_time > 100_000_000_000 else candle_time * 1000
-                if candle_time_ms > signal_time_ms and candle_time_ms + 15 * 60_000 <= now_ms:
+                candle_end_ms = candle_time_ms + 15 * 60_000
+                # Skip the in-progress candle containing the alert time. Only use
+                # a fully closed 15m candle whose open is not earlier than the alert.
+                if candle_time_ms >= signal_created_ms and candle_end_ms <= now_ms:
                     later.append(candle)
             result = None
 
