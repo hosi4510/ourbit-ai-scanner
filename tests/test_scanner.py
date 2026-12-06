@@ -68,7 +68,7 @@ class SameCandleResolutionTests(unittest.TestCase):
             self.item, {"time": 1_700_000_000}, self.performance
         )
         self.assertEqual(result, "TP1_THEN_SL")
-        enqueue.assert_called_once()
+        enqueue.assert_not_called()
 
 
 if __name__ == "__main__":
