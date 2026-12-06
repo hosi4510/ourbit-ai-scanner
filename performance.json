@@ -121,19 +121,6 @@
       "tp1_hit": false
     },
     {
-      "symbol": "CHILLGUY_USDT",
-      "side": "SHORT",
-      "entry": 0.0058,
-      "stop": 0.006003825714285715,
-      "tp1": 0.005494261428571427,
-      "tp2": 0.0053140321428571426,
-      "candle_time": 1796510700,
-      "created_at": "2026-12-05T23:06:09.895182+00:00",
-      "quality_score": 59,
-      "risk_budget": 0.3,
-      "tp1_hit": false
-    },
-    {
       "symbol": "UNI_USDT",
       "side": "SHORT",
       "entry": 3.721,
@@ -143,19 +130,6 @@
       "candle_time": 1796510700,
       "created_at": "2026-12-05T23:08:15.489217+00:00",
       "quality_score": 61,
-      "risk_budget": 0.3,
-      "tp1_hit": false
-    },
-    {
-      "symbol": "TRX_USDT",
-      "side": "SHORT",
-      "entry": 0.25443,
-      "stop": 0.2561599428571429,
-      "tp1": 0.25183508571428564,
-      "tp2": 0.25010514285714275,
-      "candle_time": 1796510700,
-      "created_at": "2026-12-05T23:08:37.390787+00:00",
-      "quality_score": 99,
       "risk_budget": 0.3,
       "tp1_hit": false
     },
@@ -236,19 +210,6 @@
       "candle_time": 1796510700,
       "created_at": "2026-12-05T23:09:27.638578+00:00",
       "quality_score": 44,
-      "risk_budget": 0.3,
-      "tp1_hit": false
-    },
-    {
-      "symbol": "BANANAS31_USDT",
-      "side": "SHORT",
-      "entry": 0.003883,
-      "stop": 0.003998482857142857,
-      "tp1": 0.003709775714285715,
-      "tp2": 0.0035942928571428582,
-      "candle_time": 1796510700,
-      "created_at": "2026-12-05T23:09:56.903709+00:00",
-      "quality_score": 59,
       "risk_budget": 0.3,
       "tp1_hit": false
     },
@@ -343,7 +304,9 @@
       "created_at": "2026-12-05T23:50:07.341037+00:00",
       "quality_score": 78,
       "risk_budget": 0.3,
-      "tp1_hit": false
+      "tp1_hit": true,
+      "tp1_hit_time": 1796524200,
+      "tp1_alerted": true
     },
     {
       "symbol": "SOMI_USDT",
@@ -528,19 +491,6 @@
       "tp1_hit": false
     },
     {
-      "symbol": "BREV_USDT",
-      "side": "SHORT",
-      "entry": 0.04321,
-      "stop": 0.04413597142857143,
-      "tp1": 0.041821042857142846,
-      "tp2": 0.04124314285714285,
-      "candle_time": 1796516100,
-      "created_at": "2026-12-06T00:39:02.979003+00:00",
-      "quality_score": 64,
-      "risk_budget": 0.3,
-      "tp1_hit": false
-    },
-    {
       "symbol": "SOPH_USDT",
       "side": "SHORT",
       "entry": 0.000582,
@@ -615,6 +565,110 @@
       "candle_time": 1796520600,
       "created_at": "2026-12-06T01:57:42.313285+00:00",
       "quality_score": 50,
+      "risk_budget": 0.3,
+      "tp1_hit": false
+    },
+    {
+      "symbol": "ACT_USDT",
+      "side": "LONG",
+      "entry": 0.009727,
+      "stop": 0.009331925,
+      "tp1": 0.010319612499999999,
+      "tp2": 0.0107146875,
+      "candle_time": 1796524200,
+      "created_at": "2026-12-06T02:47:33.714137+00:00",
+      "quality_score": 82,
+      "risk_budget": 0.3,
+      "tp1_hit": false
+    },
+    {
+      "symbol": "SENT_USDT",
+      "side": "SHORT",
+      "entry": 0.01941,
+      "stop": 0.02025942857142857,
+      "tp1": 0.018135857142857145,
+      "tp2": 0.017286428571428574,
+      "candle_time": 1796524200,
+      "created_at": "2026-12-06T02:47:49.708178+00:00",
+      "quality_score": 100,
+      "risk_budget": 0.3,
+      "tp1_hit": false
+    },
+    {
+      "symbol": "IDOL_USDT",
+      "side": "LONG",
+      "entry": 0.024526,
+      "stop": 0.023558897142857145,
+      "tp1": 0.02597665428571428,
+      "tp2": 0.026943757142857135,
+      "candle_time": 1796524200,
+      "created_at": "2026-12-06T02:48:18.072945+00:00",
+      "quality_score": 72,
+      "risk_budget": 0.3,
+      "tp1_hit": false
+    },
+    {
+      "symbol": "TUT_USDT",
+      "side": "SHORT",
+      "entry": 0.00891,
+      "stop": 0.009153342857142857,
+      "tp1": 0.00861125,
+      "tp2": 0.00848167857142857,
+      "candle_time": 1796524200,
+      "created_at": "2026-12-06T02:49:19.434206+00:00",
+      "quality_score": 74,
+      "risk_budget": 0.3,
+      "tp1_hit": false
+    },
+    {
+      "symbol": "EDGEX_USDT",
+      "side": "SHORT",
+      "entry": 0.1481,
+      "stop": 0.15211285714285713,
+      "tp1": 0.14208071428571434,
+      "tp2": 0.1380678571428572,
+      "candle_time": 1796524200,
+      "created_at": "2026-12-06T02:50:48.857252+00:00",
+      "quality_score": 60,
+      "risk_budget": 0.3,
+      "tp1_hit": false
+    },
+    {
+      "symbol": "BABY_USDT",
+      "side": "SHORT",
+      "entry": 0.005749,
+      "stop": 0.00588446,
+      "tp1": 0.005557878571428571,
+      "tp2": 0.005410349999999999,
+      "candle_time": 1796524200,
+      "created_at": "2026-12-06T02:51:08.469564+00:00",
+      "quality_score": 100,
+      "risk_budget": 0.3,
+      "tp1_hit": false
+    },
+    {
+      "symbol": "HEMI_USDT",
+      "side": "SHORT",
+      "entry": 0.002207,
+      "stop": 0.0022616571428571426,
+      "tp1": 0.0021250142857142866,
+      "tp2": 0.002088807142857143,
+      "candle_time": 1796524200,
+      "created_at": "2026-12-06T02:51:36.101419+00:00",
+      "quality_score": 99,
+      "risk_budget": 0.3,
+      "tp1_hit": false
+    },
+    {
+      "symbol": "RAVE_USDT",
+      "side": "SHORT",
+      "entry": 0.0628,
+      "stop": 0.06510342857142856,
+      "tp1": 0.059344857142857144,
+      "tp2": 0.057041428571428576,
+      "candle_time": 1796524200,
+      "created_at": "2026-12-06T02:52:01.344784+00:00",
+      "quality_score": 76,
       "risk_budget": 0.3,
       "tp1_hit": false
     }
@@ -1006,6 +1060,66 @@
       "tp1_hit": false,
       "result": "SL",
       "closed_at": "2026-12-06T01:54:06.059572+00:00"
+    },
+    {
+      "symbol": "CHILLGUY_USDT",
+      "side": "SHORT",
+      "entry": 0.0058,
+      "stop": 0.006003825714285715,
+      "tp1": 0.005494261428571427,
+      "tp2": 0.0053140321428571426,
+      "candle_time": 1796510700,
+      "created_at": "2026-12-05T23:06:09.895182+00:00",
+      "quality_score": 59,
+      "risk_budget": 0.3,
+      "tp1_hit": false,
+      "result": "SL",
+      "closed_at": "2026-12-06T02:46:43.804193+00:00"
+    },
+    {
+      "symbol": "TRX_USDT",
+      "side": "SHORT",
+      "entry": 0.25443,
+      "stop": 0.2561599428571429,
+      "tp1": 0.25183508571428564,
+      "tp2": 0.25010514285714275,
+      "candle_time": 1796510700,
+      "created_at": "2026-12-05T23:08:37.390787+00:00",
+      "quality_score": 99,
+      "risk_budget": 0.3,
+      "tp1_hit": false,
+      "result": "SL",
+      "closed_at": "2026-12-06T02:46:44.685400+00:00"
+    },
+    {
+      "symbol": "BANANAS31_USDT",
+      "side": "SHORT",
+      "entry": 0.003883,
+      "stop": 0.003998482857142857,
+      "tp1": 0.003709775714285715,
+      "tp2": 0.0035942928571428582,
+      "candle_time": 1796510700,
+      "created_at": "2026-12-05T23:09:56.903709+00:00",
+      "quality_score": 59,
+      "risk_budget": 0.3,
+      "tp1_hit": false,
+      "result": "SL",
+      "closed_at": "2026-12-06T02:46:47.567329+00:00"
+    },
+    {
+      "symbol": "BREV_USDT",
+      "side": "SHORT",
+      "entry": 0.04321,
+      "stop": 0.04413597142857143,
+      "tp1": 0.041821042857142846,
+      "tp2": 0.04124314285714285,
+      "candle_time": 1796516100,
+      "created_at": "2026-12-06T00:39:02.979003+00:00",
+      "quality_score": 64,
+      "risk_budget": 0.3,
+      "tp1_hit": false,
+      "result": "SL",
+      "closed_at": "2026-12-06T02:46:56.121066+00:00"
     }
   ]
 }
