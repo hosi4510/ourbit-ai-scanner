@@ -23,11 +23,11 @@ def _number(value, name):
 
 
 def _validate_candles(candles):
-    ordered = sorted(candles, key=lambda row: int(row["time"]))
+    ordered = sorted(candles, key=lambda row: (str(row.get("symbol", "")), str(row.get("interval", "")), int(row["time"])))
     seen = set()
     for candle in ordered:
         stamp = int(candle["time"])
-        key = (str(candle.get("symbol", "")), stamp)
+        key = (str(candle.get("symbol", "")), str(candle.get("interval", "")), stamp)
         if key in seen:
             raise ValueError(f"Duplicate candle timestamp for {key[0]}: {stamp}")
         seen.add(key)
@@ -79,6 +79,15 @@ def simulate_signal(signal, candles, fee_rate=0.0006, slippage_rate=0.0005, max_
             and int(bar["time"]) > signal_time]
     if not bars:
         return None
+    interval_ms = {"Min1": 60_000, "Min5": 300_000, "Min15": 900_000,
+                   "Min60": 3_600_000, "Hour4": 14_400_000}.get(str(signal.get("interval", "Min15")))
+    if interval_ms is not None and "interval" in bars[0]:
+        if int(bars[0]["time"]) != signal_time + interval_ms:
+            return None
+        for previous, current in zip(bars, bars[1:]):
+            if int(current["time"]) != int(previous["time"]) + interval_ms:
+                # Missing bars make the path unknowable; do not jump across the gap.
+                return None
     entry_bar = bars[0]
     raw_entry = _number(entry_bar["open"], "entry open")
     entry = raw_entry * (1 + slippage_rate if side == "LONG" else 1 - slippage_rate)
