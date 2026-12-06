@@ -45,6 +45,14 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual(result["exit_reason"], "SL")
         self.assertAlmostEqual(result["gross_r"], -1.0)
 
+    def test_multi_symbol_dataset_allows_same_timestamp(self):
+        candles = [
+            {"symbol": "X_USDT", "time": 2000, "open": 100, "high": 101, "low": 99, "close": 100},
+            {"symbol": "Y_USDT", "time": 2000, "open": 200, "high": 201, "low": 199, "close": 200},
+        ]
+        report = run_backtest([], candles)
+        self.assertEqual(report["metrics"]["trade_count"], 0)
+
     def test_partial_tp1_then_stop(self):
         signal = {"symbol": "X_USDT", "side": "LONG", "signal_time_ms": 1000,
                   "reference_entry": 100, "stop": 95, "tp1": 105, "tp2": 110}
@@ -55,6 +63,16 @@ class BacktestTests(unittest.TestCase):
         result = simulate_signal(signal, candles, fee_rate=0, slippage_rate=0)
         self.assertEqual(result["exit_reason"], "SL")
         self.assertAlmostEqual(result["gross_r"], 0.0)
+
+    def test_slippage_is_not_charged_twice(self):
+        signal = {"symbol": "X_USDT", "side": "LONG", "signal_time_ms": 1000,
+                  "reference_entry": 100, "stop": 95, "tp1": 105, "tp2": 110}
+        candles = [
+            {"symbol": "X_USDT", "time": 2000, "open": 100, "high": 100, "low": 94, "close": 95},
+        ]
+        result = simulate_signal(signal, candles, fee_rate=0, slippage_rate=0.001)
+        self.assertEqual(result["estimated_cost_r"], 0.0)
+        self.assertLess(result["gross_r"], -1.0)
 
     def test_no_future_bar_is_unresolved(self):
         signal = {"symbol": "X_USDT", "side": "SHORT", "signal_time_ms": 2000,
