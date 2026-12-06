@@ -1016,7 +1016,6 @@ def get_candles_in_range(symbol, interval, start_ms, end_ms):
 
 
 def resolve_same_15m_candle(item, candle, performance):
-
     """Use closed 1m candles to resolve target/stop order inside an ambiguous 15m candle."""
     stamp = int(candle["time"])
     start_ms = stamp if stamp > 100_000_000_000 else stamp * 1000
@@ -1042,8 +1041,8 @@ def resolve_same_15m_candle(item, candle, performance):
             if tp1_hit:
                 enqueue_outcome_alert(
                     performance, item, "TP1",
-                    f"\\u2705 هدف اول فعال شد | {item['symbol']} #{item['side']}\\n"
-                    f"ورود مرجع: {item['entry']:.8g} | TP1: {item['tp1']:.8g}\\n"
+                    f"✅ هدف اول فعال شد | {item['symbol']} #{item['side']}\n"
+                    f"ورود مرجع: {item['entry']:.8g} | TP1: {item['tp1']:.8g}\n"
                     "ترتیب برخورد با کندل‌های بسته‌شده ۱ دقیقه‌ای تأیید شد."
                 )
                 item["tp1_hit"] = True
@@ -1052,8 +1051,8 @@ def resolve_same_15m_candle(item, candle, performance):
             if tp2_hit:
                 enqueue_outcome_alert(
                     performance, item, "TP2",
-                    f"🎯 هدف دوم فعال شد | {item['symbol']} #{item['side']}\\n"
-                    f"TP2: {item['tp2']:.8g} | ورود مرجع: {item['entry']:.8g}\\n"
+                    f"🎯 هدف دوم فعال شد | {item['symbol']} #{item['side']}\n"
+                    f"TP2: {item['tp2']:.8g} | ورود مرجع: {item['entry']:.8g}\n"
                     "ترتیب برخورد با کندل‌های بسته‌شده ۱ دقیقه‌ای تأیید شد."
                 )
                 return "TP2"
@@ -1065,8 +1064,8 @@ def resolve_same_15m_candle(item, candle, performance):
             if tp2_hit:
                 enqueue_outcome_alert(
                     performance, item, "TP2",
-                    f"🎯 هدف دوم فعال شد | {item['symbol']} #{item['side']}\\n"
-                    f"TP2: {item['tp2']:.8g} | ورود مرجع: {item['entry']:.8g}\\n"
+                    f"🎯 هدف دوم فعال شد | {item['symbol']} #{item['side']}\n"
+                    f"TP2: {item['tp2']:.8g} | ورود مرجع: {item['entry']:.8g}\n"
                     "ترتیب برخورد با کندل‌های بسته‌شده ۱ دقیقه‌ای تأیید شد."
                 )
                 return "TP2"
@@ -1074,9 +1073,10 @@ def resolve_same_15m_candle(item, candle, performance):
 
 
 def update_signal_outcomes(performance):
-    """Track forward outcomes from closed 15m candles; ambiguous same-candle hits are handled conservatively."""
+    """Track forward outcomes and queue Telegram alerts for reliable retry."""
     still_pending = []
     newly_closed = []
+    performance.setdefault("notification_outbox", [])
 
     for item in performance["pending"]:
         try:
@@ -1088,7 +1088,6 @@ def update_signal_outcomes(performance):
             for candle in candles:
                 candle_time = int(candle["time"])
                 candle_time_ms = candle_time if candle_time > 100_000_000_000 else candle_time * 1000
-                # Evaluate only fully closed 15m candles after the signal candle.
                 if candle_time_ms > signal_time_ms and candle_time_ms + 15 * 60_000 <= now_ms:
                     later.append(candle)
             result = None
@@ -1117,8 +1116,9 @@ def update_signal_outcomes(performance):
                         result = "SL"
                         break
                     if tp1_hit:
-                        send_telegram(
-                            f"\u2705 هدف اول فعال شد | {item['symbol']} #{item['side']}\n"
+                        enqueue_outcome_alert(
+                            performance, item, "TP1",
+                            f"✅ هدف اول فعال شد | {item['symbol']} #{item['side']}\n"
                             f"ورود مرجع: {item['entry']:.8g} | TP1: {item['tp1']:.8g}\n"
                             "این پیام بر اساس کندل ۱۵ دقیقه‌ای است؛ زمان دقیق برخورد مشخص نیست."
                         )
@@ -1126,7 +1126,8 @@ def update_signal_outcomes(performance):
                         item["tp1_hit_time"] = candle["time"]
                         item["tp1_alerted"] = True
                     if tp2_hit:
-                        send_telegram(
+                        enqueue_outcome_alert(
+                            performance, item, "TP2",
                             f"🎯 هدف دوم فعال شد | {item['symbol']} #{item['side']}\n"
                             f"TP2: {item['tp2']:.8g} | ورود مرجع: {item['entry']:.8g}\n"
                             "این پیام بر اساس کندل ۱۵ دقیقه‌ای است؛ زمان دقیق برخورد مشخص نیست."
@@ -1147,7 +1148,8 @@ def update_signal_outcomes(performance):
                         result = "TP1_THEN_SL"
                         break
                     if tp2_hit:
-                        send_telegram(
+                        enqueue_outcome_alert(
+                            performance, item, "TP2",
                             f"🎯 هدف دوم فعال شد | {item['symbol']} #{item['side']}\n"
                             f"TP2: {item['tp2']:.8g} | ورود مرجع: {item['entry']:.8g}\n"
                             "این پیام بر اساس کندل ۱۵ دقیقه‌ای است؛ زمان دقیق برخورد مشخص نیست."
@@ -1161,15 +1163,17 @@ def update_signal_outcomes(performance):
 
             if result:
                 if result in ("SL", "TP1_THEN_SL"):
-                    send_telegram(
+                    enqueue_outcome_alert(
+                        performance, item, "SL",
                         f"🛑 حد ضرر فعال شد | {item['symbol']} #{item['side']}\n"
                         f"ورود مرجع: {item['entry']:.8g} | حد ضرر: {item['stop']:.8g}\n"
                         + ("توجه: هدف اول قبلاً ثبت شده بود.\n" if item.get("tp1_hit") else "")
                         + "این پیام بر اساس کندل ۱۵ دقیقه‌ای است؛ زمان دقیق برخورد مشخص نیست."
                     )
                 elif result in ("AMBIGUOUS_SL_TP_SAME_CANDLE", "TP1_THEN_AMBIGUOUS_SL_TP2_SAME_CANDLE", "AMBIGUOUS_SL_TP_SAME_1M_CANDLE", "AMBIGUOUS_SL_TP2_SAME_1M_CANDLE"):
-                    send_telegram(
-                        f"\u26a0\ufe0f نتیجه مبهم | {item['symbol']} #{item['side']}\n"
+                    enqueue_outcome_alert(
+                        performance, item, "AMBIGUOUS",
+                        f"⚠️ نتیجه مبهم | {item['symbol']} #{item['side']}\n"
                         "در یک کندل ۱۵ دقیقه‌ای هم حد سود و هم حد ضرر لمس شده‌اند؛ ترتیب برخورد قابل تشخیص نیست."
                     )
                 closed_item = dict(item)
