@@ -879,7 +879,7 @@ def analyze(symbol):
             return None
         if side == "LONG" and "مقاومت" in breakout_text and entry < broken_level - entry_tolerance:
             logging.info(
-                "%s LONG rejected: live entry fell back below broken resistance %.8g",
+                "%s LONG rejected: live entry %.8g fell back below broken resistance %.8g",
                 symbol, entry, broken_level
             )
             return None
