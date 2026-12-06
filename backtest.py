@@ -142,6 +142,9 @@ def simulate_signal(signal, candles, fee_rate=0.0006, slippage_rate=0.0005, max_
             exit_reason, exit_time = "TP2", stamp
             break
     else:
+        if len(bars) < max_holding_bars:
+            # End-of-file is not a legitimate time exit; the future path is missing.
+            return None
         if last_bar is not None:
             close = _number(last_bar["close"], "close")
             exit_fill = close * (1 - slippage_rate if side == "LONG" else 1 + slippage_rate)
