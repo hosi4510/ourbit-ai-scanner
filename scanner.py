@@ -625,25 +625,35 @@ def structure_aware_targets(m15_candles, h1_candles, h4_candles, entry, side, ri
     tp1_source = nearest["timeframe"]
     near_obstacle = nearest["distance"] < 1.2 * risk
 
-    # TP2 uses the next distinct structural level with enough separation.
+    # Prefer the next structural level. Never fall back through a nearer obstacle
+    # merely because it is less than 0.5R beyond TP1.
     tp2_min_distance = tp1_distance + 0.5 * risk
     farther = [x for x in unique[1:] if x["distance"] >= tp2_min_distance]
+    closer_farther = [
+        x for x in unique[1:]
+        if tp1_distance + 0.05 * risk < x["distance"] < tp2_min_distance
+    ]
     if farther:
         second = farther[0]
         tp2_distance = min(second["distance"], tp2_cap)
-        tp2 = entry + direction * max(tp1_distance + 0.5 * risk, tp2_distance)
+        tp2 = entry + direction * tp2_distance
         tp2_source = second["timeframe"]
         basis = (
             f"ساختار چندتایم‌فریمی: TP1 از {tp1_source}، TP2 از {tp2_source} "
             f"(سقف 1.5R/2.5R)"
         )
-        if near_obstacle:
-            basis += "؛ مانع نزدیک، TP1 زیر 1.2R"
+    elif closer_farther:
+        second = closer_farther[0]
+        tp2 = entry + direction * min(second["distance"], tp2_cap)
+        basis = (
+            f"TP1 ساختاری از {tp1_source}؛ TP2 پیش از مانع بعدی {second['timeframe']} "
+            "(فاصله اهداف کمتر از 0.5R است)"
+        )
     else:
         tp2 = fallback2
         basis = f"TP1 ساختاری از {tp1_source}؛ TP2 جایگزین 2.5R (سطح بعدی معتبر پیدا نشد)"
-        if near_obstacle:
-            basis += "؛ مانع نزدیک، TP1 زیر 1.2R"
+    if near_obstacle:
+        basis += "؛ مانع نزدیک، TP1 زیر 1.2R"
 
     # Guard against rounding or malformed levels that invert the target order.
     if direction * (tp2 - tp1) < 0.5 * risk:
@@ -991,6 +1001,9 @@ def analyze(symbol):
     if "مانع نزدیک" in target_basis:
         score -= 8
         reasons.append("مانع ساختاری نزدیک است؛ هدف اول زیر 1.2R و کیفیت سود به ریسک ضعیف‌تر است")
+    if "فاصله اهداف کمتر از 0.5R" in target_basis:
+        score -= 4
+        reasons.append("مانع بعدی نزدیک است؛ هدف دوم پیش از آن و با فاصله محدود تعیین شد")
     score = max(0, min(100, score))
 
     return {
