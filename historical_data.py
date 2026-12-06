@@ -100,17 +100,35 @@ def fetch_window(session, symbol, interval, start_ms, end_ms, base_url=BASE_URL)
     if interval not in INTERVAL_MS:
         raise ValueError(f"Unsupported interval: {interval}")
     path = f"/api/v1/contract/kline/{quote(symbol, safe='')}"
-    response = session.get(
-        base_url + path,
-        params={"interval": interval, "start": int(start_ms), "end": int(end_ms)},
-        timeout=TIMEOUT,
-    )
-    response.raise_for_status()
-    payload = response.json()
-    if isinstance(payload, dict) and payload.get("code") not in (None, 0, 200, "0", "200"):
-        raise RuntimeError(f"OURBIT API error: {payload}")
+    payload = None
+    last_error = None
+    for start, end in ((int(start_ms), int(end_ms)), (int(start_ms) // 1000, int(end_ms) // 1000)):
+        try:
+            response = session.get(
+                base_url + path,
+                params={"interval": interval, "start": start, "end": end},
+                timeout=TIMEOUT,
+            )
+            response.raise_for_status()
+            candidate = response.json()
+            if isinstance(candidate, dict) and candidate.get("code") not in (None, 0, 200, "0", "200"):
+                raise RuntimeError(f"OURBIT API error: {candidate}")
+            if _rows(candidate):
+                payload = candidate
+                break
+        except (requests.RequestException, ValueError, RuntimeError) as exc:
+            last_error = exc
+    if payload is None:
+        if last_error:
+            raise last_error
+        return []
     candles = [normalize_candle(row, symbol, interval) for row in _rows(payload)]
-    candles = [c for c in candles if start_ms <= c["time"] < end_ms]
+    now_ms = int(time.time() * 1000)
+    interval_ms = INTERVAL_MS[interval]
+    candles = [
+        c for c in candles
+        if start_ms <= c["time"] < end_ms and c["time"] + interval_ms <= now_ms
+    ]
     return sorted({c["time"]: c for c in candles}.values(), key=lambda c: c["time"])
 
 
