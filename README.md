@@ -42,6 +42,8 @@ python analytics.py performance.json --output performance_report.json
 
 New alerts also store a versioned `market_context` snapshot containing the 4h/1h/15m EMA relationships, RSI, ADX, ATR, relative volume, candle position, VWAP relationship, BTC bias, available order-flow/funding values, and an explicitly labeled market regime (`trend_up`, `trend_down`, `range`, `transition`, `high_volatility`, or `unknown`). The snapshot is captured at alert creation and is not backfilled for legacy outcomes. Analytics groups outcomes by this captured regime; groups with small samples remain descriptive only. Missing optional market data is represented explicitly as null/false rather than silently treated as neutral.
 
+The analytics report also includes per-symbol summaries and read-only feature diagnostics. These compare scored outcomes across predeclared, fixed buckets for RSI, ADX, ATR%, relative volume, candle shape, VWAP relationship, BTC bias, trend alignment, and available order-flow fields. Missing values are excluded from the relevant feature slice. Every group reports its sample count and is marked insufficient below 30 scored outcomes. These are univariate observational associations, not causal findings; multiple comparisons can produce chance patterns. Do not change trading rules based on a single report or small groups. Validate any hypothesis on a later untouched sample and paper-trading period.
+
 This report is signal-path analysis, not verified account PnL. Historical outcomes without `estimated_r` remain visible as unscored legacy records. Directional groups with fewer than 30 scored outcomes are labeled insufficient for strategy review. The utility does not change scanner settings or make automatic strategy adjustments.
 
 ## Strategy status
