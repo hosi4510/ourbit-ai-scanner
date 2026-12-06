@@ -60,8 +60,14 @@ def _finite(value):
 
 def normalize_candle(row, symbol, interval):
     if isinstance(row, dict):
-        raw = [row.get(k) for k in ("time", "open", "high", "low", "close")]
-        raw.append(row.get("volume", row.get("vol", row.get("v"))))
+        raw = [
+            row.get("time", row.get("timestamp", row.get("t", row.get("id")))),
+            row.get("open", row.get("o")),
+            row.get("high", row.get("h")),
+            row.get("low", row.get("l")),
+            row.get("close", row.get("c")),
+            row.get("volume", row.get("vol", row.get("v"))),
+        ]
     elif isinstance(row, (list, tuple)) and len(row) >= 6:
         raw = row[:6]
     else:
