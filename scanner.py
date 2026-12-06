@@ -889,7 +889,7 @@ def analyze(symbol):
     if risk <= 0:
         return None
     tp1, tp2, target_basis = structure_aware_targets(m15, h1, h4, entry, side, risk, current_atr, atr(h1), atr(h4))
-    if "فضای آزاد تا مانع کمتر از 0.8R" in target_basis:
+    if "فضای آزاد تا مانع کمتر از " in target_basis:
         logging.info(
             "%s %s rejected: opposing structure leaves less than 0.8R clear room before TP1 (%s)",
             symbol, side, target_basis
