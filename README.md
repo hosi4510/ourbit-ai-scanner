@@ -51,3 +51,41 @@ This report is signal-path analysis, not verified account PnL. Historical outcom
 ## Strategy status
 
 This is an experimental rule-based scanner, not an AI model and not a profitability guarantee. Its quality score is not a calibrated win probability. Pullback/reclaim entries require a closer EMA20 probe and directional candle close. A symbol cannot generate another alert while its previous signal is pending, and a 60-minute same-symbol cooldown applies after closure. Closed outcomes include an estimated R multiple under an explicitly hypothetical 50% TP1 / 50% TP2-or-stop model with estimated round-trip costs; this is signal-path analysis, not verified account PnL. Validate it with historical backtests, out-of-sample tests, fees, spread, slippage and forward paper trading before risking capital.
+
+
+## Historical data and backtest foundation (experimental)
+
+The historical-data collector stores closed-candle candidates in a local JSONL file and deduplicates by symbol, interval and candle timestamp. Example:
+
+```bash
+python historical_data.py --symbol BTC_USDT --interval Min15 --days 30 --output data/btc_15m.jsonl
+python historical_data.py --symbol BTC_USDT --interval Hour4 --days 180 --output data/btc_4h.jsonl
+```
+
+The collector requests bounded time windows and prints an estimated coverage report. Inspect timestamp alignment, missing intervals, duplicates and OURBIT's actual range/retention behavior before using the data. A successful download is not proof of complete history.
+
+`backtest.py` is currently an **execution simulator for precomputed signal candidates**, not yet a full replay of the live scanner's strategy. It deliberately does not pretend otherwise. Candidate JSON must contain `symbol`, `side`, `signal_time_ms`, `reference_entry`, `stop`, `tp1`, and `tp2`. Example:
+
+```json
+[
+  {
+    "symbol": "BTC_USDT",
+    "side": "LONG",
+    "signal_time_ms": 1735689600000,
+    "reference_entry": 95000,
+    "stop": 94000,
+    "tp1": 96500,
+    "tp2": 98000
+  }
+]
+```
+
+Run it with:
+
+```bash
+python backtest.py --signals candidates.json --candles data/btc_15m.jsonl --output report.json
+```
+
+Execution assumptions are intentionally conservative: entry at the next bar's open (never the signal bar), adverse slippage, fees, 50% partial exit at TP1, and stop-first handling when a candle touches both stop and target. Funding, portfolio overlap, capital/margin constraints, and exchange-specific fill mechanics are not yet modeled. Signals are evaluated independently.
+
+**Important next validation gate:** a strategy adapter must replay the scanner's exact entry/filter/stop/target logic using only candles available at each historical timestamp. Until that exists, results from this simulator are not evidence of the scanner's historical profitability. The next development step is this point-in-time strategy replay, followed by chronological train/validation/test evaluation and forward paper trading. No live thresholds or signal behavior are changed by these research tools.
