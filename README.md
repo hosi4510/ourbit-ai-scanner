@@ -40,6 +40,8 @@ python analytics.py performance.json
 python analytics.py performance.json --output performance_report.json
 ```
 
+New alerts also store a versioned `market_context` snapshot containing the 4h/1h/15m EMA relationships, RSI, ADX, ATR, relative volume, candle position, VWAP relationship, BTC bias, available order-flow/funding values, and an explicitly labeled market regime (`trend_up`, `trend_down`, `range`, `transition`, `high_volatility`, or `unknown`). The snapshot is captured at alert creation and is not backfilled for legacy outcomes. Analytics groups outcomes by this captured regime; groups with small samples remain descriptive only. Missing optional market data is represented explicitly as null/false rather than silently treated as neutral.
+
 This report is signal-path analysis, not verified account PnL. Historical outcomes without `estimated_r` remain visible as unscored legacy records. Directional groups with fewer than 30 scored outcomes are labeled insufficient for strategy review. The utility does not change scanner settings or make automatic strategy adjustments.
 
 ## Strategy status
