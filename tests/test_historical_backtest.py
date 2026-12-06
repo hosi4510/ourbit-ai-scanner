@@ -45,6 +45,18 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual(result["exit_reason"], "SL")
         self.assertAlmostEqual(result["gross_r"], -1.0)
 
+    def test_missing_bar_makes_path_unresolved(self):
+        signal = {"symbol": "X_USDT", "side": "LONG", "interval": "Min15",
+                  "signal_time_ms": 900000, "reference_entry": 100,
+                  "stop": 95, "tp1": 105, "tp2": 110}
+        candles = [
+            {"symbol": "X_USDT", "interval": "Min15", "time": 1800000,
+             "open": 100, "high": 101, "low": 99, "close": 100},
+            {"symbol": "X_USDT", "interval": "Min15", "time": 3600000,
+             "open": 100, "high": 112, "low": 99, "close": 110},
+        ]
+        self.assertIsNone(simulate_signal(signal, candles))
+
     def test_multi_symbol_dataset_allows_same_timestamp(self):
         candles = [
             {"symbol": "X_USDT", "time": 2000, "open": 100, "high": 101, "low": 99, "close": 100},
