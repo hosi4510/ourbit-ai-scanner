@@ -19,6 +19,8 @@ ENABLE_SIGNALS = os.getenv("ENABLE_SIGNALS", "false").lower() == "true"
 TELEGRAM_TEST_ONLY = os.getenv("TELEGRAM_TEST_ONLY", "false").lower() == "true"
 MAX_SYMBOLS = int(os.getenv("MAX_SYMBOLS_PER_RUN", "500"))
 MAX_ENTRY_DRIFT_ATR = float(os.getenv("MAX_ENTRY_DRIFT_ATR", "0.75"))
+SIGNAL_COOLDOWN_MINUTES = int(os.getenv("SIGNAL_COOLDOWN_MINUTES", "60"))
+MIN_TP1_R = float(os.getenv("MIN_TP1_R", "1.0"))
 ACCOUNT_EQUITY = float(os.getenv("ACCOUNT_EQUITY_USDT", "30"))
 RISK_PERCENT = float(os.getenv("RISK_PERCENT", "1.0"))
 MIN_LEVERAGE = int(os.getenv("MIN_LEVERAGE", "10"))
@@ -631,10 +633,10 @@ def structure_aware_targets(m15_candles, h1_candles, h4_candles, entry, side, ri
     # A nearby opposing pivot is a real obstacle, not a level to ignore.
     # Below 0.8R there is insufficient clear room for a sensible first target.
     nearest = unique[0]
-    if nearest["distance"] < 0.8 * risk:
+    if nearest["distance"] < MIN_TP1_R * risk:
         return (
             fallback1, fallback2,
-            f"مانع ساختاری بسیار نزدیک در {nearest['timeframe']}؛ فضای آزاد تا مانع کمتر از 0.8R"
+            f"مانع ساختاری بسیار نزدیک در {nearest['timeframe']}؛ فضای آزاد تا مانع کمتر از {MIN_TP1_R:.2f}R"
         )
 
     tp1_distance = min(nearest["distance"], tp1_cap)
@@ -805,16 +807,22 @@ def analyze(symbol):
     ema4_falling = e4_50 < ema4_prior
     bullish = c4[-1] > e4_50 and (ema4_rising or c1[-1] > e1_50)
     bearish = c4[-1] < e4_50 and (ema4_falling or c1[-1] < e1_50)
-    # Accept either a prior-candle breakout or a modest pullback/reclaim.
+    # Accept either a prior-candle breakout or a genuine EMA20 pullback/reclaim.
+    # Require a closer probe to EMA20 and a directional close to avoid weak drift setups.
     volume_ok = current["volume"] >= avg_volume * 0.90
     long_breakout = current["close"] > previous["high"]
     short_breakout = current["close"] < previous["low"]
+    candle_range = max(current["high"] - current["low"], 1e-12)
+    bullish_close_strength = (current["close"] - current["low"]) / candle_range
+    bearish_close_strength = (current["high"] - current["close"]) / candle_range
     long_reclaim = (current["close"] > current["open"] and
                     current["close"] > e15_20 and
-                    current["low"] <= e15_20 + 0.35 * current_atr)
+                    current["low"] <= e15_20 + 0.20 * current_atr and
+                    bullish_close_strength >= 0.60)
     short_reclaim = (current["close"] < current["open"] and
                      current["close"] < e15_20 and
-                     current["high"] >= e15_20 - 0.35 * current_atr)
+                     current["high"] >= e15_20 - 0.20 * current_atr and
+                     bearish_close_strength >= 0.60)
     # Permit normal volatility around the 15m mean; reject only extended moves.
     not_overextended = abs(current["close"] - e15_20) <= 2.0 * current_atr
 
@@ -881,7 +889,7 @@ def analyze(symbol):
     if risk <= 0:
         return None
     tp1, tp2, target_basis = structure_aware_targets(m15, h1, h4, entry, side, risk, current_atr, atr(h1), atr(h4))
-    if "فضای آزاد تا مانع کمتر از 0.8R" in target_basis:
+    if "فضای آزاد تا مانع کمتر از " in target_basis:
         logging.info(
             "%s %s rejected: opposing structure leaves less than 0.8R clear room before TP1 (%s)",
             symbol, side, target_basis
@@ -1068,6 +1076,54 @@ def analyze(symbol):
         "safe_max_leverage_est": safe_max_leverage,
         "candle_time": current["time"], "created_at": datetime.now(timezone.utc).isoformat()
     }
+
+def signal_block_reason(performance, symbol, now=None):
+    """Avoid stacking same-symbol alerts and rapid re-entries after a closed signal."""
+    symbol = str(symbol).upper()
+    now = now or datetime.now(timezone.utc)
+    for item in performance.get("pending", []):
+        if str(item.get("symbol", "")).upper() == symbol:
+            return "سیگنال قبلی همین نماد هنوز در حال پیگیری است"
+    cooldown = max(0, SIGNAL_COOLDOWN_MINUTES) * 60
+    if cooldown:
+        for item in reversed(performance.get("closed", [])):
+            if str(item.get("symbol", "")).upper() != symbol:
+                continue
+            stamp = item.get("closed_at") or item.get("created_at")
+            if not stamp:
+                continue
+            try:
+                closed_at = datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+                if closed_at.tzinfo is None:
+                    closed_at = closed_at.replace(tzinfo=timezone.utc)
+                age = (now - closed_at).total_seconds()
+                if 0 <= age < cooldown:
+                    remaining = int((cooldown - age + 59) // 60)
+                    return f"وقفه {SIGNAL_COOLDOWN_MINUTES} دقیقه‌ای پس از سیگنال قبلی؛ حدود {remaining} دقیقه باقی‌مانده"
+            except (TypeError, ValueError):
+                continue
+    return None
+
+
+def estimated_outcome_r(item, result):
+    """Estimate signal-path R using a 50% TP1 / 50% TP2-or-stop exit model."""
+    risk = abs(number(item.get("entry")) - number(item.get("stop")))
+    entry = number(item.get("entry"))
+    if risk <= 0 or entry <= 0:
+        return None
+    tp1_r = abs(number(item.get("tp1")) - entry) / risk
+    tp2_r = abs(number(item.get("tp2")) - entry) / risk
+    estimated_cost_r = entry * EST_ROUND_TRIP_COST / risk
+    if result == "SL":
+        gross_r = -1.0
+    elif result == "TP2":
+        gross_r = 0.5 * tp1_r + 0.5 * tp2_r
+    elif result == "TP1_THEN_SL":
+        gross_r = 0.5 * tp1_r - 0.5
+    else:
+        return None
+    return round(gross_r - estimated_cost_r, 4)
+
 
 def load_state():
     try:
@@ -1295,6 +1351,8 @@ def update_signal_outcomes(performance):
                     )
                 closed_item = dict(item)
                 closed_item["result"] = result
+                closed_item["estimated_r"] = estimated_outcome_r(closed_item, result)
+                closed_item["outcome_model"] = "50% TP1, 50% TP2/SL; estimated round-trip cost"
                 closed_item["tracking_type"] = "signal_path_only"
                 closed_item["execution_status"] = "not_verified"
                 closed_item["closed_at"] = datetime.now(timezone.utc).isoformat()
@@ -1477,6 +1535,10 @@ def main():
             signal = analyze(symbol)
             if not signal:
                 continue
+            block_reason = signal_block_reason(performance, symbol)
+            if block_reason:
+                logging.info("%s candidate suppressed: %s", symbol, block_reason)
+                continue
             key = f"{symbol}:{signal['side']}"
             if state.get(key) == signal["candle_time"]:
                 continue
@@ -1494,6 +1556,20 @@ def main():
                     "created_at": signal["created_at"],
                     "quality_score": signal["quality_score"],
                     "risk_budget": signal["risk_budget"],
+                    "rsi": signal.get("rsi"),
+                    "adx": signal.get("adx"),
+                    "atr_pct": signal.get("atr_pct"),
+                    "btc_bias": signal.get("btc_bias"),
+                    "structure": signal.get("structure"),
+                    "dow_15m": signal.get("dow_15m"),
+                    "dow_1h": signal.get("dow_1h"),
+                    "dow_4h": signal.get("dow_4h"),
+                    "entry_drift_atr": signal.get("entry_drift_atr"),
+                    "tp1_r": signal.get("tp1_r"),
+                    "tp2_r": signal.get("tp2_r"),
+                    "stop_basis": signal.get("stop_basis"),
+                    "target_basis": signal.get("target_basis"),
+                    "reasons": signal.get("reasons", []),
                     "tp1_hit": False
                 })
             else:
