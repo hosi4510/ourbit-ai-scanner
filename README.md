@@ -62,7 +62,7 @@ python historical_data.py --symbol BTC_USDT --interval Min15 --days 30 --output 
 python historical_data.py --symbol BTC_USDT --interval Hour4 --days 180 --output data/btc_4h.jsonl
 ```
 
-The collector requests bounded time windows and prints an estimated coverage report. Inspect timestamp alignment, missing intervals, duplicates and OURBIT's actual range/retention behavior before using the data. A successful download is not proof of complete history.
+The collector requests bounded time windows and prints an estimated coverage report. Inspect timestamp alignment, missing intervals, duplicates and OURBIT's actual range/retention behavior before using the data. A successful download is not proof of complete history. After this workflow is merged into the default branch, it can also be started from GitHub Actions using the **Historical candle collection** workflow; the resulting JSONL file is uploaded as a 30-day artifact, so collection can be launched from the GitHub mobile app without a local computer.
 
 `backtest.py` is currently an **execution simulator for precomputed signal candidates**, not yet a full replay of the live scanner's strategy. It deliberately does not pretend otherwise. Candidate JSON must contain `symbol`, `side`, `signal_time_ms`, `reference_entry`, `stop`, `tp1`, and `tp2`. Example:
 
