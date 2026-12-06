@@ -592,8 +592,8 @@ def structure_aware_targets(m15_candles, h1_candles, h4_candles, entry, side, ri
             )
             target_before_level = level - direction * buffer
             distance = direction * (target_before_level - entry)
-            if distance < minimum_tp1_distance:
-                continue
+            # Keep even nearby opposing pivots: they are obstacles to realistic
+            # profit-taking and must not disappear merely because they are <1.2R away.
             candidates.append({
                 "distance": distance,
                 "target": target_before_level,
@@ -613,10 +613,19 @@ def structure_aware_targets(m15_candles, h1_candles, h4_candles, entry, side, ri
     if not unique:
         return fallback1, fallback2, "ATR/R fallback (no valid 15m/1h/4h structure)"
 
+    # A nearby opposing pivot is a real obstacle, not a level to ignore.
+    # Below 0.8R there is insufficient clear room for a sensible first target.
     nearest = unique[0]
+    if nearest["distance"] < 0.8 * risk:
+        return (
+            fallback1, fallback2,
+            f"مانع ساختاری بسیار نزدیک در {nearest['timeframe']}؛ فضای آزاد تا مانع کمتر از 0.8R"
+        )
+
     tp1_distance = min(nearest["distance"], tp1_cap)
     tp1 = entry + direction * tp1_distance
     tp1_source = nearest["timeframe"]
+    near_obstacle = nearest["distance"] < 1.2 * risk
 
     # TP2 uses the next distinct structural level with enough separation.
     tp2_min_distance = tp1_distance + 0.5 * risk
@@ -630,9 +639,13 @@ def structure_aware_targets(m15_candles, h1_candles, h4_candles, entry, side, ri
             f"ساختار چندتایم‌فریمی: TP1 از {tp1_source}، TP2 از {tp2_source} "
             f"(سقف 1.5R/2.5R)"
         )
+        if near_obstacle:
+            basis += "؛ مانع نزدیک، TP1 زیر 1.2R"
     else:
         tp2 = fallback2
         basis = f"TP1 ساختاری از {tp1_source}؛ TP2 جایگزین 2.5R (سطح بعدی معتبر پیدا نشد)"
+        if near_obstacle:
+            basis += "؛ مانع نزدیک، TP1 زیر 1.2R"
 
     # Guard against rounding or malformed levels that invert the target order.
     if direction * (tp2 - tp1) < 0.5 * risk:
@@ -834,6 +847,12 @@ def analyze(symbol):
     if risk <= 0:
         return None
     tp1, tp2, target_basis = structure_aware_targets(m15, h1, h4, entry, side, risk, current_atr, atr(h1), atr(h4))
+    if "فضای آزاد تا مانع کمتر از 0.8R" in target_basis:
+        logging.info(
+            "%s %s rejected: opposing structure leaves less than 0.8R clear room before TP1 (%s)",
+            symbol, side, target_basis
+        )
+        return None
 
     # Risk-based sizing. Fees, slippage and maintenance margin are estimates,
     # not confirmed contract-specific OURBIT values.
@@ -967,6 +986,9 @@ def analyze(symbol):
     if "fallback" in target_basis or "جایگزین" in target_basis:
         score -= 4
         reasons.append("تارگت دوم/سطح ساختاری کامل نیست؛ امتیاز اندکی کاهش یافت")
+    if "مانع نزدیک" in target_basis:
+        score -= 8
+        reasons.append("مانع ساختاری نزدیک است؛ هدف اول زیر 1.2R و کیفیت سود به ریسک ضعیف‌تر است")
     score = max(0, min(100, score))
 
     return {
