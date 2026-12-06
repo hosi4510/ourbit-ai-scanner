@@ -1,19 +1,6 @@
 {
   "pending": [
     {
-      "symbol": "B2_USDT",
-      "side": "SHORT",
-      "entry": 0.3147,
-      "stop": 0.3255725,
-      "tp1": 0.29839125,
-      "tp2": 0.28751874999999993,
-      "candle_time": 1796503500,
-      "created_at": "2026-12-05T21:11:18.520125+00:00",
-      "quality_score": 100,
-      "risk_budget": 0.3,
-      "tp1_hit": false
-    },
-    {
       "symbol": "PORTAL_USDT",
       "side": "SHORT",
       "entry": 0.00933,
@@ -2454,6 +2441,25 @@
       "tracking_type": "signal_path_only",
       "execution_status": "not_verified",
       "closed_at": "2026-12-06T14:26:24.615301+00:00"
+    },
+    {
+      "symbol": "B2_USDT",
+      "side": "SHORT",
+      "entry": 0.3147,
+      "stop": 0.3255725,
+      "tp1": 0.29839125,
+      "tp2": 0.28751874999999993,
+      "candle_time": 1796503500,
+      "created_at": "2026-12-05T21:11:18.520125+00:00",
+      "quality_score": 100,
+      "risk_budget": 0.3,
+      "tp1_hit": false,
+      "result": "SL",
+      "estimated_r": -1.0434,
+      "outcome_model": "50% TP1, 50% TP2/SL; estimated round-trip cost",
+      "tracking_type": "signal_path_only",
+      "execution_status": "not_verified",
+      "closed_at": "2026-12-06T15:15:37.360555+00:00"
     }
   ],
   "notification_outbox": []
