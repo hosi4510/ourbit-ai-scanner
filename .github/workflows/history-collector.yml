@@ -1,0 +1,59 @@
+name: Historical candle collection
+
+on:
+  workflow_dispatch:
+    inputs:
+      symbol:
+        description: OURBIT futures symbol, for example BTC_USDT
+        required: true
+        default: BTC_USDT
+        type: string
+      interval:
+        description: Candle timeframe
+        required: true
+        default: Min15
+        type: choice
+        options:
+          - Min15
+          - Min60
+          - Hour4
+      days:
+        description: Number of days to request
+        required: true
+        default: "30"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Collect historical candles
+        env:
+          SYMBOL: ${{ inputs.symbol }}
+          INTERVAL: ${{ inputs.interval }}
+          DAYS: ${{ inputs.days }}
+        run: |
+          mkdir -p artifacts
+          python historical_data.py \
+            --symbol "$SYMBOL" \
+            --interval "$INTERVAL" \
+            --days "$DAYS" \
+            --output "artifacts/${SYMBOL}_${INTERVAL}.jsonl"
+      - name: Upload candle dataset
+        uses: actions/upload-artifact@v4
+        with:
+          name: ourbit-${{ inputs.symbol }}-${{ inputs.interval }}-candles
+          path: artifacts/*.jsonl
+          if-no-files-found: error
+          retention-days: 30
