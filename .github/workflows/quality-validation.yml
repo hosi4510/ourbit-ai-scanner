@@ -1,0 +1,26 @@
+name: OURBIT quality validation
+
+on:
+  push:
+    branches: ["quality-guardrails-on-gates"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Run unit tests
+        run: python -m unittest discover -v
+      - name: Validate Python syntax
+        run: python -m py_compile scanner.py historical_data.py backtest.py strategy_replay.py
