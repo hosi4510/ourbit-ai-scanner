@@ -34,6 +34,7 @@ LIQUIDATION_BUFFER_MULTIPLIER = float(os.getenv("LIQUIDATION_BUFFER_MULTIPLIER",
 STATE_FILE = Path("state.json")
 PERFORMANCE_FILE = Path("performance.json")
 TIMEOUT = 20
+QUALITY_GATE_AUDIT = []
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 session = requests.Session()
@@ -993,7 +994,19 @@ def analyze(symbol):
         side, dow_15m, dow_1h, dow_4h, structure, current_adx,
         sr_15m, sr_1h, sr_4h, tp1_r, risk, entry
     )
+    tp1_net_r = tp1_r - (entry * EST_ROUND_TRIP_COST / risk)
     if quality_rejection:
+        audit_item = {
+            "symbol": symbol, "side": side,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "candle_time": current["time"], "entry": entry, "stop": stop,
+            "tp1": tp1, "tp2": tp2, "tp1_r": tp1_r, "tp1_net_r": tp1_net_r,
+            "adx": current_adx, "structure": structure,
+            "dow_15m": dow_15m, "dow_1h": dow_1h, "dow_4h": dow_4h,
+            "sr_15m": sr_15m, "sr_1h": sr_1h, "sr_4h": sr_4h,
+            "quality_gate_version": 1, "rejection_reason": quality_rejection,
+        }
+        QUALITY_GATE_AUDIT.append(audit_item)
         logging.info("%s %s rejected by entry-quality gate: %s", symbol, side, quality_rejection)
         return None
     if "فضای آزاد تا مانع کمتر از " in target_basis:
@@ -1169,7 +1182,8 @@ def analyze(symbol):
 
     return {
         "symbol": symbol, "side": side, "entry": entry, "stop": stop, "stop_basis": stop_basis,
-        "tp1": tp1, "tp2": tp2, "tp1_r": tp1_r, "tp2_r": tp2_r, "target_basis": target_basis, "rsi": current_rsi,
+        "tp1": tp1, "tp2": tp2, "tp1_r": tp1_r, "tp1_net_r": tp1_net_r, "tp2_r": tp2_r, "target_basis": target_basis, "rsi": current_rsi,
+        "quality_gate_version": 1,
         "adx": current_adx, "vwap": current_vwap, "structure": structure,
         "dow_15m": dow_15m, "dow_1h": dow_1h, "dow_4h": dow_4h,
         "sr_15m": sr_15m, "sr_1h": sr_1h, "sr_4h": sr_4h,
@@ -1607,6 +1621,7 @@ def main():
         cursor + 1, ((cursor + batch_size - 1) % total_symbols) + 1
     )
     performance = load_performance()
+    performance.setdefault("quality_gate_audit", [])
     eligible_symbols = {ticker["symbol"] for ticker in all_tickers}
 
     # Remove stale pending trackers and duplicate-alert keys for contracts no longer
@@ -1673,7 +1688,12 @@ def main():
                     "dow_4h": signal.get("dow_4h"),
                     "entry_drift_atr": signal.get("entry_drift_atr"),
                     "tp1_r": signal.get("tp1_r"),
+                    "tp1_net_r": signal.get("tp1_net_r"),
                     "tp2_r": signal.get("tp2_r"),
+                    "quality_gate_version": signal.get("quality_gate_version"),
+                    "sr_15m": signal.get("sr_15m"),
+                    "sr_1h": signal.get("sr_1h"),
+                    "sr_4h": signal.get("sr_4h"),
                     "stop_basis": signal.get("stop_basis"),
                     "target_basis": signal.get("target_basis"),
                     "reasons": signal.get("reasons", []),
@@ -1686,6 +1706,15 @@ def main():
         if index % 25 == 0:
             logging.info("Progress %d/%d", index, len(tickers))
         time.sleep(0.12)
+
+    performance["quality_gate_audit"].extend(QUALITY_GATE_AUDIT)
+    performance["quality_gate_audit"] = performance["quality_gate_audit"][-2000:]
+    if QUALITY_GATE_AUDIT:
+        reason_counts = {}
+        for item in QUALITY_GATE_AUDIT:
+            reason = item["rejection_reason"]
+            reason_counts[reason] = reason_counts.get(reason, 0) + 1
+        logging.info("Quality-gate audit: rejected=%d reasons=%s", len(QUALITY_GATE_AUDIT), reason_counts)
 
     STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
     PERFORMANCE_FILE.write_text(json.dumps(performance, ensure_ascii=False, indent=2), encoding="utf-8")
