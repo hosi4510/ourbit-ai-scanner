@@ -36,7 +36,7 @@ jobs:
           python - <<'PY'
           import json
           p=json.load(open("performance.json", encoding="utf-8"))
-          selected=["BTC_USDT","ETH_USDT","SOL_USDT","BNB_USDT","XRP_USDT","DOGE_USDT","AVAX_USDT","LINK_USDT","SEI_USDT","DUSK_USDT","BEL_USDT","BASED_USDT","ORCA_USDT","AAVE_USDT"]
+          selected=["BTC_USDT","ETH_USDT","SOL_USDT","BNB_USDT","XRP_USDT","DOGE_USDT","AVAX_USDT","LINK_USDT","SEI_USDT","DUSK_USDT"]
           with open("symbols.txt","w") as f: f.write("\n".join(selected)+"\n")
           print("Selected symbols:", ", ".join(selected))
           PY
@@ -45,7 +45,7 @@ jobs:
           mkdir -p artifacts
           while read -r SYMBOL; do
             [ -z "$SYMBOL" ] && continue
-            for spec in "Min15 30" "Min60 30" "Hour4 60"; do
+            for spec in "Min15 90" "Min60 90" "Hour4 90"; do
               set -- $spec
               python historical_data.py --symbol "$SYMBOL" --interval "$1" --days "$2" --output "artifacts/$SYMBOL.jsonl"
             done
@@ -70,7 +70,7 @@ jobs:
           if missing:
               raise SystemExit("Missing requested symbol/timeframe history: " + ", ".join(missing))
           weak=[f"{'/'.join(key)}={len(set(stamps))}" for key, stamps in rows.items()
-                if len(set(stamps)) < {"Min15": 2500, "Min60": 600, "Hour4": 300}[key[1]]]
+                if len(set(stamps)) < {"Min15": 8000, "Min60": 2000, "Hour4": 500}[key[1]]]
           if weak:
               raise SystemExit("Insufficient history coverage: " + ", ".join(weak))
           PY
