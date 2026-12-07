@@ -20,7 +20,7 @@ TELEGRAM_TEST_ONLY = os.getenv("TELEGRAM_TEST_ONLY", "false").lower() == "true"
 MAX_SYMBOLS = int(os.getenv("MAX_SYMBOLS_PER_RUN", "500"))
 MAX_ENTRY_DRIFT_ATR = float(os.getenv("MAX_ENTRY_DRIFT_ATR", "0.75"))
 SIGNAL_COOLDOWN_MINUTES = int(os.getenv("SIGNAL_COOLDOWN_MINUTES", "60"))
-MIN_TP1_R = float(os.getenv("MIN_TP1_R", "1.30"))
+MIN_TP1_R = float(os.getenv("MIN_TP1_R", "1.20"))
 MIN_NET_TP1_R = float(os.getenv("MIN_NET_TP1_R", "1.05"))
 MIN_ADX_FOR_RANGE_ENTRY = float(os.getenv("MIN_ADX_FOR_RANGE_ENTRY", "16.0"))
 COUNTERTREND_MIN_ADX = float(os.getenv("COUNTERTREND_MIN_ADX", "20.0"))
@@ -822,19 +822,18 @@ def signal_quality_rejection(
 
     # A 4h trend that is opposed, mixed or unknown is not a valid directional
     # backdrop. Permit an exception only after a confirmed 4h reversal retest,
-    # aligned 15m/1h Dow and structure, and strong ADX. This closes the gap
+    # aligned 1h Dow, aligned 15m structure and strong ADX. The 15m Dow label may remain mixed during an early transition, so structure can confirm it. This closes the gap
     # where "mixed" 4h Dow used to pass without higher-timeframe confirmation.
     if not dow4h_aligned:
         if not (
             current_adx >= COUNTERTREND_MIN_ADX
-            and dow15_aligned
             and dow1h_aligned
             and aligned_structure
             and aligned_break_retest(sr_4h)
         ):
             return (
                 f"روند داو 4h هم‌جهت و معتبر نیست ({dow_4h})؛ برای استثنا به "
-                f"ADX≥{COUNTERTREND_MIN_ADX:.1f}، هم‌جهتی 15m/1h، ساختار هم‌جهت "
+                f"ADX≥{COUNTERTREND_MIN_ADX:.1f}، داو 1h هم‌جهت، ساختار 15m هم‌جهت "
                 "و شکست+پولبک معتبر 4h نیاز است"
             )
 
