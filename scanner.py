@@ -20,7 +20,10 @@ TELEGRAM_TEST_ONLY = os.getenv("TELEGRAM_TEST_ONLY", "false").lower() == "true"
 MAX_SYMBOLS = int(os.getenv("MAX_SYMBOLS_PER_RUN", "500"))
 MAX_ENTRY_DRIFT_ATR = float(os.getenv("MAX_ENTRY_DRIFT_ATR", "0.75"))
 SIGNAL_COOLDOWN_MINUTES = int(os.getenv("SIGNAL_COOLDOWN_MINUTES", "60"))
-MIN_TP1_R = float(os.getenv("MIN_TP1_R", "1.0"))
+MIN_TP1_R = float(os.getenv("MIN_TP1_R", "1.30"))
+MIN_NET_TP1_R = float(os.getenv("MIN_NET_TP1_R", "1.05"))
+MIN_ADX_FOR_RANGE_ENTRY = float(os.getenv("MIN_ADX_FOR_RANGE_ENTRY", "16.0"))
+COUNTERTREND_MIN_ADX = float(os.getenv("COUNTERTREND_MIN_ADX", "20.0"))
 ACCOUNT_EQUITY = float(os.getenv("ACCOUNT_EQUITY_USDT", "30"))
 RISK_PERCENT = float(os.getenv("RISK_PERCENT", "1.0"))
 MIN_LEVERAGE = int(os.getenv("MIN_LEVERAGE", "10"))
@@ -31,6 +34,8 @@ LIQUIDATION_BUFFER_MULTIPLIER = float(os.getenv("LIQUIDATION_BUFFER_MULTIPLIER",
 STATE_FILE = Path("state.json")
 PERFORMANCE_FILE = Path("performance.json")
 TIMEOUT = 20
+QUALITY_GATE_AUDIT = []
+# Research replay and live analysis share the same deterministic entry-quality gate.
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 session = requests.Session()
@@ -767,6 +772,97 @@ def btc_market_bias():
     return BTC_BIAS_CACHE
 
 
+def signal_quality_rejection(
+    side, dow_15m, dow_1h, dow_4h, structure, current_adx,
+    sr_15m, sr_1h, sr_4h, tp1_r, risk, entry
+):
+    """Return a deterministic rejection reason for weak or countertrend setups.
+
+    The displayed quality score is deliberately not used as a probability or gate.
+    These checks use explicit market-structure, regime and net-reward conditions.
+    """
+    aligned_trend = "صعودی" if side == "LONG" else "نزولی"
+    opposing_trend = "نزولی" if side == "LONG" else "صعودی"
+    aligned_structure = (
+        (side == "LONG" and structure == "سقف و کف بالاتر")
+        or (side == "SHORT" and structure == "سقف و کف پایین‌تر")
+    )
+
+    def aligned_break_retest(sr):
+        breakout = str((sr or {}).get("breakout", ""))
+        retest = str((sr or {}).get("retest", ""))
+        expected_level = "مقاومت" if side == "LONG" else "حمایت"
+        return expected_level in breakout and "پولبک موفق" in retest
+
+    if not math.isfinite(number(current_adx, float("nan"))):
+        return "ADX نامعتبر است؛ قدرت/رژیم بازار قابل ارزیابی نیست"
+    if risk <= 0 or entry <= 0:
+        return "ریسک یا قیمت ورود نامعتبر است"
+    if not math.isfinite(number(tp1_r, float("nan"))) or tp1_r <= 0:
+        return "نسبت ریسک به بازده هدف اول نامعتبر است"
+
+    expected_tp1_min = max(0.0, MIN_TP1_R)
+    if tp1_r < expected_tp1_min:
+        return (
+            f"هدف اول فقط {tp1_r:.2f}R است؛ حداقل مجاز "
+            f"{expected_tp1_min:.2f}R"
+        )
+    estimated_cost_r = (entry * EST_ROUND_TRIP_COST) / risk
+    net_tp1_r = tp1_r - estimated_cost_r
+    if net_tp1_r < MIN_NET_TP1_R:
+        return (
+            f"بازده خالص تخمینی هدف اول پس از هزینه {net_tp1_r:.2f}R است؛ "
+            f"حداقل {MIN_NET_TP1_R:.2f}R"
+        )
+
+    dow15_aligned = str(dow_15m).startswith(aligned_trend)
+    dow1h_aligned = str(dow_1h).startswith(aligned_trend)
+    dow4h_aligned = str(dow_4h).startswith(aligned_trend)
+    dow4h_opposed = str(dow_4h).startswith(opposing_trend)
+
+    # A 4h trend that is opposed, mixed or unknown is not a valid directional
+    # backdrop. Permit an exception only after a confirmed 4h reversal retest,
+    # aligned 15m/1h Dow and structure, and strong ADX. This closes the gap
+    # where "mixed" 4h Dow used to pass without higher-timeframe confirmation.
+    if not dow4h_aligned:
+        if not (
+            current_adx >= COUNTERTREND_MIN_ADX
+            and dow15_aligned
+            and dow1h_aligned
+            and aligned_structure
+            and aligned_break_retest(sr_4h)
+        ):
+            return (
+                f"روند داو 4h هم‌جهت و معتبر نیست ({dow_4h})؛ برای استثنا به "
+                f"ADX≥{COUNTERTREND_MIN_ADX:.1f}، هم‌جهتی 15m/1h، ساختار هم‌جهت "
+                "و شکست+پولبک معتبر 4h نیاز است"
+            )
+
+    # Low-ADX/range entries need unusually strong, independently confirmed
+    # 15m + 1h evidence. This preserves clean range breakouts without accepting
+    # ordinary EMA drift in a flat market.
+    if current_adx < MIN_ADX_FOR_RANGE_ENTRY:
+        if not (
+            dow15_aligned
+            and dow1h_aligned
+            and aligned_structure
+            and aligned_break_retest(sr_15m)
+        ):
+            return (
+                f"بازار کم‌قدرت/رنج است (ADX={current_adx:.1f})؛ "
+                f"زیر {MIN_ADX_FOR_RANGE_ENTRY:.1f} فقط شکست+پولبک 15m "
+                "با تأیید داو 1h و ساختار هم‌جهت پذیرفته می‌شود"
+            )
+
+    # When both lower timeframes disagree with the proposed side, require
+    # a confirmed retest at one of those timeframes, not a raw candle trigger.
+    if not dow15_aligned and not dow1h_aligned:
+        if not (aligned_break_retest(sr_15m) or aligned_break_retest(sr_1h)):
+            return "داو 15m و 1h هر دو مخالف‌اند و شکست+پولبک هم‌جهت تأیید نشده است"
+
+    return None
+
+
 def analyze(symbol):
     # Multi-timeframe trend + conservative 15m breakout confirmation.
     h4 = get_candles(symbol, "Hour4", 220)
@@ -889,6 +985,32 @@ def analyze(symbol):
     if risk <= 0:
         return None
     tp1, tp2, target_basis = structure_aware_targets(m15, h1, h4, entry, side, risk, current_atr, atr(h1), atr(h4))
+    tp1_r = abs(tp1 - entry) / risk
+    tp2_r = abs(tp2 - entry) / risk
+    direction_ok = (tp1 > entry and tp2 > tp1) if side == "LONG" else (tp1 < entry and tp2 < tp1)
+    if not direction_ok:
+        logging.info("%s %s rejected: target ordering/direction is invalid (entry=%.8g tp1=%.8g tp2=%.8g)",
+                     symbol, side, entry, tp1, tp2)
+        return None
+    quality_rejection = signal_quality_rejection(
+        side, dow_15m, dow_1h, dow_4h, structure, current_adx,
+        sr_15m, sr_1h, sr_4h, tp1_r, risk, entry
+    )
+    tp1_net_r = tp1_r - (entry * EST_ROUND_TRIP_COST / risk)
+    if quality_rejection:
+        audit_item = {
+            "symbol": symbol, "side": side,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "candle_time": current["time"], "entry": entry, "stop": stop,
+            "tp1": tp1, "tp2": tp2, "tp1_r": tp1_r, "tp1_net_r": tp1_net_r,
+            "adx": current_adx, "structure": structure,
+            "dow_15m": dow_15m, "dow_1h": dow_1h, "dow_4h": dow_4h,
+            "sr_15m": sr_15m, "sr_1h": sr_1h, "sr_4h": sr_4h,
+            "quality_gate_version": 1, "rejection_reason": quality_rejection,
+        }
+        QUALITY_GATE_AUDIT.append(audit_item)
+        logging.info("%s %s rejected by entry-quality gate: %s", symbol, side, quality_rejection)
+        return None
     if "فضای آزاد تا مانع کمتر از " in target_basis:
         logging.info(
             "%s %s rejected: opposing structure leaves less than 0.8R clear room before TP1 (%s)",
@@ -1062,7 +1184,8 @@ def analyze(symbol):
 
     return {
         "symbol": symbol, "side": side, "entry": entry, "stop": stop, "stop_basis": stop_basis,
-        "tp1": tp1, "tp2": tp2, "tp1_r": abs(tp1 - entry) / risk, "tp2_r": abs(tp2 - entry) / risk, "target_basis": target_basis, "rsi": current_rsi,
+        "tp1": tp1, "tp2": tp2, "tp1_r": tp1_r, "tp1_net_r": tp1_net_r, "tp2_r": tp2_r, "target_basis": target_basis, "rsi": current_rsi,
+        "quality_gate_version": 1,
         "adx": current_adx, "vwap": current_vwap, "structure": structure,
         "dow_15m": dow_15m, "dow_1h": dow_1h, "dow_4h": dow_4h,
         "sr_15m": sr_15m, "sr_1h": sr_1h, "sr_4h": sr_4h,
@@ -1500,6 +1623,7 @@ def main():
         cursor + 1, ((cursor + batch_size - 1) % total_symbols) + 1
     )
     performance = load_performance()
+    performance.setdefault("quality_gate_audit", [])
     eligible_symbols = {ticker["symbol"] for ticker in all_tickers}
 
     # Remove stale pending trackers and duplicate-alert keys for contracts no longer
@@ -1566,7 +1690,12 @@ def main():
                     "dow_4h": signal.get("dow_4h"),
                     "entry_drift_atr": signal.get("entry_drift_atr"),
                     "tp1_r": signal.get("tp1_r"),
+                    "tp1_net_r": signal.get("tp1_net_r"),
                     "tp2_r": signal.get("tp2_r"),
+                    "quality_gate_version": signal.get("quality_gate_version"),
+                    "sr_15m": signal.get("sr_15m"),
+                    "sr_1h": signal.get("sr_1h"),
+                    "sr_4h": signal.get("sr_4h"),
                     "stop_basis": signal.get("stop_basis"),
                     "target_basis": signal.get("target_basis"),
                     "reasons": signal.get("reasons", []),
@@ -1579,6 +1708,15 @@ def main():
         if index % 25 == 0:
             logging.info("Progress %d/%d", index, len(tickers))
         time.sleep(0.12)
+
+    performance["quality_gate_audit"].extend(QUALITY_GATE_AUDIT)
+    performance["quality_gate_audit"] = performance["quality_gate_audit"][-2000:]
+    if QUALITY_GATE_AUDIT:
+        reason_counts = {}
+        for item in QUALITY_GATE_AUDIT:
+            reason = item["rejection_reason"]
+            reason_counts[reason] = reason_counts.get(reason, 0) + 1
+        logging.info("Quality-gate audit: rejected=%d reasons=%s", len(QUALITY_GATE_AUDIT), reason_counts)
 
     STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
     PERFORMANCE_FILE.write_text(json.dumps(performance, ensure_ascii=False, indent=2), encoding="utf-8")
