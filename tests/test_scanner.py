@@ -113,6 +113,22 @@ class EntryQualityGateTests(unittest.TestCase):
     def test_strong_fully_confirmed_countertrend_setup_can_pass(self):
         self.assertIsNone(self.reject(dow_4h="صعودی (HH/HL)"))
 
+    def test_early_four_hour_transition_can_pass_with_1h_and_15m_structure_confirmation(self):
+        reason = self.reject(
+            dow_15m="ترکیبی/درحال‌تغییر",
+            dow_1h="نزولی (LH/LL)",
+            dow_4h="ترکیبی/درحال‌تغییر",
+            structure="سقف و کف پایین‌تر",
+            current_adx=20.8,
+            sr_4h=self.confirmed_break,
+            tp1_r=1.50,
+        )
+        self.assertIsNone(reason)
+
+    def test_tp1_at_1_23r_is_not_blocked_by_default_floor(self):
+        reason = self.reject(tp1_r=1.23)
+        self.assertIsNone(reason)
+
     def test_tp1_below_minimum_r_is_rejected(self):
         reason = self.reject(tp1_r=1.15)
         self.assertIn("هدف اول", reason)
