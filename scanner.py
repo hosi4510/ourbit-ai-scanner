@@ -819,10 +819,11 @@ def signal_quality_rejection(
     dow4h_aligned = str(dow_4h).startswith(aligned_trend)
     dow4h_opposed = str(dow_4h).startswith(opposing_trend)
 
-    # A short against a bullish 4h Dow trend (or vice versa) is not accepted
-    # merely because 15m/1h have temporarily turned. Require a 4h breakdown/
-    # breakout retest plus aligned lower timeframes and strong directional ADX.
-    if dow4h_opposed:
+    # A 4h trend that is opposed, mixed or unknown is not a valid directional
+    # backdrop. Permit an exception only after a confirmed 4h reversal retest,
+    # aligned 15m/1h Dow and structure, and strong ADX. This closes the gap
+    # where "mixed" 4h Dow used to pass without higher-timeframe confirmation.
+    if not dow4h_aligned:
         if not (
             current_adx >= COUNTERTREND_MIN_ADX
             and dow15_aligned
@@ -831,7 +832,7 @@ def signal_quality_rejection(
             and aligned_break_retest(sr_4h)
         ):
             return (
-                f"سیگنال خلاف روند داو 4h است ({dow_4h})؛ برای استثنا به "
+                f"روند داو 4h هم‌جهت و معتبر نیست ({dow_4h})؛ برای استثنا به "
                 f"ADX≥{COUNTERTREND_MIN_ADX:.1f}، هم‌جهتی 15m/1h، ساختار هم‌جهت "
                 "و شکست+پولبک معتبر 4h نیاز است"
             )
