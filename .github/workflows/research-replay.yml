@@ -1,0 +1,154 @@
+name: Historical scanner replay (research only)
+
+on:
+  push:
+    branches:
+      - fix/robust-signal-quality-gates
+      - quality-guardrails-on-gates
+    paths:
+      - "scanner.py"
+      - "strategy_replay.py"
+      - "historical_data.py"
+      - "backtest.py"
+      - ".github/workflows/research-replay.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ourbit-historical-replay-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  collect-and-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Select diversified crypto USDT perpetual sample
+        run: |
+          python - <<'PY'
+          selected = [
+              "BTC_USDT", "ETH_USDT", "SOL_USDT", "BNB_USDT", "XRP_USDT",
+              "DOGE_USDT", "AVAX_USDT", "LINK_USDT", "SEI_USDT", "DUSK_USDT",
+              "LTC_USDT", "ADA_USDT", "DOT_USDT", "TRX_USDT", "BCH_USDT",
+              "ETC_USDT", "FIL_USDT", "APT_USDT", "ARB_USDT", "OP_USDT",
+          ]
+          with open("symbols.txt", "w", encoding="utf-8") as handle:
+              handle.write("\n".join(selected) + "\n")
+          print(f"Selected {len(selected)} USDT perpetual markets:")
+          print(", ".join(selected))
+          PY
+      - name: Collect closed candles
+        run: |
+          mkdir -p artifacts
+          while read -r SYMBOL; do
+            [ -z "$SYMBOL" ] && continue
+            for spec in "Min15 180" "Min60 180" "Hour4 180"; do
+              set -- $spec
+              python historical_data.py --symbol "$SYMBOL" --interval "$1" --days "$2" --output "artifacts/$SYMBOL.jsonl"
+            done
+          done < symbols.txt
+      - name: Validate candle coverage
+        run: |
+          python - <<'PY'
+          import json, glob, collections
+          rows = collections.defaultdict(list)
+          for path in glob.glob("artifacts/*.jsonl"):
+              with open(path, encoding="utf-8") as handle:
+                  for line in handle:
+                      x = json.loads(line)
+                      rows[(x["symbol"], x["interval"])].append(x["time"])
+          report = {}
+          for key, stamps in sorted(rows.items()):
+              stamps = sorted(set(stamps))
+              report["/".join(key)] = {
+                  "bars": len(stamps), "first_ms": stamps[0], "last_ms": stamps[-1]
+              }
+          print(json.dumps(report, indent=2))
+          with open("artifacts/coverage.json", "w", encoding="utf-8") as handle:
+              json.dump(report, handle, indent=2)
+          requested = [x.strip() for x in open("symbols.txt", encoding="utf-8") if x.strip()]
+          required = [(symbol, interval) for symbol in requested for interval in ("Min15", "Min60", "Hour4")]
+          missing = ["/".join(key) for key in required if key not in rows or not rows[key]]
+          if missing:
+              raise SystemExit("Missing requested symbol/timeframe history: " + ", ".join(missing))
+          minimum = {"Min15": 16000, "Min60": 4000, "Hour4": 1000}
+          weak = [
+              f"{'/'.join(key)}={len(set(stamps))}"
+              for key, stamps in rows.items()
+              if len(set(stamps)) < minimum[key[1]]
+          ]
+          if weak:
+              raise SystemExit("Insufficient history coverage: " + ", ".join(weak))
+          print(f"Coverage validated for {len(requested)} symbols across 3 timeframes.")
+          PY
+      - name: Run point-in-time scanner replay
+        run: |
+          cat artifacts/*.jsonl | grep -v '"coverage"' > artifacts/combined.jsonl
+          python strategy_replay.py --candles artifacts/combined.jsonl --output artifacts/scanner_replay_report.json
+      - name: Summarize evidence and sample adequacy
+        if: always()
+        run: |
+          if [ ! -f artifacts/scanner_replay_report.json ]; then
+            echo "Replay report was not produced." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python - <<'PY'
+          import json
+          r = json.load(open("artifacts/scanner_replay_report.json", encoding="utf-8"))
+          s = r["summary"]
+          lines = [
+              "# OURBIT point-in-time replay",
+              "",
+              f"- Symbols: {s['symbol_count']}",
+              f"- Closed simulated trades: {s['trade_count']}",
+              f"- Unresolved: {s['unresolved_count']}",
+              f"- LONG accepted: {s['accepted_candidates_by_side'].get('LONG', 0)}",
+              f"- SHORT accepted: {s['accepted_candidates_by_side'].get('SHORT', 0)}",
+              "",
+              "| Segment | Trades | Win rate | Expectancy (R) | Profit factor |",
+              "|---|---:|---:|---:|---:|",
+          ]
+          for name, key in [("Overall", "overall"), ("LONG", "LONG"), ("SHORT", "SHORT")]:
+              m = s["overall"] if key == "overall" else s["by_side"][key]
+              lines.append(
+                  f"| {name} | {m['trade_count']} | {m['win_rate']} | "
+                  f"{m['expectancy_r']} | {m['profit_factor']} |"
+              )
+          test = s["chronological_slices"]["test"]
+          lines += [
+              "",
+              f"- Chronological holdout trades: {test['trade_count']}",
+              f"- Holdout expectancy (R): {test['expectancy_r']}",
+              "- Research status: " + (
+                  "sample threshold met"
+                  if s["trade_count"] >= 100 and test["trade_count"] >= 20
+                  else "INSUFFICIENT SAMPLE; do not infer profitability"
+              ),
+              "",
+              "This replay excludes historical order-book/trade-flow/funding, exact fills, "
+              "portfolio margin and liquidation. It is not proof of profitability.",
+          ]
+          with open("artifacts/replay_summary.md", "w", encoding="utf-8") as f:
+              f.write("\n".join(lines) + "\n")
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write("\n".join(lines) + "\n")
+          print("\n".join(lines))
+          PY
+      - name: Upload historical research artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ourbit-point-in-time-replay
+          path: artifacts/*
+          if-no-files-found: warn
+          retention-days: 30
