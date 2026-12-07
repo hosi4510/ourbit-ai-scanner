@@ -826,25 +826,43 @@ def analyze(symbol):
     # Permit normal volatility around the 15m mean; reject only extended moves.
     not_overextended = abs(current["close"] - e15_20) <= 2.0 * current_atr
 
-    side = None
-    if (bullish and current["close"] > e15_20 and
-            42 <= current_rsi <= 75 and
-            (long_breakout or long_reclaim) and volume_ok and not_overextended):
-        side = "LONG"
-    elif (bearish and current["close"] < e15_20 and
-            25 <= current_rsi <= 58 and
-            (short_breakout or short_reclaim) and volume_ok and not_overextended):
-        side = "SHORT"
+    # Diagnostic-only decomposition of the directional setup gates.
+    # These booleans preserve the existing entry rules; they do not loosen or tighten them.
+    long_gates = {
+        "bias": bullish,
+        "above_ema15": current["close"] > e15_20,
+        "rsi": 42 <= current_rsi <= 75,
+        "trigger": long_breakout or long_reclaim,
+        "volume": volume_ok,
+        "not_extended": not_overextended,
+    }
+    short_gates = {
+        "bias": bearish,
+        "below_ema15": current["close"] < e15_20,
+        "rsi": 25 <= current_rsi <= 58,
+        "trigger": short_breakout or short_reclaim,
+        "volume": volume_ok,
+        "not_extended": not_overextended,
+    }
+    long_setup = all(long_gates.values())
+    short_setup = all(short_gates.values())
+
+    # Emit one compact, INFO-level record per analyzed symbol so Actions logs
+    # show exactly which gate is suppressing LONG vs SHORT setups.
+    logging.info(
+        "DIRECTION_DIAG %s | LONG=%s[%s] | SHORT=%s[%s] | RSI=%.1f | "
+        "4h_close=%.8g EMA50=%.8g EMA50_rising=%s | 15m_close=%.8g EMA20=%.8g | "
+        "vol=%.4g avg20=%.4g",
+        symbol, "PASS" if long_setup else "FAIL",
+        ",".join(k for k, passed in long_gates.items() if not passed) or "all_pass",
+        "PASS" if short_setup else "FAIL",
+        ",".join(k for k, passed in short_gates.items() if not passed) or "all_pass",
+        current_rsi, c4[-1], e4_50, ema4_rising, current["close"], e15_20,
+        current["volume"], avg_volume
+    )
+
+    side = "LONG" if long_setup else ("SHORT" if short_setup else None)
     if not side:
-        logging.debug(
-            "%s no setup: bull4h=%s bear4h=%s above_ema15=%s below_ema15=%s "
-            "rsi=%.1f long_rsi_ok=%s short_rsi_ok=%s long_trigger=%s short_trigger=%s "
-            "volume_ok=%s not_overextended=%s",
-            symbol, bullish, bearish, current["close"] > e15_20, current["close"] < e15_20,
-            current_rsi, 42 <= current_rsi <= 75, 25 <= current_rsi <= 58,
-            long_breakout or long_reclaim, short_breakout or short_reclaim,
-            volume_ok, not_overextended
-        )
         return None
 
     # A countertrend signal is still possible, but opposing 15m + 1h Dow
