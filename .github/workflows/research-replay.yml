@@ -34,7 +34,7 @@ jobs:
           selected=list(dict.fromkeys(selected))
           if len(selected)<8:
               selected=list(dict.fromkeys(preferred))
-          with open("symbols.txt","w") as f: f.write("\\n".join(selected)+"\\n")
+          with open("symbols.txt","w") as f: f.write("\n".join(selected)+"\n")
           print("Selected symbols:", ", ".join(selected))
           PY
       - name: Collect closed candles
