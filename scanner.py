@@ -863,6 +863,93 @@ def signal_quality_rejection(
     return None
 
 
+def apply_directional_quality_guardrails(score, side, rsi_value, adx_value,
+                                          dow_1h, dow_4h, sr_15m, sr_1h, sr_4h,
+                                          tp1_r, missing_flow_data):
+    """Apply symmetric score penalties after the deterministic entry gate passes."""
+    penalty = 0
+    notes = []
+    caps = []
+    opposite_word = "صعودی" if side == "SHORT" else "نزولی"
+
+    if "ترکیبی" in str(dow_4h) or "نامشخص" in str(dow_4h):
+        penalty += 4
+        caps.append(79)
+        notes.append("ساختار داو 4h خنثی است؛ سقف امتیاز کیفیت اعمال شد")
+    elif str(dow_4h).startswith(opposite_word):
+        penalty += 10
+        caps.append(72)
+        notes.append("روند داو 4h مخالف جهت سیگنال است")
+
+    if "ترکیبی" in str(dow_1h) or "نامشخص" in str(dow_1h):
+        penalty += 2
+        notes.append("ساختار داو 1h هنوز تأیید نشده")
+    elif str(dow_1h).startswith(opposite_word):
+        penalty += 7
+        caps.append(76)
+        notes.append("روند داو 1h مخالف جهت سیگنال است")
+
+    adverse_breaks = []
+    for timeframe, data, weight in (
+        ("15m", sr_15m, 4), ("1h", sr_1h, 7), ("4h", sr_4h, 10)
+    ):
+        breakout = str(data.get("breakout", ""))
+        fake_adverse = (
+            (side == "SHORT" and "شکست جعلی حمایت" in breakout) or
+            (side == "LONG" and "شکست جعلی مقاومت" in breakout)
+        )
+        valid_opposite = (
+            (side == "SHORT" and "شکست مقاومت با تثبیت" in breakout) or
+            (side == "LONG" and "شکست حمایت با تثبیت" in breakout)
+        )
+        if fake_adverse:
+            penalty += weight
+            adverse_breaks.append(timeframe)
+            notes.append(f"شکست جعلی مخالف در {timeframe}؛ جریمه واقعی اعمال شد")
+        elif valid_opposite:
+            penalty += max(2, weight - 2)
+            adverse_breaks.append(timeframe)
+            notes.append(f"شکست معتبر خلاف جهت در {timeframe}")
+
+    if "4h" in adverse_breaks:
+        caps.append(70)
+    if "1h" in adverse_breaks and (
+        "ترکیبی" in str(dow_4h) or "نامشخص" in str(dow_4h)
+    ):
+        caps.append(74)
+    if len(adverse_breaks) >= 2:
+        caps.append(68)
+
+    value = number(rsi_value, float("nan"))
+    if math.isfinite(value):
+        extreme = value <= 30 if side == "SHORT" else value >= 70
+        stretched = value <= 35 if side == "SHORT" else value >= 65
+        if extreme:
+            penalty += 7
+            notes.append("RSI در ناحیه افراطی؛ خطر ورود دیرهنگام افزایش یافته")
+        elif stretched:
+            penalty += 4
+            notes.append("RSI کشیده است؛ احتمال اصلاح کوتاه‌مدت لحاظ شد")
+
+    if math.isfinite(adx_value) and adx_value < 18:
+        penalty += 3
+        notes.append("ADX ضعیف؛ قدرت روند برای ادامه حرکت محدود است")
+
+    if tp1_r < 1.50:
+        penalty += 4
+        caps.append(82)
+        notes.append("فضای سود هدف اول کمتر از 1.5R است")
+
+    if missing_flow_data >= 3:
+        caps.append(84)
+        notes.append("هر سه منبع جریان بازار ناموجودند؛ سقف اطمینان داده اعمال شد")
+
+    adjusted = max(0, score - penalty)
+    if caps:
+        adjusted = min(adjusted, min(caps))
+    return adjusted, notes
+
+
 def analyze(symbol):
     # Multi-timeframe trend + conservative 15m breakout confirmation.
     h4 = get_candles(symbol, "Hour4", 220)
@@ -1180,6 +1267,11 @@ def analyze(symbol):
         score = min(score, 94)
         reasons.append("جهت بیت‌کوین در دسترس نیست؛ سقف امتیاز تعدیل شد")
 
+    score, guardrail_reasons = apply_directional_quality_guardrails(
+        score, side, current_rsi, current_adx, dow_1h, dow_4h,
+        sr_15m, sr_1h, sr_4h, abs(tp1 - entry) / risk, missing_flow_data
+    )
+    reasons.extend(guardrail_reasons)
     score = max(0, min(100, score))
 
     return {
@@ -1653,6 +1745,7 @@ def main():
     update_signal_outcomes(performance)
     flush_telegram_outbox(performance)
     found = 0
+    direction_counts = {"LONG": 0, "SHORT": 0}
     for index, ticker in enumerate(tickers, start=1):
         symbol = ticker["symbol"]
         try:
@@ -1667,6 +1760,7 @@ def main():
             if state.get(key) == signal["candle_time"]:
                 continue
             found += 1
+            direction_counts[signal["side"]] += 1
             logging.info("Candidate: %s %s", symbol, signal["side"])
             # Pending records are outcome trackers only, never a gate on new alerts.
             if ENABLE_SIGNALS:
@@ -1720,8 +1814,9 @@ def main():
 
     STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
     PERFORMANCE_FILE.write_text(json.dumps(performance, ensure_ascii=False, indent=2), encoding="utf-8")
-    logging.info("Scan complete. New candidates=%d. Alerts enabled=%s. Pending outcomes=%d. Closed outcomes=%d",
-                 found, ENABLE_SIGNALS, len(performance["pending"]), len(performance["closed"]))
+    logging.info("Scan complete. New candidates=%d (LONG=%d, SHORT=%d). Alerts enabled=%s. Pending outcomes=%d. Closed outcomes=%d",
+                 found, direction_counts["LONG"], direction_counts["SHORT"], ENABLE_SIGNALS,
+                 len(performance["pending"]), len(performance["closed"]))
 
 
 if __name__ == "__main__":
