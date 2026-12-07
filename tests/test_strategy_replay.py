@@ -21,7 +21,7 @@ class PointInTimeReplayTests(unittest.TestCase):
         ]
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "candles.jsonl"
-            path.write_text("\\n".join(json.dumps(row) for row in rows), encoding="utf-8")
+            path.write_text("\n".join(json.dumps(row) for row in rows), encoding="utf-8")
             grouped = load_candles(path)
         self.assertEqual(len(grouped[("BTC_USDT", "Min15")]), 1)
         self.assertEqual(len(grouped[("BTC_USDT", "Hour4")]), 1)
@@ -34,7 +34,7 @@ class PointInTimeReplayTests(unittest.TestCase):
                "open": 1, "high": 2, "low": 0.5, "close": 1.5, "volume": 10}
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "candles.jsonl"
-            path.write_text(json.dumps(row) + "\\n" + json.dumps(row), encoding="utf-8")
+            path.write_text(json.dumps(row) + "\n" + json.dumps(row), encoding="utf-8")
             with self.assertRaises(ValueError):
                 load_candles(path)
 
