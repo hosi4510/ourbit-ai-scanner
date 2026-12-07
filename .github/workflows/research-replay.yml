@@ -11,6 +11,10 @@ on:
       - "backtest.py"
   workflow_dispatch:
 
+concurrency:
+  group: ourbit-historical-replay-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -60,7 +64,15 @@ jobs:
             report["/".join(key)]={"bars":len(stamps),"first_ms":stamps[0],"last_ms":stamps[-1]}
           print(json.dumps(report,indent=2))
           with open("artifacts/coverage.json","w") as f: json.dump(report,f,indent=2)
-          if not any(k[1]=="Min15" for k in rows): raise SystemExit("No Min15 history collected")
+          requested=[x.strip() for x in open("symbols.txt") if x.strip()]
+          required=[(symbol, interval) for symbol in requested for interval in ("Min15", "Min60", "Hour4")]
+          missing=["/".join(key) for key in required if key not in rows or not rows[key]]
+          if missing:
+              raise SystemExit("Missing requested symbol/timeframe history: " + ", ".join(missing))
+          weak=[f"{'/'.join(key)}={len(set(stamps))}" for key, stamps in rows.items()
+                if len(set(stamps)) < {"Min15": 2500, "Min60": 600, "Hour4": 300}[key[1]]]
+          if weak:
+              raise SystemExit("Insufficient history coverage: " + ", ".join(weak))
           PY
       - name: Run point-in-time scanner replay
         run: |
