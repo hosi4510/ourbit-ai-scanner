@@ -27,13 +27,7 @@ jobs:
           python - <<'PY'
           import json
           p=json.load(open("performance.json", encoding="utf-8"))
-          preferred=["BTC_USDT","ETH_USDT","SOL_USDT","BNB_USDT","XRP_USDT","DOGE_USDT","ADA_USDT","LINK_USDT","AVAX_USDT","DOT_USDT","LTC_USDT","BCH_USDT","UNI_USDT","AAVE_USDT","SUI_USDT","SEI_USDT","ORCA_USDT","BEL_USDT","BASED_USDT","DUSK_USDT"]
-          seen={x.get("symbol") for x in p.get("closed",[]) if x.get("symbol")}
-          seen.update(x.get("symbol") for x in p.get("pending",[]) if x.get("symbol"))
-          selected=[s for s in preferred if s in seen or s in {"BTC_USDT","ETH_USDT","SOL_USDT","BNB_USDT"}]
-          selected=list(dict.fromkeys(selected))
-          if len(selected)<8:
-              selected=list(dict.fromkeys(preferred))
+          selected=["BTC_USDT","ETH_USDT","SOL_USDT","BNB_USDT","XRP_USDT","DOGE_USDT","ADA_USDT","LINK_USDT","AVAX_USDT","DOT_USDT","LTC_USDT","BCH_USDT","TRX_USDT","ETC_USDT","ATOM_USDT","NEAR_USDT","APT_USDT","ARB_USDT","OP_USDT","INJ_USDT","SUI_USDT","SEI_USDT","TIA_USDT","FIL_USDT","AAVE_USDT","UNI_USDT","MKR_USDT","RUNE_USDT","FTM_USDT","ALGO_USDT","XLM_USDT","HBAR_USDT","ICP_USDT","VET_USDT","GALA_USDT","SAND_USDT","MANA_USDT","PEPE_USDT","1000SHIB_USDT","1000PEPE_USDT"]
           with open("symbols.txt","w") as f: f.write("\n".join(selected)+"\n")
           print("Selected symbols:", ", ".join(selected))
           PY
@@ -42,7 +36,7 @@ jobs:
           mkdir -p artifacts
           while read -r SYMBOL; do
             [ -z "$SYMBOL" ] && continue
-            for spec in "Min15 30" "Min60 30" "Hour4 60"; do
+            for spec in "Min15 60" "Min60 60" "Hour4 120"; do
               set -- $spec
               python historical_data.py --symbol "$SYMBOL" --interval "$1" --days "$2" --output "artifacts/$SYMBOL.jsonl"
             done
