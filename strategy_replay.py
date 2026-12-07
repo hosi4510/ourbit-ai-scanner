@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from unittest.mock import patch
 
@@ -49,6 +49,9 @@ def replay(candles_by_key, fee_rate=0.0006, slippage_rate=0.0005,
     reports = {}
     all_trades = []
     total_unresolved = 0
+    accepted_by_side = Counter()
+    rejected_by_side = Counter()
+    rejection_reasons = Counter()
 
     for symbol in symbols:
         m15_all = candles_by_key.get((symbol, "Min15"), [])
@@ -64,6 +67,8 @@ def replay(candles_by_key, fee_rate=0.0006, slippage_rate=0.0005,
         unresolved = 0
         accepted_candidates = 0
         analysis_errors = 0
+        symbol_accepted_by_side = Counter()
+        symbol_rejected_by_side = Counter()
 
         for index, signal_bar in enumerate(m15_all):
             signal_time = int(signal_bar["time"])
@@ -125,9 +130,21 @@ def replay(candles_by_key, fee_rate=0.0006, slippage_rate=0.0005,
                 analysis_errors += 1
                 continue
 
+            # Capture only deterministic quality-gate rejections from this
+            # point-in-time decision. Other no-setup conditions are not
+            # mislabelled as quality-gate rejections.
+            for rejected in scanner.QUALITY_GATE_AUDIT:
+                rejected_side = rejected.get("side", "UNKNOWN")
+                reason = rejected.get("rejection_reason", "unspecified")
+                rejected_by_side[rejected_side] += 1
+                symbol_rejected_by_side[rejected_side] += 1
+                rejection_reasons[reason] += 1
+
             if not candidate:
                 continue
             accepted_candidates += 1
+            accepted_by_side[candidate["side"]] += 1
+            symbol_accepted_by_side[candidate["side"]] += 1
             signal = {
                 "symbol": symbol,
                 "side": candidate["side"],
@@ -161,6 +178,8 @@ def replay(candles_by_key, fee_rate=0.0006, slippage_rate=0.0005,
         reports[symbol] = {
             "status": "ok",
             "candidate_count": accepted_candidates,
+            "accepted_by_side": dict(symbol_accepted_by_side),
+            "quality_gate_rejections_by_side": dict(symbol_rejected_by_side),
             "analysis_error_count": analysis_errors,
             "metrics": _metrics(symbol_trades, unresolved),
             "trades": len(symbol_trades),
@@ -205,6 +224,9 @@ def replay(candles_by_key, fee_rate=0.0006, slippage_rate=0.0005,
             "unresolved_count": total_unresolved,
             "overall": _metrics(all_trades, total_unresolved),
             "by_side": by_side,
+            "accepted_candidates_by_side": dict(accepted_by_side),
+            "quality_gate_rejections_by_side": dict(rejected_by_side),
+            "quality_gate_rejection_reasons": dict(rejection_reasons),
             "chronological_slices": chronological,
         },
         "per_symbol": reports,
