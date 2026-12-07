@@ -1,9 +1,6 @@
 name: Historical scanner replay (research only)
 
 on:
-  push:
-    branches:
-      - fix/robust-signal-quality-gates
   workflow_dispatch:
 
 permissions:
