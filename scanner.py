@@ -11,6 +11,7 @@ from urllib.parse import quote
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
+from market_context import build_market_context
 
 BASE_URL = os.getenv("OURBIT_BASE_URL", "https://futures.ourbit.com").rstrip("/")
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
@@ -1060,6 +1061,18 @@ def analyze(symbol):
 
     score = max(0, min(100, score))
 
+    market_context = build_market_context(
+        close_4h=c4[-1], ema50_4h=e4_50, ema200_4h=e4_200,
+        ema20_1h=e1_20, ema50_1h=e1_50, ema20_15m=e15_20,
+        close_15m=current["close"], open_15m=current["open"],
+        high_15m=current["high"], low_15m=current["low"],
+        current_volume=current["volume"], average_volume=avg_volume,
+        rsi_15m=current_rsi, adx_15m=current_adx, atr_15m=current_atr,
+        entry=entry, vwap_15m=current_vwap, btc_bias=btc_bias,
+        depth_imbalance=flow["depth_imbalance"],
+        trade_imbalance=flow["trade_imbalance"],
+        funding_rate=flow["funding_rate"],
+    )
     return {
         "symbol": symbol, "side": side, "entry": entry, "stop": stop, "stop_basis": stop_basis,
         "tp1": tp1, "tp2": tp2, "tp1_r": abs(tp1 - entry) / risk, "tp2_r": abs(tp2 - entry) / risk, "target_basis": target_basis, "rsi": current_rsi,
@@ -1071,6 +1084,7 @@ def analyze(symbol):
         "funding_rate": flow["funding_rate"],
         "btc_bias": btc_bias, "atr_pct": atr_pct, "entry_drift_atr": entry_drift_atr,
         "quality_score": score, "reasons": reasons,
+        "market_context": market_context,
         "risk_budget": risk_budget, "notional": notional, "margin": margin,
         "leverage": leverage, "estimated_total_loss": estimated_total_loss,
         "safe_max_leverage_est": safe_max_leverage,
@@ -1570,6 +1584,7 @@ def main():
                     "stop_basis": signal.get("stop_basis"),
                     "target_basis": signal.get("target_basis"),
                     "reasons": signal.get("reasons", []),
+                    "market_context": signal.get("market_context", {}),
                     "tp1_hit": False
                 })
             else:
