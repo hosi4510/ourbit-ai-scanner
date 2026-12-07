@@ -224,7 +224,7 @@ def main():
     parser.add_argument("--max-holding-bars", type=int, default=96)
     args = parser.parse_args()
     report = replay(load_candles(args.candles), args.fee_rate, args.slippage_rate, args.max_holding_bars)
-    Path(args.output).write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\\n", encoding="utf-8")
+    Path(args.output).write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     print(json.dumps(report["summary"], ensure_ascii=False, indent=2, allow_nan=False))
 
 
