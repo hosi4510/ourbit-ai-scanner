@@ -92,7 +92,23 @@ class EntryQualityGateTests(unittest.TestCase):
             dow_4h="صعودی (HH/HL)",
             sr_4h=self.no_break,
         )
-        self.assertIn("خلاف روند داو 4h", reason)
+        self.assertIn("روند داو 4h", reason)
+
+    def test_mixed_4h_dow_without_confirmed_reversal_is_rejected(self):
+        reason = self.reject(
+            dow_4h="ترکیبی/درحال‌تغییر",
+            sr_4h=self.no_break,
+        )
+        self.assertIsNotNone(reason)
+        self.assertIn("روند داو 4h", reason)
+
+    def test_unknown_4h_dow_without_confirmed_reversal_is_rejected(self):
+        reason = self.reject(
+            dow_4h="نامشخص",
+            sr_4h=self.no_break,
+        )
+        self.assertIsNotNone(reason)
+        self.assertIn("روند داو 4h", reason)
 
     def test_strong_fully_confirmed_countertrend_setup_can_pass(self):
         self.assertIsNone(self.reject(dow_4h="صعودی (HH/HL)"))
