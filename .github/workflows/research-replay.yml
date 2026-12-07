@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/robust-signal-quality-gates
+      - quality-guardrails-on-gates
     paths:
       - "scanner.py"
       - "strategy_replay.py"
