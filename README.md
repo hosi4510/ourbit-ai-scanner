@@ -29,8 +29,11 @@ Never place these secrets in source code or share them in chat.
 - `MAX_ENTRY_DRIFT_ATR`: reject a setup if live price has moved too far from the signal candle close.
 - `RISK_PERCENT`: estimated risk budget per signal; currently 1% of configured account equity.
 - `SIGNAL_COOLDOWN_MINUTES`: suppress another alert on the same symbol while a prior signal is pending, then apply a default 60-minute cooldown after closure.
-- `MIN_TP1_R`: minimum structural room to the first target; default 1.0R.
+- `MIN_TP1_R`: minimum gross reward to TP1; default 1.30R.
+- `MIN_NET_TP1_R`: minimum estimated TP1 reward after round-trip costs, measured in R; default 1.05R.
+- `MIN_ADX_FOR_RANGE_ENTRY`: below this ADX (default 16), only a confirmed 15m break/retest with aligned 15m/1h Dow and aligned 15m structure is accepted.
+- `COUNTERTREND_MIN_ADX`: minimum ADX for an exception against the 4h Dow direction; default 20. The exception also requires aligned 15m/1h Dow, aligned market structure and a confirmed 4h break/retest.
 
 ## Strategy status
 
-This is an experimental rule-based scanner, not an AI model and not a profitability guarantee. Its quality score is not a calibrated win probability. Pullback/reclaim entries require a closer EMA20 probe and directional candle close. A symbol cannot generate another alert while its previous signal is pending, and a 60-minute same-symbol cooldown applies after closure. Closed outcomes include an estimated R multiple under an explicitly hypothetical 50% TP1 / 50% TP2-or-stop model with estimated round-trip costs; this is signal-path analysis, not verified account PnL. Validate it with historical backtests, out-of-sample tests, fees, spread, slippage and forward paper trading before risking capital.
+This is an experimental rule-based scanner, not an AI model and not a profitability guarantee. Its quality score is not a calibrated win probability. Pullback/reclaim entries require a closer EMA20 probe and directional candle close. A deterministic entry-quality gate rejects weak reward-to-risk setups after estimated costs, ordinary low-ADX range entries, and countertrend setups that lack multi-timeframe structural confirmation. The numeric quality score remains informational and is not treated as a calibrated probability. A symbol cannot generate another alert while its previous signal is pending, and a 60-minute same-symbol cooldown applies after closure. Closed outcomes include an estimated R multiple under an explicitly hypothetical 50% TP1 / 50% TP2-or-stop model with estimated round-trip costs; this is signal-path analysis, not verified account PnL. Validate it with historical backtests, out-of-sample tests, fees, spread, slippage and forward paper trading before risking capital.
