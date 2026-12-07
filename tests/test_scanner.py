@@ -102,7 +102,8 @@ class EntryQualityGateTests(unittest.TestCase):
         self.assertIn("هدف اول", reason)
 
     def test_net_tp1_after_costs_must_remain_at_least_minimum(self):
-        reason = self.reject(tp1_r=1.31, entry=100.0, risk=1.0)
+        with patch.object(scanner, "EST_ROUND_TRIP_COST", 0.003):
+            reason = self.reject(tp1_r=1.31, entry=100.0, risk=1.0)
         self.assertIn("بازده خالص", reason)
 
     def test_confirmed_trend_setup_with_good_reward_passes(self):
