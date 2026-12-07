@@ -1,6 +1,14 @@
 name: Historical scanner replay (research only)
 
 on:
+  push:
+    branches:
+      - fix/robust-signal-quality-gates
+    paths:
+      - "scanner.py"
+      - "strategy_replay.py"
+      - "historical_data.py"
+      - "backtest.py"
   workflow_dispatch:
 
 permissions:
