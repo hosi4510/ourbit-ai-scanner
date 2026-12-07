@@ -119,10 +119,7 @@ def replay(candles_by_key, fee_rate=0.0006, slippage_rate=0.0005,
 
             scanner.QUALITY_GATE_AUDIT = []
             try:
-                with patch.object(scanner, "get_candles", side_effect=point_in_time_candles), \\
-                     patch.object(scanner, "get_live_price", side_effect=point_in_time_price), \\
-                     patch.object(scanner, "optional_market_data", side_effect=historical_optional_data), \\
-                     patch.object(scanner, "btc_market_bias", side_effect=historical_btc_bias):
+                with patch.object(scanner, "get_candles", side_effect=point_in_time_candles) as _p1, patch.object(scanner, "get_live_price", side_effect=point_in_time_price) as _p2, patch.object(scanner, "optional_market_data", side_effect=historical_optional_data) as _p3, patch.object(scanner, "btc_market_bias", side_effect=historical_btc_bias):
                     candidate = scanner.analyze(symbol)
             except Exception:
                 analysis_errors += 1
