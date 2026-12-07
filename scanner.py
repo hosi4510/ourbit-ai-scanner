@@ -35,6 +35,7 @@ STATE_FILE = Path("state.json")
 PERFORMANCE_FILE = Path("performance.json")
 TIMEOUT = 20
 QUALITY_GATE_AUDIT = []
+# Research replay and live analysis share the same deterministic entry-quality gate.
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 session = requests.Session()
