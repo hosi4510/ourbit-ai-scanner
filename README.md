@@ -31,6 +31,23 @@ Never place these secrets in source code or share them in chat.
 - `SIGNAL_COOLDOWN_MINUTES`: suppress another alert on the same symbol while a prior signal is pending, then apply a default 60-minute cooldown after closure.
 - `MIN_TP1_R`: minimum structural room to the first target; default 1.0R.
 
+## Performance analytics
+
+The read-only `analytics.py` utility summarizes the stored `performance.json` file by overall results, direction and quality-score bucket. It reports scored-sample coverage, expectancy in R, median R and profit factor. Run it with:
+
+```bash
+python analytics.py performance.json
+python analytics.py performance.json --output performance_report.json
+```
+
+New alerts also store a versioned `market_context` snapshot containing the 4h/1h/15m EMA relationships, RSI, ADX, ATR, relative volume, candle position, VWAP relationship, BTC bias, available order-flow/funding values, and an explicitly labeled market regime (`trend_up`, `trend_down`, `range`, `transition`, `high_volatility`, or `unknown`). The snapshot is captured at alert creation and is not backfilled for legacy outcomes. Analytics groups outcomes by this captured regime; groups with small samples remain descriptive only. Missing optional market data is represented explicitly as null/false rather than silently treated as neutral.
+
+The report schema is versioned independently from the persisted performance store; generating a report is read-only and does not rewrite `performance.json`.
+
+The analytics report also includes per-symbol summaries and read-only feature diagnostics. These compare scored outcomes across predeclared, fixed buckets for RSI, ADX, ATR%, relative volume, candle shape, VWAP relationship, BTC bias, trend alignment, and available order-flow fields. Missing values are excluded from the relevant feature slice. Every group reports its sample count and is marked insufficient below 30 scored outcomes. These are univariate observational associations, not causal findings; multiple comparisons can produce chance patterns. Do not change trading rules based on a single report or small groups. Validate any hypothesis on a later untouched sample and paper-trading period.
+
+This report is signal-path analysis, not verified account PnL. Historical outcomes without `estimated_r` remain visible as unscored legacy records. Directional groups with fewer than 30 scored outcomes are labeled insufficient for strategy review. The utility does not change scanner settings or make automatic strategy adjustments.
+
 ## Strategy status
 
 This is an experimental rule-based scanner, not an AI model and not a profitability guarantee. Its quality score is not a calibrated win probability. Pullback/reclaim entries require a closer EMA20 probe and directional candle close. A symbol cannot generate another alert while its previous signal is pending, and a 60-minute same-symbol cooldown applies after closure. Closed outcomes include an estimated R multiple under an explicitly hypothetical 50% TP1 / 50% TP2-or-stop model with estimated round-trip costs; this is signal-path analysis, not verified account PnL. Validate it with historical backtests, out-of-sample tests, fees, spread, slippage and forward paper trading before risking capital.
