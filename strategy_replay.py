@@ -1,5 +1,7 @@
 """Point-in-time replay of the actual scanner against closed historical candles.
 
+The report includes directional candidate and quality-gate rejection diagnostics.
+
 This imports scanner.analyze and supplies only candles closed by each replay
 timestamp. Live ticker, order-flow and funding inputs are unavailable historically
 and are explicitly replaced by last closed price / null values.
