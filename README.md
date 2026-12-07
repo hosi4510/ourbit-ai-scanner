@@ -29,9 +29,9 @@ Never place these secrets in source code or share them in chat.
 - `MAX_ENTRY_DRIFT_ATR`: reject a setup if live price has moved too far from the signal candle close.
 - `RISK_PERCENT`: estimated risk budget per signal; currently 1% of configured account equity.
 - `SIGNAL_COOLDOWN_MINUTES`: suppress another alert on the same symbol while a prior signal is pending, then apply a default 60-minute cooldown after closure.
-- `MIN_TP1_R`: minimum gross reward to TP1; default 1.30R.
+- `MIN_TP1_R`: minimum gross reward to TP1; default 1.20R.
 - `MIN_NET_TP1_R`: minimum estimated TP1 reward after round-trip costs, measured in R; default 1.05R.
-- `MIN_ADX_FOR_RANGE_ENTRY`: below this ADX (default 16), only a confirmed 15m break/retest with aligned 15m/1h Dow and aligned 15m structure is accepted.
+- `MIN_ADX_FOR_RANGE_ENTRY`: below this ADX (default 16), only a confirmed 15m break/retest with aligned 1h Dow and aligned 15m structure (15m Dow may be mixed during an early transition) is accepted.
 - `COUNTERTREND_MIN_ADX`: minimum ADX for an exception against the 4h Dow direction; default 20. The exception also requires aligned 15m/1h Dow, aligned market structure and a confirmed 4h break/retest.
 
 ## Strategy status
