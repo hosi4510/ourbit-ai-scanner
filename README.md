@@ -43,6 +43,6 @@ This is an experimental rule-based scanner, not an AI model and not a profitabil
 
 `strategy_replay.py` imports the actual `scanner.analyze` function and replays it against historical candles. At each 15m decision point it exposes only candles whose timeframe has fully closed; the entry reference is the last closed 15m close, and future execution is simulated from the next 15m open. It enforces one unresolved signal per symbol during replay.
 
-The research-only GitHub Actions workflow collects a sample of crypto USDT pairs over 30 days of 15m/1h candles and 60 days of 4h candles, then produces a replay report with overall, LONG/SHORT, per-symbol and chronological 70/15/15 metrics. It uploads the candle coverage and report as an artifact.
+The research-only GitHub Actions workflow collects a sample of crypto USDT pairs over 180 days of 15m/1h/4h candles, then produces a replay report with overall, LONG/SHORT, per-symbol and chronological 70/15/15 metrics. It uploads the candle coverage and report as an artifact.
 
 Historical order-book, trade-flow and funding values are unavailable in this replay and are explicitly null; funding payments, portfolio-wide margin/concurrency, liquidation mechanics and exact exchange fills are not modeled. Therefore this is a point-in-time strategy replay with stated limitations, not proof of live profitability. Inspect the artifact's coverage and unresolved counts before interpreting results. The workflow is research-only and does not send Telegram alerts or place orders.
