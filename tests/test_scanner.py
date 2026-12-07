@@ -36,6 +36,79 @@ class SignalControlTests(unittest.TestCase):
         self.assertAlmostEqual(scanner.estimated_outcome_r(item, "SL"), round(expected, 4))
 
 
+
+class EntryQualityGateTests(unittest.TestCase):
+    def setUp(self):
+        self.no_break = {
+            "breakout": "بدون شکست معتبر",
+            "retest": "بدون بازآزمایی",
+        }
+        self.confirmed_break = {
+            "breakout": "شکست حمایت با تثبیت کندلی",
+            "retest": "پولبک موفق",
+        }
+
+    def reject(self, **overrides):
+        args = {
+            "side": "SHORT",
+            "dow_15m": "نزولی (LH/LL)",
+            "dow_1h": "نزولی (LH/LL)",
+            "dow_4h": "نزولی (LH/LL)",
+            "structure": "سقف و کف پایین‌تر",
+            "current_adx": 24.0,
+            "sr_15m": self.confirmed_break,
+            "sr_1h": self.confirmed_break,
+            "sr_4h": self.confirmed_break,
+            "tp1_r": 1.40,
+            "risk": 1.0,
+            "entry": 100.0,
+        }
+        args.update(overrides)
+        return scanner.signal_quality_rejection(**args)
+
+    def test_bel_like_short_is_rejected(self):
+        reason = self.reject(
+            dow_15m="ترکیبی/درحال‌تغییر",
+            dow_1h="نزولی (LH/LL)",
+            dow_4h="صعودی (HH/HL)",
+            structure="ترکیبی/رنج",
+            current_adx=13.9,
+            sr_15m=self.no_break,
+            sr_1h=self.no_break,
+            sr_4h=self.no_break,
+            tp1_r=1.15,
+        )
+        self.assertIsNotNone(reason)
+        self.assertTrue(
+            "هدف اول" in reason or "خلاف روند داو 4h" in reason or "رنج" in reason
+        )
+
+    def test_low_adx_range_setup_without_confirmed_retest_is_rejected(self):
+        reason = self.reject(current_adx=13.9, sr_15m=self.no_break)
+        self.assertIn("رنج", reason)
+
+    def test_countertrend_setup_needs_higher_timeframe_retest(self):
+        reason = self.reject(
+            dow_4h="صعودی (HH/HL)",
+            sr_4h=self.no_break,
+        )
+        self.assertIn("خلاف روند داو 4h", reason)
+
+    def test_strong_fully_confirmed_countertrend_setup_can_pass(self):
+        self.assertIsNone(self.reject(dow_4h="صعودی (HH/HL)"))
+
+    def test_tp1_below_minimum_r_is_rejected(self):
+        reason = self.reject(tp1_r=1.15)
+        self.assertIn("هدف اول", reason)
+
+    def test_net_tp1_after_costs_must_remain_at_least_minimum(self):
+        reason = self.reject(tp1_r=1.31, entry=100.0, risk=1.0)
+        self.assertIn("بازده خالص", reason)
+
+    def test_confirmed_trend_setup_with_good_reward_passes(self):
+        self.assertIsNone(self.reject())
+
+
 class SameCandleResolutionTests(unittest.TestCase):
     def setUp(self):
         self.item = {
