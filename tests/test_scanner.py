@@ -144,3 +144,42 @@ class HistoricalCalibrationTests(unittest.TestCase):
         self.assertEqual(count, 25)
         self.assertLess(score, 68)
         self.assertLess(adjustment, 0)
+
+
+class DirectionalPerformanceAnalyticsTests(unittest.TestCase):
+    def test_long_and_short_results_are_reported_separately(self):
+        records = [
+            {"side": "LONG", "estimated_r": 1.5, "closed_at": "2026-12-01T10:00:00+00:00"},
+            {"side": "LONG", "estimated_r": -1.0, "closed_at": "2026-12-01T11:00:00+00:00"},
+            {"side": "SHORT", "estimated_r": -1.2, "closed_at": "2026-12-01T12:00:00+00:00"},
+            {"side": "SHORT", "estimated_r": 0.8, "closed_at": "2026-12-01T13:00:00+00:00"},
+        ]
+        report = scanner.build_performance_analytics(records)
+        self.assertEqual(report["by_side"]["LONG"]["scored_records"], 2)
+        self.assertEqual(report["by_side"]["SHORT"]["scored_records"], 2)
+        self.assertEqual(report["by_side"]["LONG"]["net_r"], 0.5)
+        self.assertEqual(report["by_side"]["SHORT"]["net_r"], -0.4)
+        self.assertEqual(report["overall"]["scored_records"], 4)
+
+    def test_unscored_ambiguous_and_expired_records_are_not_counted_as_losses(self):
+        records = [
+            {"side": "SHORT", "result": "AMBIGUOUS_SL_TP_SAME_CANDLE", "estimated_r": None},
+            {"side": "SHORT", "result": "EXPIRED", "estimated_r": None},
+            {"side": "SHORT", "result": "SL", "estimated_r": -1.03},
+        ]
+        stats = scanner.build_performance_analytics(records)["by_side"]["SHORT"]
+        self.assertEqual(stats["closed_records"], 3)
+        self.assertEqual(stats["scored_records"], 1)
+        self.assertEqual(stats["unscored_records"], 2)
+        self.assertEqual(stats["losses"], 1)
+        self.assertEqual(stats["win_rate_pct"], 0.0)
+
+    def test_drawdown_and_profit_factor_are_calculated_from_ordered_results(self):
+        records = [
+            {"side": "LONG", "estimated_r": 2.0, "closed_at": "2026-12-01T10:00:00+00:00"},
+            {"side": "LONG", "estimated_r": -1.0, "closed_at": "2026-12-01T11:00:00+00:00"},
+            {"side": "LONG", "estimated_r": -0.5, "closed_at": "2026-12-01T12:00:00+00:00"},
+        ]
+        stats = scanner.build_performance_analytics(records)["by_side"]["LONG"]
+        self.assertEqual(stats["profit_factor"], 1.3333)
+        self.assertEqual(stats["max_drawdown_r"], 1.5)
