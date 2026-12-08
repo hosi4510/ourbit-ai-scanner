@@ -1276,6 +1276,16 @@ def estimated_outcome_r(item, result):
 
 
 
+
+def filter_closed_records_to_universe(closed_records, eligible_symbols):
+    """Keep historical records only for the currently eligible crypto USDT-M universe."""
+    eligible = {str(symbol).upper() for symbol in eligible_symbols}
+    return [
+        item for item in (closed_records or [])
+        if str(item.get("symbol", "")).upper() in eligible
+    ]
+
+
 def build_performance_analytics(closed_records):
     """Summarize estimated signal-path results overall and separately by direction."""
     def summarize(records):
@@ -1718,6 +1728,15 @@ def main():
     )
     performance = load_performance()
     eligible_symbols = {ticker["symbol"] for ticker in all_tickers}
+    calibration_performance = dict(performance)
+    calibration_performance["closed"] = filter_closed_records_to_universe(
+        performance["closed"], eligible_symbols
+    )
+    logging.info(
+        "Historical calibration universe: eligible_closed=%d excluded_noncurrent_or_noncrypto=%d",
+        len(calibration_performance["closed"]),
+        len(performance["closed"]) - len(calibration_performance["closed"])
+    )
 
     # Remove stale pending trackers and duplicate-alert keys for contracts no longer
     # present in OURBIT's current supported crypto USDT-M universe. Keep closed history.
@@ -1749,7 +1768,7 @@ def main():
     for index, ticker in enumerate(tickers, start=1):
         symbol = ticker["symbol"]
         try:
-            signal = analyze(symbol, performance)
+            signal = analyze(symbol, calibration_performance)
             if not signal:
                 continue
             block_reason = signal_block_reason(performance, symbol)
@@ -1798,7 +1817,9 @@ def main():
             logging.info("Progress %d/%d", index, len(tickers))
         time.sleep(0.12)
 
-    performance["analytics"] = build_performance_analytics(performance["closed"])
+    performance["analytics"] = build_performance_analytics(
+        filter_closed_records_to_universe(performance["closed"], eligible_symbols)
+    )
     log_performance_analytics(performance["analytics"])
 
     STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
