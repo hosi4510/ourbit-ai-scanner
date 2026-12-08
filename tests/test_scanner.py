@@ -183,3 +183,50 @@ class DirectionalPerformanceAnalyticsTests(unittest.TestCase):
         stats = scanner.build_performance_analytics(records)["by_side"]["LONG"]
         self.assertEqual(stats["profit_factor"], 1.3333)
         self.assertEqual(stats["max_drawdown_r"], 1.5)
+
+
+class BtcCountertrendGateTests(unittest.TestCase):
+    def setUp(self):
+        self.sr = {
+            "breakout": "بدون شکست معتبر",
+            "retest": "بدون بازآزمایی",
+            "long_points": 0,
+            "short_points": 0,
+        }
+
+    def test_short_against_bullish_btc_requires_confirmation(self):
+        allowed, reason = scanner.btc_countertrend_gate(
+            "SHORT", "صعودی", "سقف و کف پایین‌تر", False, False,
+            "نزولی (LH/LL)", "نزولی (LH/LL)", self.sr
+        )
+        self.assertFalse(allowed)
+        self.assertIn("BTC صعودی", reason)
+
+    def test_short_against_bullish_btc_allowed_after_confirmed_support_retest(self):
+        self.sr.update({
+            "breakout": "شکست حمایت با تثبیت کندلی",
+            "retest": "پولبک موفق",
+            "short_points": 12,
+        })
+        allowed, reason = scanner.btc_countertrend_gate(
+            "SHORT", "صعودی", "سقف و کف پایین‌تر", False, False,
+            "ترکیبی/درحال‌تغییر", "صعودی (HH/HL)", self.sr
+        )
+        self.assertTrue(allowed)
+        self.assertIsNone(reason)
+
+    def test_long_against_bearish_btc_still_requires_mirrored_confirmation(self):
+        allowed, reason = scanner.btc_countertrend_gate(
+            "LONG", "نزولی", "سقف و کف بالاتر", False, False,
+            "صعودی (HH/HL)", "صعودی (HH/HL)", self.sr
+        )
+        self.assertFalse(allowed)
+        self.assertIn("BTC نزولی", reason)
+
+    def test_with_btc_trend_no_extra_countertrend_gate_is_applied(self):
+        allowed, reason = scanner.btc_countertrend_gate(
+            "SHORT", "نزولی", "سقف و کف پایین‌تر", False, False,
+            "نزولی (LH/LL)", "نزولی (LH/LL)", self.sr
+        )
+        self.assertTrue(allowed)
+        self.assertIsNone(reason)
