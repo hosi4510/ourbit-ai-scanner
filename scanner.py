@@ -792,6 +792,7 @@ def analyze(symbol):
     dow_1h = dow_theory_trend(h1)
     dow_4h = dow_theory_trend(h4)
     avg_volume = sum(x["volume"] for x in m15[-21:-1]) / 20
+    volume_ratio = current["volume"] / avg_volume if avg_volume > 0 else 0.0
 
     indicators = (e4_50, e4_200, e1_20, e1_50, e15_20, current_rsi)
     if not all(math.isfinite(x) for x in indicators):
@@ -809,7 +810,7 @@ def analyze(symbol):
     bearish = c4[-1] < e4_50 and (ema4_falling or c1[-1] < e1_50)
     # Accept either a prior-candle breakout or a genuine EMA20 pullback/reclaim.
     # Require a closer probe to EMA20 and a directional close to avoid weak drift setups.
-    volume_ok = current["volume"] >= avg_volume * 0.90
+    volume_ok = volume_ratio >= 0.90
     long_breakout = current["close"] > previous["high"]
     short_breakout = current["close"] < previous["low"]
     candle_range = max(current["high"] - current["low"], 1e-12)
@@ -949,8 +950,8 @@ def analyze(symbol):
             if "پولبک موفق" in sr_data["retest"]:
                 reasons.append(f"بازآزمایی موفق در {timeframe}")
             elif timeframe == "15m":
-                score -= 3
-                reasons.append("شکست 15m بدون پولبک؛ تأیید ورود ضعیف‌تر")
+                score -= 7
+                reasons.append("شکست 15m بدون پولبک؛ جریمه تأیید ورود اعمال شد")
         elif "شکست جعلی" in sr_data["breakout"]:
             fake_break_penalty = {"15m": 5, "1h": 5, "4h": 6}[timeframe]
             score -= fake_break_penalty
@@ -989,6 +990,12 @@ def analyze(symbol):
         (side == "LONG" and structure == "سقف و کف پایین‌تر") or
         (side == "SHORT" and structure == "سقف و کف بالاتر")
     )
+    if math.isfinite(current_adx) and current_adx < 18:
+        score -= 4
+        reasons.append("ADX زیر 18؛ روند کم‌قدرت و احتمال حرکت خنثی")
+    elif math.isfinite(current_adx) and current_adx < 20:
+        score -= 2
+        reasons.append("ADX بین 18 تا 20؛ قدرت روند هنوز محدود است")
     if math.isfinite(current_adx) and current_adx >= 20:
         if structure_aligned or dow_15m.startswith("صعودی" if side == "LONG" else "نزولی"):
             score += 3
@@ -1016,12 +1023,16 @@ def analyze(symbol):
         if crowded:
             score -= 5
             reasons.append("هشدار ازدحام فاندینگ")
+    if math.isfinite(current_rsi) and current_rsi >= 63:
+        rsi_penalty = 4 if current_rsi >= 68 else 2
+        score -= rsi_penalty
+        reasons.append(f"RSI بالا ({current_rsi:.1f})؛ ریسک ورود دیرهنگام برای {side}")
     if (side == "LONG" and btc_bias == "صعودی") or (side == "SHORT" and btc_bias == "نزولی"):
         score += 7
         reasons.append("جهت بیت‌کوین هم‌سو")
     elif btc_bias in ("صعودی", "نزولی") and btc_bias != ("صعودی" if side == "LONG" else "نزولی"):
-        score -= 5
-        reasons.append("جهت بیت‌کوین مخالف")
+        score -= 8
+        reasons.append("جهت بیت‌کوین مخالف؛ جریمه زمینه بازار تقویت شد")
     if atr_pct >= 0.03:
         score -= 5
         reasons.append("نوسان بسیار بالا")
@@ -1040,8 +1051,8 @@ def analyze(symbol):
         or (side == "SHORT" and "حمایت" in sr_15m["breakout"])
     )
     if aligned_15m_break and "پولبک موفق" not in sr_15m["retest"]:
-        score = min(score, 84)
-        reasons.append("سقف امتیاز اعمال شد: شکست 15m هنوز پولبک تأییدشده ندارد")
+        score = min(score, 74)
+        reasons.append("سقف امتیاز 74: شکست 15m بدون پولبک تأییدشده، ورود هنوز زودهنگام است")
 
     missing_flow_data = sum(
         value is None for value in (
@@ -1070,6 +1081,7 @@ def analyze(symbol):
         "trade_imbalance": flow["trade_imbalance"],
         "funding_rate": flow["funding_rate"],
         "btc_bias": btc_bias, "atr_pct": atr_pct, "entry_drift_atr": entry_drift_atr,
+        "volume_ratio": volume_ratio,
         "quality_score": score, "reasons": reasons,
         "risk_budget": risk_budget, "notional": notional, "margin": margin,
         "leverage": leverage, "estimated_total_loss": estimated_total_loss,
@@ -1565,6 +1577,9 @@ def main():
                     "dow_1h": signal.get("dow_1h"),
                     "dow_4h": signal.get("dow_4h"),
                     "entry_drift_atr": signal.get("entry_drift_atr"),
+                    "volume_ratio": signal.get("volume_ratio"),
+                    "breakout_15m": signal.get("sr_15m", {}).get("breakout"),
+                    "retest_15m": signal.get("sr_15m", {}).get("retest"),
                     "tp1_r": signal.get("tp1_r"),
                     "tp2_r": signal.get("tp2_r"),
                     "stop_basis": signal.get("stop_basis"),
