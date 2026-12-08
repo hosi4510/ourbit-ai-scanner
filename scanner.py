@@ -775,6 +775,207 @@ def btc_countertrend_gate(side, btc_bias, structure, long_reclaim, short_reclaim
     breakout = sr_15m.get("breakout", "")
     retest = sr_15m.get("retest", "")
 
+    if side == "LONG" and btc_bias == "نزولی":
+        confirmed_retest = (
+            "مقاومت" in breakout
+            and "پولبک موفق" in retest
+            and sr_15m.get("long_points", 0) >= 12
+        )
+        aligned_reclaim = (
+            long_reclaim
+            and structure != "سقف و کف پایین‌تر"
+            and dow_15m.startswith("صعودی")
+            and dow_1h.startswith("صعودی")
+        )
+        if not (confirmed_retest or aligned_reclaim):
+            return False, "LONG مخالف BTC نزولی بدون retest/reclaim تأییدشده"
+
+    if side == "SHORT" and btc_bias == "صعودی":
+        confirmed_retest = (
+            "حمایت" in breakout
+            and "پولبک موفق" in retest
+            and sr_15m.get("short_points", 0) >= 12
+        )
+        aligned_reclaim = (
+            short_reclaim
+            and structure != "سقف و کف بالاتر"
+            and dow_15m.startswith("نزولی")
+            and dow_1h.startswith("نزولی")
+        )
+        if not (confirmed_retest or aligned_reclaim):
+            return False, "SHORT مخالف BTC صعودی بدون retest/reclaim تأییدشده"
+
+    return True, None
+
+
+def historical_score_adjustment(raw_score, side, closed_records, min_bucket_samples=20):
+    """Small, shrinkage-based score adjustment from matured signal-path outcomes.
+
+    This is not a win probability. It only adjusts a raw heuristic score when
+    the same side and 10-point score bucket have enough historical observations.
+    """
+    eligible = [
+        item for item in closed_records
+        if item.get("side") == side
+        and isinstance(item.get("raw_quality_score", item.get("quality_score")), (int, float))
+        and isinstance(item.get("estimated_r"), (int, float))
+        and math.isfinite(float(item["estimated_r"]))
+    ]
+    bucket = int(max(0, min(100, raw_score)) // 10) * 10
+    bucket_records = [
+        item for item in eligible
+        if int(max(0, min(100, float(item.get("raw_quality_score", item.get("quality_score"))))) // 10) * 10 == bucket
+    ]
+    if len(bucket_records) < min_bucket_samples:
+        return int(round(raw_score)), 0.0, len(bucket_records), False
+    prior_mean_r = (sum(float(item["estimated_r"]) for item in eligible) / len(eligible)
+                    if eligible else 0.0)
+    observed_sum_r = sum(float(item["estimated_r"]) for item in bucket_records)
+    # Twenty pseudo-observations shrink noisy buckets toward the side-wide mean.
+    posterior_mean_r = (observed_sum_r + 20.0 * prior_mean_r) / (len(bucket_records) + 20.0)
+    adjustment = max(-8.0, min(8.0, 4.0 * posterior_mean_r))
+    return int(round(max(0, min(100, raw_score + adjustment)))), adjustment, len(bucket_records), True
+
+
+def analyze(symbol, performance=None):
+    # Multi-timeframe trend + conservative 15m breakout confirmation.
+    h4 = get_candles(symbol, "Hour4", 220)
+    h1 = get_candles(symbol, "Min60", 80)
+    m15 = get_candles(symbol, "Min15", 60)
+
+    c4 = [x["close"] for x in h4]
+    c1 = [x["close"] for x in h1]
+    c15 = [x["close"] for x in m15]
+    e4_50, e4_200 = ema(c4, 50), ema(c4, 200)
+    e1_20, e1_50 = ema(c1, 20), ema(c1, 50)
+    e15_20 = ema(c15, 20)
+    current, previous = m15[-1], m15[-2]
+    current_rsi = rsi(c15)
+    current_atr = atr(m15)
+    current_adx = adx(m15)
+    current_vwap = rolling_vwap(m15)
+    structure = market_structure(m15)
+    sr_15m = support_resistance_analysis(m15, m15[-1]["close"], current_atr)
+    sr_1h = support_resistance_analysis(h1, h1[-1]["close"], atr(h1))
+    sr_4h = support_resistance_analysis(h4, h4[-1]["close"], atr(h4))
+    dow_15m = dow_theory_trend(m15)
+    dow_1h = dow_theory_trend(h1)
+    dow_4h = dow_theory_trend(h4)
+    avg_volume = sum(x["volume"] for x in m15[-21:-1]) / 20
+
+    indicators = (e4_50, e4_200, e1_20, e1_50, e15_20, current_rsi)
+    if not all(math.isfinite(x) for x in indicators):
+        return None
+    if current_atr <= 0 or avg_volume <= 0:
+        return None
+
+    # Normalized setup filters:
+    # 4H direction is the main bias; EMA200 and 1H alignment are confirmations,
+    # not mandatory gates. This avoids requiring every indicator to agree.
+    ema4_prior = ema(c4[:-5], 50)
+    ema4_rising = e4_50 > ema4_prior
+    ema4_falling = e4_50 < ema4_prior
+    bullish = c4[-1] > e4_50 and (ema4_rising or c1[-1] > e1_50)
+    bearish = c4[-1] < e4_50 and (ema4_falling or c1[-1] < e1_50)
+    # Accept either a prior-candle breakout or a genuine EMA20 pullback/reclaim.
+    # Require a closer probe to EMA20 and a directional close to avoid weak drift setups.
+    volume_ok = current["volume"] >= avg_volume * 0.90
+    long_breakout = current["close"] > previous["high"]
+    short_breakout = current["close"] < previous["low"]
+    candle_range = max(current["high"] - current["low"], 1e-12)
+    bullish_close_strength = (current["close"] - current["low"]) / candle_range
+    bearish_close_strength = (current["high"] - current["close"]) / candle_range
+    long_reclaim = (current["close"] > current["open"] and
+                    current["close"] > e15_20 and
+                    current["low"] <= e15_20 + 0.20 * current_atr and
+                    bullish_close_strength >= 0.60)
+    short_reclaim = (current["close"] < current["open"] and
+                     current["close"] < e15_20 and
+                     current["high"] >= e15_20 - 0.20 * current_atr and
+                     bearish_close_strength >= 0.60)
+    # Permit normal volatility around the 15m mean; reject only extended moves.
+    not_overextended = abs(current["close"] - e15_20) <= 2.0 * current_atr
+
+    side = None
+    if (bullish and current["close"] > e15_20 and
+            42 <= current_rsi <= 75 and
+            (long_breakout or long_reclaim) and volume_ok and not_overextended):
+        side = "LONG"
+    elif (bearish and current["close"] < e15_20 and
+            25 <= current_rsi <= 58 and
+            (short_breakout or short_reclaim) and volume_ok and not_overextended):
+        side = "SHORT"
+    if not side:
+        logging.debug(
+            "%s no setup: bull4h=%s bear4h=%s above_ema15=%s below_ema15=%s "
+            "rsi=%.1f long_rsi_ok=%s short_rsi_ok=%s long_trigger=%s short_trigger=%s "
+            "volume_ok=%s not_overextended=%s",
+            symbol, bullish, bearish, current["close"] > e15_20, current["close"] < e15_20,
+            current_rsi, 42 <= current_rsi <= 75, 25 <= current_rsi <= 58,
+            long_breakout or long_reclaim, short_breakout or short_reclaim,
+            volume_ok, not_overextended
+        )
+        return None
+
+    # Avoid chasing an already extended move. A short with RSI below 35, or a
+    # long above 65, needs a fresh directional 15m structure confirmation.
+    # This is deliberately symmetric and is a setup-quality gate, not a claim
+    # that RSI alone predicts reversals.
+    if side == "SHORT" and current_rsi < 35:
+        logging.info(
+            "%s SHORT rejected: RSI %.1f is in the downside-exhaustion zone; "
+            "wait for a reset/retest instead of chasing the move",
+            symbol, current_rsi
+        )
+        return None
+    if side == "LONG" and current_rsi > 65:
+        logging.info(
+            "%s LONG rejected: RSI %.1f is in the upside-exhaustion zone; "
+            "wait for a reset/retest instead of chasing the move",
+            symbol, current_rsi
+        )
+        return None
+
+    # A 15m Dow trend opposing the candidate direction is a hard conflict.
+    # Permit it only when RSI has recovered from exhaustion and the 15m
+    # breakout itself has a confirmed retest. Higher-timeframe signals alone
+    # cannot override an opposing immediate swing structure.
+    if side == "SHORT" and dow_15m.startswith("صعودی"):
+        confirmed_short_retest = (
+            "حمایت" in sr_15m["breakout"]
+            and "پولبک موفق" in sr_15m["retest"]
+            and sr_15m["short_points"] >= 12
+        )
+        if current_rsi < 40 or not confirmed_short_retest:
+            logging.info(
+                "%s SHORT rejected: 15m Dow is bullish (RSI=%.1f, confirmed_break_retest=%s)",
+                symbol, current_rsi, confirmed_short_retest
+            )
+            return None
+    if side == "LONG" and dow_15m.startswith("نزولی"):
+        confirmed_long_retest = (
+            "مقاومت" in sr_15m["breakout"]
+            and "پولبک موفق" in sr_15m["retest"]
+            and sr_15m["long_points"] >= 12
+        )
+        if current_rsi > 60 or not confirmed_long_retest:
+            logging.info(
+                "%s LONG rejected: 15m Dow is bearish (RSI=%.1f, confirmed_break_retest=%s)",
+                symbol, current_rsi, confirmed_long_retest
+            )
+            return None
+
+    # Contradictory 15m structure is treated as a real conflict, not hidden by
+    # otherwise aligned Dow swings. Countertrend Dow still requires a retest.
+    structure_opposed_early = (
+        (side == "LONG" and structure == "سقف و کف پایین‌تر") or
+        (side == "SHORT" and structure == "سقف و کف بالاتر")
+    )
+    btc_bias = btc_market_bias()
+    opposing_trend = "نزولی" if side == "LONG" else "صعودی"
+    dow_15m_opposed = dow_15m.startswith(opposing_trend)
+    dow_1h_opposed = dow_1h.startswith(opposing_trend)
+
     btc_gate_allowed, btc_gate_reason = btc_countertrend_gate(
         side, btc_bias, structure, long_reclaim, short_reclaim,
         dow_15m, dow_1h, sr_15m
