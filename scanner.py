@@ -777,14 +777,14 @@ def historical_score_adjustment(raw_score, side, closed_records, min_bucket_samp
     eligible = [
         item for item in closed_records
         if item.get("side") == side
-        and isinstance(item.get("quality_score"), (int, float))
+        and isinstance(item.get("raw_quality_score", item.get("quality_score")), (int, float))
         and isinstance(item.get("estimated_r"), (int, float))
         and math.isfinite(float(item["estimated_r"]))
     ]
     bucket = int(max(0, min(100, raw_score)) // 10) * 10
     bucket_records = [
         item for item in eligible
-        if int(max(0, min(100, float(item["quality_score"]))) // 10) * 10 == bucket
+        if int(max(0, min(100, float(item.get("raw_quality_score", item.get("quality_score"))))) // 10) * 10 == bucket
     ]
     if len(bucket_records) < min_bucket_samples:
         return int(round(raw_score)), 0.0, len(bucket_records), False
