@@ -1767,7 +1767,10 @@ def main():
             logging.info("Progress %d/%d", index, len(tickers))
         time.sleep(0.12)
 
-    performance["analytics"] = build_performance_analytics(performance["closed"])\n    log_performance_analytics(performance["analytics"])\n\n    STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+    performance["analytics"] = build_performance_analytics(performance["closed"])
+    log_performance_analytics(performance["analytics"])
+
+    STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
     PERFORMANCE_FILE.write_text(json.dumps(performance, ensure_ascii=False, indent=2), encoding="utf-8")
     logging.info("Scan complete. New candidates=%d. Alerts enabled=%s. Pending outcomes=%d. Closed outcomes=%d",
                  found, ENABLE_SIGNALS, len(performance["pending"]), len(performance["closed"]))
