@@ -1244,6 +1244,73 @@ def estimated_outcome_r(item, result):
     return round(gross_r - estimated_cost_r, 4)
 
 
+
+def build_performance_analytics(closed_records):
+    """Summarize estimated signal-path results overall and separately by direction."""
+    def summarize(records):
+        scored = []
+        for item in records:
+            value = item.get("estimated_r")
+            try:
+                value = float(value)
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(value):
+                scored.append((item, value))
+
+        wins = sum(1 for _, value in scored if value > 0)
+        losses = sum(1 for _, value in scored if value < 0)
+        flats = len(scored) - wins - losses
+        gross_profit = sum(value for _, value in scored if value > 0)
+        gross_loss = -sum(value for _, value in scored if value < 0)
+
+        equity_r = 0.0
+        peak_r = 0.0
+        max_drawdown_r = 0.0
+        for _, value in sorted(scored, key=lambda pair: str(pair[0].get("closed_at", ""))):
+            equity_r += value
+            peak_r = max(peak_r, equity_r)
+            max_drawdown_r = max(max_drawdown_r, peak_r - equity_r)
+
+        return {
+            "closed_records": len(records),
+            "scored_records": len(scored),
+            "unscored_records": len(records) - len(scored),
+            "wins": wins,
+            "losses": losses,
+            "breakeven": flats,
+            "win_rate_pct": round(100.0 * wins / len(scored), 2) if scored else None,
+            "average_r": round(sum(value for _, value in scored) / len(scored), 4) if scored else None,
+            "net_r": round(sum(value for _, value in scored), 4) if scored else 0.0,
+            "profit_factor": round(gross_profit / gross_loss, 4) if gross_loss > 0 else None,
+            "max_drawdown_r": round(max_drawdown_r, 4),
+        }
+
+    records = list(closed_records or [])
+    by_side = {
+        side: summarize([item for item in records if str(item.get("side", "")).upper() == side])
+        for side in ("LONG", "SHORT")
+    }
+    return {"overall": summarize(records), "by_side": by_side}
+
+
+def log_performance_analytics(analytics):
+    """Log directional statistics without presenting them as verified account PnL."""
+    for side in ("LONG", "SHORT"):
+        stats = analytics["by_side"][side]
+        if not stats["scored_records"]:
+            logging.info("Signal-path performance %s: no scored outcomes yet.", side)
+            continue
+        logging.info(
+            "Signal-path performance %s: scored=%d win_rate=%.1f%% average_R=%.3f "
+            "net_R=%.3f profit_factor=%s max_drawdown_R=%.3f",
+            side, stats["scored_records"], stats["win_rate_pct"],
+            stats["average_r"], stats["net_r"],
+            stats["profit_factor"] if stats["profit_factor"] is not None else "n/a",
+            stats["max_drawdown_r"]
+        )
+
+
 def load_state():
     try:
         return json.loads(STATE_FILE.read_text(encoding="utf-8"))
@@ -1700,7 +1767,7 @@ def main():
             logging.info("Progress %d/%d", index, len(tickers))
         time.sleep(0.12)
 
-    STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+    performance["analytics"] = build_performance_analytics(performance["closed"])\n    log_performance_analytics(performance["analytics"])\n\n    STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
     PERFORMANCE_FILE.write_text(json.dumps(performance, ensure_ascii=False, indent=2), encoding="utf-8")
     logging.info("Scan complete. New candidates=%d. Alerts enabled=%s. Pending outcomes=%d. Closed outcomes=%d",
                  found, ENABLE_SIGNALS, len(performance["pending"]), len(performance["closed"]))
