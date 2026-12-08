@@ -105,3 +105,42 @@ class SameCandleResolutionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HistoricalCalibrationTests(unittest.TestCase):
+    def test_calibration_waits_for_minimum_sample(self):
+        records = [
+            {"side": "LONG", "quality_score": 72, "raw_quality_score": 72, "estimated_r": 1.0}
+            for _ in range(19)
+        ]
+        score, adjustment, count, calibrated = scanner.historical_score_adjustment(72, "LONG", records)
+        self.assertEqual(score, 72)
+        self.assertEqual(adjustment, 0.0)
+        self.assertEqual(count, 19)
+        self.assertFalse(calibrated)
+
+    def test_calibration_uses_same_side_and_raw_score_bucket(self):
+        records = [
+            {"side": "LONG", "quality_score": 80, "raw_quality_score": 72, "estimated_r": 1.0}
+            for _ in range(20)
+        ]
+        records += [
+            {"side": "SHORT", "raw_quality_score": 72, "estimated_r": -1.0}
+            for _ in range(30)
+        ]
+        score, adjustment, count, calibrated = scanner.historical_score_adjustment(72, "LONG", records)
+        self.assertTrue(calibrated)
+        self.assertEqual(count, 20)
+        self.assertGreater(score, 72)
+        self.assertGreater(adjustment, 0)
+
+    def test_poor_historical_bucket_reduces_score(self):
+        records = [
+            {"side": "SHORT", "raw_quality_score": 65, "estimated_r": -1.0}
+            for _ in range(25)
+        ]
+        score, adjustment, count, calibrated = scanner.historical_score_adjustment(68, "SHORT", records)
+        self.assertTrue(calibrated)
+        self.assertEqual(count, 25)
+        self.assertLess(score, 68)
+        self.assertLess(adjustment, 0)

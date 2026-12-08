@@ -767,7 +767,37 @@ def btc_market_bias():
     return BTC_BIAS_CACHE
 
 
-def analyze(symbol):
+
+def historical_score_adjustment(raw_score, side, closed_records, min_bucket_samples=20):
+    """Small, shrinkage-based score adjustment from matured signal-path outcomes.
+
+    This is not a win probability. It only adjusts a raw heuristic score when
+    the same side and 10-point score bucket have enough historical observations.
+    """
+    eligible = [
+        item for item in closed_records
+        if item.get("side") == side
+        and isinstance(item.get("raw_quality_score", item.get("quality_score")), (int, float))
+        and isinstance(item.get("estimated_r"), (int, float))
+        and math.isfinite(float(item["estimated_r"]))
+    ]
+    bucket = int(max(0, min(100, raw_score)) // 10) * 10
+    bucket_records = [
+        item for item in eligible
+        if int(max(0, min(100, float(item.get("raw_quality_score", item.get("quality_score"))))) // 10) * 10 == bucket
+    ]
+    if len(bucket_records) < min_bucket_samples:
+        return int(round(raw_score)), 0.0, len(bucket_records), False
+    prior_mean_r = (sum(float(item["estimated_r"]) for item in eligible) / len(eligible)
+                    if eligible else 0.0)
+    observed_sum_r = sum(float(item["estimated_r"]) for item in bucket_records)
+    # Twenty pseudo-observations shrink noisy buckets toward the side-wide mean.
+    posterior_mean_r = (observed_sum_r + 20.0 * prior_mean_r) / (len(bucket_records) + 20.0)
+    adjustment = max(-8.0, min(8.0, 4.0 * posterior_mean_r))
+    return int(round(max(0, min(100, raw_score + adjustment)))), adjustment, len(bucket_records), True
+
+
+def analyze(symbol, performance=None):
     # Multi-timeframe trend + conservative 15m breakout confirmation.
     h4 = get_candles(symbol, "Hour4", 220)
     h1 = get_candles(symbol, "Min60", 80)
@@ -847,11 +877,33 @@ def analyze(symbol):
         )
         return None
 
-    # A countertrend signal is still possible, but opposing 15m + 1h Dow
-    # structures require a confirmed break-and-retest in the trade direction.
+    # Contradictory 15m structure is treated as a real conflict, not hidden by
+    # otherwise aligned Dow swings. Countertrend Dow still requires a retest.
+    structure_opposed_early = (
+        (side == "LONG" and structure == "سقف و کف پایین‌تر") or
+        (side == "SHORT" and structure == "سقف و کف بالاتر")
+    )
+    btc_bias = btc_market_bias()
     opposing_trend = "نزولی" if side == "LONG" else "صعودی"
     dow_15m_opposed = dow_15m.startswith(opposing_trend)
     dow_1h_opposed = dow_1h.startswith(opposing_trend)
+
+    if side == "LONG" and btc_bias == "نزولی":
+        confirmed_15m_retest = (
+            "مقاومت" in sr_15m["breakout"] and
+            "پولبک موفق" in sr_15m["retest"] and
+            sr_15m["long_points"] >= 12
+        )
+        aligned_reclaim = (
+            long_reclaim and not structure_opposed_early and
+            dow_15m.startswith("صعودی") and dow_1h.startswith("صعودی")
+        )
+        if not (confirmed_15m_retest or aligned_reclaim):
+            logging.info(
+                "%s LONG rejected: BTC 4h is bearish and no strong 15m retest/reclaim confirmation exists",
+                symbol
+            )
+            return None
 
     # Use OURBIT's latest ticker price as the entry reference.
     # Put the stop beyond a confirmed market swing with an ATR buffer.
@@ -934,7 +986,6 @@ def analyze(symbol):
         return None
 
     flow = optional_market_data(symbol)
-    btc_bias = btc_market_bias()
     atr_pct = current_atr / entry if entry > 0 else 0.0
     score = 50
     reasons = []
@@ -949,8 +1000,8 @@ def analyze(symbol):
             if "پولبک موفق" in sr_data["retest"]:
                 reasons.append(f"بازآزمایی موفق در {timeframe}")
             elif timeframe == "15m":
-                score -= 3
-                reasons.append("شکست 15m بدون پولبک؛ تأیید ورود ضعیف‌تر")
+                score -= 8
+                reasons.append("شکست 15m بدون پولبک؛ جریمه تقویت‌شده برای ریسک شکست ناموفق")
         elif "شکست جعلی" in sr_data["breakout"]:
             fake_break_penalty = {"15m": 5, "1h": 5, "4h": 6}[timeframe]
             score -= fake_break_penalty
@@ -999,8 +1050,8 @@ def analyze(symbol):
         score += 8
         reasons.append("ساختار بازار 15m هم‌جهت")
     elif structure_opposed:
-        score -= 8
-        reasons.append("ساختار بازار 15m مخالف جهت سیگنال")
+        score -= 10
+        reasons.append("تعارض ساختار بازار 15m با جهت سیگنال؛ امتیاز به‌شدت تعدیل شد")
     if flow["depth_imbalance"] is not None:
         aligned = flow["depth_imbalance"] > 0.08 if side == "LONG" else flow["depth_imbalance"] < -0.08
         score += 7 if aligned else -4
@@ -1022,6 +1073,9 @@ def analyze(symbol):
     elif btc_bias in ("صعودی", "نزولی") and btc_bias != ("صعودی" if side == "LONG" else "نزولی"):
         score -= 5
         reasons.append("جهت بیت‌کوین مخالف")
+        if side == "LONG" and btc_bias == "نزولی":
+            score -= 7
+            reasons.append("لانگ خلاف روند BTC؛ فقط با تأیید قوی پذیرفته شد و جریمه اضافه گرفت")
     if atr_pct >= 0.03:
         score -= 5
         reasons.append("نوسان بسیار بالا")
@@ -1040,8 +1094,11 @@ def analyze(symbol):
         or (side == "SHORT" and "حمایت" in sr_15m["breakout"])
     )
     if aligned_15m_break and "پولبک موفق" not in sr_15m["retest"]:
-        score = min(score, 84)
-        reasons.append("سقف امتیاز اعمال شد: شکست 15m هنوز پولبک تأییدشده ندارد")
+        score = min(score, 70)
+        reasons.append("سقف امتیاز 70 اعمال شد: شکست 15m هنوز پولبک تأییدشده ندارد")
+    if structure_opposed:
+        score = min(score, 64)
+        reasons.append("سقف امتیاز 64 اعمال شد: ساختار 15m با جهت سیگنال متناقض است")
 
     missing_flow_data = sum(
         value is None for value in (
@@ -1058,7 +1115,19 @@ def analyze(symbol):
         score = min(score, 94)
         reasons.append("جهت بیت‌کوین در دسترس نیست؛ سقف امتیاز تعدیل شد")
 
-    score = max(0, min(100, score))
+    raw_quality_score = max(0, min(100, score))
+    calibrated_score, historical_adjustment, calibration_samples, calibrated = historical_score_adjustment(
+        raw_quality_score, side, (performance or {}).get("closed", [])
+    )
+    score = max(0, min(100, calibrated_score))
+    if calibrated:
+        reasons.append(
+            f"تعدیل تجربی امتیاز: {historical_adjustment:+.1f} بر اساس {calibration_samples} نتیجه مشابه؛ احتمال برد نیست"
+        )
+    else:
+        reasons.append(
+            f"کالیبراسیون تاریخی هنوز فعال نشد: فقط {calibration_samples} نتیجه در بازه امتیاز مشابه؛ حداقل 20 لازم است"
+        )
 
     return {
         "symbol": symbol, "side": side, "entry": entry, "stop": stop, "stop_basis": stop_basis,
@@ -1070,7 +1139,9 @@ def analyze(symbol):
         "trade_imbalance": flow["trade_imbalance"],
         "funding_rate": flow["funding_rate"],
         "btc_bias": btc_bias, "atr_pct": atr_pct, "entry_drift_atr": entry_drift_atr,
-        "quality_score": score, "reasons": reasons,
+        "quality_score": score, "raw_quality_score": raw_quality_score,
+        "historical_score_adjustment": historical_adjustment,
+        "calibration_samples": calibration_samples, "reasons": reasons,
         "risk_budget": risk_budget, "notional": notional, "margin": margin,
         "leverage": leverage, "estimated_total_loss": estimated_total_loss,
         "safe_max_leverage_est": safe_max_leverage,
@@ -1532,7 +1603,7 @@ def main():
     for index, ticker in enumerate(tickers, start=1):
         symbol = ticker["symbol"]
         try:
-            signal = analyze(symbol)
+            signal = analyze(symbol, performance)
             if not signal:
                 continue
             block_reason = signal_block_reason(performance, symbol)
@@ -1555,6 +1626,7 @@ def main():
                     "candle_time": signal["candle_time"],
                     "created_at": signal["created_at"],
                     "quality_score": signal["quality_score"],
+                    "raw_quality_score": signal.get("raw_quality_score", signal["quality_score"]),
                     "risk_budget": signal["risk_budget"],
                     "rsi": signal.get("rsi"),
                     "adx": signal.get("adx"),
