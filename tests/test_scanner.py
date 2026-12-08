@@ -230,3 +230,21 @@ class BtcCountertrendGateTests(unittest.TestCase):
         )
         self.assertTrue(allowed)
         self.assertIsNone(reason)
+
+
+class HistoricalUniverseFilterTests(unittest.TestCase):
+    def test_noncrypto_and_removed_symbols_do_not_enter_crypto_calibration(self):
+        records = [
+            {"symbol": "BTC_USDT", "side": "SHORT", "estimated_r": 1.0},
+            {"symbol": "MRVL_USDT", "side": "SHORT", "estimated_r": -1.0},
+            {"symbol": "DELISTED_USDT", "side": "LONG", "estimated_r": -1.0},
+        ]
+        filtered = scanner.filter_closed_records_to_universe(
+            records, {"BTC_USDT", "ETH_USDT"}
+        )
+        self.assertEqual([item["symbol"] for item in filtered], ["BTC_USDT"])
+
+    def test_universe_filter_is_case_insensitive(self):
+        records = [{"symbol": "btc_usdt", "side": "LONG", "estimated_r": 1.0}]
+        filtered = scanner.filter_closed_records_to_universe(records, {"BTC_USDT"})
+        self.assertEqual(len(filtered), 1)
