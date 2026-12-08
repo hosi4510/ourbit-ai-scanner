@@ -877,6 +877,54 @@ def analyze(symbol, performance=None):
         )
         return None
 
+    # Avoid chasing an already extended move. A short with RSI below 35, or a
+    # long above 65, needs a fresh directional 15m structure confirmation.
+    # This is deliberately symmetric and is a setup-quality gate, not a claim
+    # that RSI alone predicts reversals.
+    if side == "SHORT" and current_rsi < 35:
+        logging.info(
+            "%s SHORT rejected: RSI %.1f is in the downside-exhaustion zone; "
+            "wait for a reset/retest instead of chasing the move",
+            symbol, current_rsi
+        )
+        return None
+    if side == "LONG" and current_rsi > 65:
+        logging.info(
+            "%s LONG rejected: RSI %.1f is in the upside-exhaustion zone; "
+            "wait for a reset/retest instead of chasing the move",
+            symbol, current_rsi
+        )
+        return None
+
+    # A 15m Dow trend opposing the candidate direction is a hard conflict.
+    # Permit it only when RSI has recovered from exhaustion and the 15m
+    # breakout itself has a confirmed retest. Higher-timeframe signals alone
+    # cannot override an opposing immediate swing structure.
+    if side == "SHORT" and dow_15m.startswith("صعودی"):
+        confirmed_short_retest = (
+            "حمایت" in sr_15m["breakout"]
+            and "پولبک موفق" in sr_15m["retest"]
+            and sr_15m["short_points"] >= 12
+        )
+        if current_rsi < 40 or not confirmed_short_retest:
+            logging.info(
+                "%s SHORT rejected: 15m Dow is bullish (RSI=%.1f, confirmed_break_retest=%s)",
+                symbol, current_rsi, confirmed_short_retest
+            )
+            return None
+    if side == "LONG" and dow_15m.startswith("نزولی"):
+        confirmed_long_retest = (
+            "مقاومت" in sr_15m["breakout"]
+            and "پولبک موفق" in sr_15m["retest"]
+            and sr_15m["long_points"] >= 12
+        )
+        if current_rsi > 60 or not confirmed_long_retest:
+            logging.info(
+                "%s LONG rejected: 15m Dow is bearish (RSI=%.1f, confirmed_break_retest=%s)",
+                symbol, current_rsi, confirmed_long_retest
+            )
+            return None
+
     # Contradictory 15m structure is treated as a real conflict, not hidden by
     # otherwise aligned Dow swings. Countertrend Dow still requires a retest.
     structure_opposed_early = (
