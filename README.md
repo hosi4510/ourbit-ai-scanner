@@ -34,3 +34,11 @@ Never place these secrets in source code or share them in chat.
 ## Strategy status
 
 This is an experimental rule-based scanner, not an AI model and not a profitability guarantee. Its quality score is not a calibrated win probability. Pullback/reclaim entries require a closer EMA20 probe and directional candle close. A symbol cannot generate another alert while its previous signal is pending, and a 60-minute same-symbol cooldown applies after closure. Closed outcomes include an estimated R multiple under an explicitly hypothetical 50% TP1 / 50% TP2-or-stop model with estimated round-trip costs; this is signal-path analysis, not verified account PnL. Validate it with historical backtests, out-of-sample tests, fees, spread, slippage and forward paper trading before risking capital.
+
+
+### New market-context safeguards
+
+- A contradictory 15m market structure receives a 10-point penalty and caps the signal score at 64.
+- An aligned 15m breakout without a successful retest receives an 8-point penalty and caps the score at 70.
+- When BTC 4h bias is bearish, LONG candidates require either a confirmed 15m resistance retest or a strong EMA20 reclaim with aligned 15m structure and 15m/1h Dow trends.
+- Historical score adjustment activates only after at least 20 matured outcomes in the same side and 10-point raw-score bucket. It shrinks bucket results toward the side-wide average estimated R and is capped at +/-8 points. It is not a win probability; until the sample threshold is met, the raw score is retained.
