@@ -768,6 +768,46 @@ def btc_market_bias():
 
 
 
+
+def btc_countertrend_gate(side, btc_bias, structure, long_reclaim, short_reclaim,
+                          dow_15m, dow_1h, sr_15m):
+    """Apply mirrored confirmation rules when an altcoin setup opposes BTC 4h bias."""
+    breakout = sr_15m.get("breakout", "")
+    retest = sr_15m.get("retest", "")
+
+    if side == "LONG" and btc_bias == "نزولی":
+        confirmed_retest = (
+            "مقاومت" in breakout
+            and "پولبک موفق" in retest
+            and sr_15m.get("long_points", 0) >= 12
+        )
+        aligned_reclaim = (
+            long_reclaim
+            and structure != "سقف و کف پایین‌تر"
+            and dow_15m.startswith("صعودی")
+            and dow_1h.startswith("صعودی")
+        )
+        if not (confirmed_retest or aligned_reclaim):
+            return False, "LONG مخالف BTC نزولی بدون retest/reclaim تأییدشده"
+
+    if side == "SHORT" and btc_bias == "صعودی":
+        confirmed_retest = (
+            "حمایت" in breakout
+            and "پولبک موفق" in retest
+            and sr_15m.get("short_points", 0) >= 12
+        )
+        aligned_reclaim = (
+            short_reclaim
+            and structure != "سقف و کف بالاتر"
+            and dow_15m.startswith("نزولی")
+            and dow_1h.startswith("نزولی")
+        )
+        if not (confirmed_retest or aligned_reclaim):
+            return False, "SHORT مخالف BTC صعودی بدون retest/reclaim تأییدشده"
+
+    return True, None
+
+
 def historical_score_adjustment(raw_score, side, closed_records, min_bucket_samples=20):
     """Small, shrinkage-based score adjustment from matured signal-path outcomes.
 
@@ -936,22 +976,13 @@ def analyze(symbol, performance=None):
     dow_15m_opposed = dow_15m.startswith(opposing_trend)
     dow_1h_opposed = dow_1h.startswith(opposing_trend)
 
-    if side == "LONG" and btc_bias == "نزولی":
-        confirmed_15m_retest = (
-            "مقاومت" in sr_15m["breakout"] and
-            "پولبک موفق" in sr_15m["retest"] and
-            sr_15m["long_points"] >= 12
-        )
-        aligned_reclaim = (
-            long_reclaim and not structure_opposed_early and
-            dow_15m.startswith("صعودی") and dow_1h.startswith("صعودی")
-        )
-        if not (confirmed_15m_retest or aligned_reclaim):
-            logging.info(
-                "%s LONG rejected: BTC 4h is bearish and no strong 15m retest/reclaim confirmation exists",
-                symbol
-            )
-            return None
+    btc_gate_allowed, btc_gate_reason = btc_countertrend_gate(
+        side, btc_bias, structure, long_reclaim, short_reclaim,
+        dow_15m, dow_1h, sr_15m
+    )
+    if not btc_gate_allowed:
+        logging.info("%s rejected: %s", symbol, btc_gate_reason)
+        return None
 
     # Use OURBIT's latest ticker price as the entry reference.
     # Put the stop beyond a confirmed market swing with an ATR buffer.
@@ -1243,6 +1274,16 @@ def estimated_outcome_r(item, result):
         return None
     return round(gross_r - estimated_cost_r, 4)
 
+
+
+
+def filter_closed_records_to_universe(closed_records, eligible_symbols):
+    """Keep historical records only for the currently eligible crypto USDT-M universe."""
+    eligible = {str(symbol).upper() for symbol in eligible_symbols}
+    return [
+        item for item in (closed_records or [])
+        if str(item.get("symbol", "")).upper() in eligible
+    ]
 
 
 def build_performance_analytics(closed_records):
@@ -1687,6 +1728,15 @@ def main():
     )
     performance = load_performance()
     eligible_symbols = {ticker["symbol"] for ticker in all_tickers}
+    calibration_performance = dict(performance)
+    calibration_performance["closed"] = filter_closed_records_to_universe(
+        performance["closed"], eligible_symbols
+    )
+    logging.info(
+        "Historical calibration universe: eligible_closed=%d excluded_noncurrent_or_noncrypto=%d",
+        len(calibration_performance["closed"]),
+        len(performance["closed"]) - len(calibration_performance["closed"])
+    )
 
     # Remove stale pending trackers and duplicate-alert keys for contracts no longer
     # present in OURBIT's current supported crypto USDT-M universe. Keep closed history.
@@ -1718,7 +1768,7 @@ def main():
     for index, ticker in enumerate(tickers, start=1):
         symbol = ticker["symbol"]
         try:
-            signal = analyze(symbol, performance)
+            signal = analyze(symbol, calibration_performance)
             if not signal:
                 continue
             block_reason = signal_block_reason(performance, symbol)
@@ -1767,7 +1817,9 @@ def main():
             logging.info("Progress %d/%d", index, len(tickers))
         time.sleep(0.12)
 
-    performance["analytics"] = build_performance_analytics(performance["closed"])
+    performance["analytics"] = build_performance_analytics(
+        filter_closed_records_to_universe(performance["closed"], eligible_symbols)
+    )
     log_performance_analytics(performance["analytics"])
 
     STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
