@@ -49,7 +49,7 @@ class AdvancedMarketAnalysisTests(unittest.TestCase):
         self.assertEqual(fair_value_gap_analysis(rows)["direction"], "none")
 
     def test_order_block_is_explicitly_a_proxy_zone(self):
-        rows = [candle(10, 10.5, 9.5, 10) for _ in range(30)]
+        rows = [candle(10, 10.5, 9.5, 10) for _ in range(32)]
         rows[-2] = candle(10, 10.2, 9.0, 9.5)
         rows[-1] = candle(10, 12, 9.9, 11.8)
         result = order_block_proxy_analysis(rows)
@@ -57,7 +57,7 @@ class AdvancedMarketAnalysisTests(unittest.TestCase):
         self.assertIsNotNone(result["lower"])
 
     def test_volume_analysis_returns_relative_volume_obv_and_cmf(self):
-        rows = [candle(10+i, 11+i, 9+i, 10.5+i, 100) for i in range(21)]
+        rows = [candle(10+i, 11+i, 9+i, 10.5+i, 100) for i in range(22)]
         rows[-1]["volume"] = 250
         result = volume_profile_analysis(rows)
         self.assertAlmostEqual(result["relative_volume"], 2.5)
