@@ -9,6 +9,8 @@ from pathlib import Path
 from urllib.parse import quote
 
 import requests
+
+from advanced_analysis import advanced_market_context
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
@@ -904,6 +906,7 @@ def analyze(symbol, performance=None):
     dow_1h = dow_theory_trend(h1)
     dow_4h = dow_theory_trend(h4)
     avg_volume = sum(x["volume"] for x in m15[-21:-1]) / 20
+    advanced_context = advanced_market_context(m15, current_adx, current_atr)
 
     indicators = (e4_50, e4_200, e1_20, e1_50, e15_20, current_rsi)
     if not all(math.isfinite(x) for x in indicators):
@@ -1117,6 +1120,28 @@ def analyze(symbol, performance=None):
     atr_pct = current_atr / entry if entry > 0 else 0.0
     score = 50
     reasons = []
+    advanced_points = (advanced_context["long_points"] if side == "LONG"
+                       else advanced_context["short_points"])
+    # Keep newly added pattern/SMC/volume heuristics subordinate to price structure.
+    score += min(10, advanced_points)
+    regime = advanced_context["regime"]["regime"]
+    if regime == "high_volatility":
+        score -= 4
+        reasons.append("رژیم نوسان بسیار بالا؛ امتیاز تحلیل پیشرفته تعدیل شد")
+    elif regime == "ranging":
+        reasons.append("رژیم رنج؛ شکست‌ها نیازمند تأیید و تثبیت بیشترند")
+    if advanced_context["patterns"]["patterns"]:
+        reasons.append("الگوهای کندلی: " + ", ".join(advanced_context["patterns"]["patterns"]))
+    sweep_name = advanced_context["liquidity_sweep"]["signal"]
+    if sweep_name != "none":
+        reasons.append("وضعیت نقدینگی: " + sweep_name)
+    if advanced_context["fvg"]["direction"] != "none":
+        reasons.append("عدم تعادل سه‌کندلی FVG: " + advanced_context["fvg"]["direction"])
+    if advanced_context["order_block_proxy"]["direction"] != "none":
+        reasons.append("ناحیه کندلی شبیه Order Block (صرفاً proxy): " + advanced_context["order_block_proxy"]["direction"])
+    volume_context = advanced_context["volume"]
+    if volume_context["relative_volume"] is not None:
+        reasons.append(f"حجم نسبی: {volume_context['relative_volume']:.2f}x؛ OBV: {volume_context['obv_trend']}؛ CMF: {volume_context['cmf']}")
     # Soft multi-timeframe S/R confirmation. It never blocks a setup.
     sr_points = 0
     for timeframe, sr_data, weight in (("15m", sr_15m, 1.0), ("1h", sr_1h, 0.5), ("4h", sr_4h, 0.5)):
@@ -1274,6 +1299,7 @@ def analyze(symbol, performance=None):
         "trade_imbalance": flow["trade_imbalance"],
         "funding_rate": flow["funding_rate"],
         "btc_bias": btc_bias, "atr_pct": atr_pct, "entry_drift_atr": entry_drift_atr,
+        "advanced_context": advanced_context,
         "quality_score": score, "raw_quality_score": raw_quality_score,
         "historical_score_adjustment": historical_adjustment,
         "calibration_samples": calibration_samples, "reasons": reasons,
