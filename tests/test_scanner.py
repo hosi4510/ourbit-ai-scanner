@@ -382,3 +382,14 @@ class ShadowOutcomeClassificationTests(unittest.TestCase):
         self.assertEqual(performance["closed"], [])
         self.assertEqual(performance["pending"], [])
         self.assertEqual(performance["notification_outbox"], [])
+
+
+class ShadowHistoryIsolationTests(unittest.TestCase):
+    def test_shadow_results_are_not_part_of_live_calibration_input(self):
+        live_closed = [{"symbol": "BTC_USDT", "side": "LONG", "estimated_r": 1.0}]
+        shadow_closed = [{"symbol": "BTC_USDT", "side": "SHORT", "estimated_r": -1.0}]
+        live_stats = scanner.build_performance_analytics(live_closed)
+        shadow_stats = scanner.build_performance_analytics(shadow_closed)
+        self.assertEqual(live_stats["overall"]["net_r"], 1.0)
+        self.assertEqual(shadow_stats["overall"]["net_r"], -1.0)
+        self.assertEqual(live_stats["by_side"]["SHORT"]["scored_records"], 0)
