@@ -302,3 +302,45 @@ class HigherTimeframeDirectionGateTests(unittest.TestCase):
         )
         self.assertTrue(allowed)
         self.assertEqual(cap, 100)
+
+
+
+class ShadowValidationTests(unittest.TestCase):
+    def make_signal(self):
+        return {
+            "symbol": "BTC_USDT", "side": "SHORT",
+            "entry": 100.0, "stop": 105.0, "tp1": 95.0, "tp2": 90.0,
+            "candle_time": 1_800_000_000,
+            "created_at": "2026-12-10T00:00:00+00:00",
+            "quality_score": 82, "raw_quality_score": 82,
+            "risk_budget": 0.3, "rsi": 38.0, "adx": 25.0,
+            "atr_pct": 0.01, "btc_bias": "نزولی",
+            "structure": "سقف و کف پایین‌تر",
+            "dow_15m": "نزولی (LH/LL)",
+            "dow_1h": "نزولی (LH/LL)",
+            "dow_4h": "ترکیبی/درحال‌تغییر",
+            "entry_drift_atr": 0.2, "tp1_r": 1.0, "tp2_r": 2.0,
+            "stop_basis": "test", "target_basis": "test", "reasons": [],
+        }
+
+    def test_shadow_candidate_is_recorded_once_per_signal_candle(self):
+        performance = {"shadow_pending": [], "shadow_closed": []}
+        signal = self.make_signal()
+        self.assertTrue(scanner.record_shadow_candidate(performance, signal))
+        self.assertFalse(scanner.record_shadow_candidate(performance, signal))
+        self.assertEqual(len(performance["shadow_pending"]), 1)
+        self.assertEqual(performance.get("pending", []), [])
+
+    @patch.object(scanner, "send_telegram")
+    def test_shadow_outcomes_never_create_telegram_notifications(self, send):
+        performance = {"notification_outbox": []}
+        item = {"symbol": "BTC_USDT", "side": "SHORT", "candle_time": 123,
+                "tracking_type": "shadow"}
+        scanner.enqueue_outcome_alert(performance, item, "TP1", "shadow")
+        self.assertEqual(performance["notification_outbox"], [])
+        send.assert_not_called()
+
+    def test_shadow_candidate_does_not_block_live_signal_same_symbol(self):
+        performance = {"pending": [], "closed": [], "shadow_pending": [], "shadow_closed": []}
+        scanner.record_shadow_candidate(performance, self.make_signal())
+        self.assertIsNone(scanner.signal_block_reason(performance, "BTC_USDT"))
