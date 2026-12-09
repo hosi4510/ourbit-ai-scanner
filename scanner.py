@@ -1650,8 +1650,8 @@ def update_signal_outcomes(performance):
                 closed_item["result"] = result
                 closed_item["estimated_r"] = estimated_outcome_r(closed_item, result)
                 closed_item["outcome_model"] = "50% TP1, 50% TP2/SL; estimated round-trip cost"
-                closed_item["tracking_type"] = "signal_path_only"
-                closed_item["execution_status"] = "not_verified"
+                closed_item["tracking_type"] = item.get("tracking_type", "signal_path_only")
+                closed_item["execution_status"] = item.get("execution_status", "not_verified")
                 closed_item["closed_at"] = datetime.now(timezone.utc).isoformat()
                 newly_closed.append(closed_item)
             else:
