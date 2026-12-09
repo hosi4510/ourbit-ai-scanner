@@ -808,6 +808,43 @@ def btc_countertrend_gate(side, btc_bias, structure, long_reclaim, short_reclaim
     return True, None
 
 
+
+def higher_timeframe_direction_gate(side, dow_1h, dow_4h, btc_bias, sr_15m):
+    """Reject unsupported counter-4h setups and cap scores when HTF direction is unclear."""
+    aligned = "صعودی" if side == "LONG" else "نزولی"
+    opposing = "نزولی" if side == "LONG" else "صعودی"
+    one_hour_aligned = str(dow_1h).startswith(aligned)
+    four_hour_aligned = str(dow_4h).startswith(aligned)
+    four_hour_opposed = str(dow_4h).startswith(opposing)
+    btc_aligned = str(btc_bias).startswith(aligned)
+
+    breakout = str(sr_15m.get("breakout", ""))
+    retest = str(sr_15m.get("retest", ""))
+    points_key = "long_points" if side == "LONG" else "short_points"
+    level_word = "مقاومت" if side == "LONG" else "حمایت"
+    confirmed_15m_retest = (
+        level_word in breakout
+        and "پولبک موفق" in retest
+        and number(sr_15m.get(points_key), 0) >= 12
+    )
+
+    if four_hour_opposed and not (
+        one_hour_aligned and confirmed_15m_retest and btc_aligned
+    ):
+        return (
+            False,
+            f"{side} خلاف جهت داو 4h بدون تأیید هم‌زمان 1h، پولبک 15m و BTC",
+            0,
+        )
+
+    # Mixed/unknown higher timeframes cannot support an 80+ quality rating.
+    if not one_hour_aligned and not four_hour_aligned:
+        return True, "ساختار 1h و 4h هم‌جهت نیست؛ سقف کیفیت 69", 69
+    if not one_hour_aligned or not four_hour_aligned:
+        return True, "یکی از تایم‌فریم‌های 1h یا 4h هم‌جهت نیست؛ سقف کیفیت 79", 79
+    return True, None, 100
+
+
 def historical_score_adjustment(raw_score, side, closed_records, min_bucket_samples=20):
     """Small, shrinkage-based score adjustment from matured signal-path outcomes.
 
@@ -982,6 +1019,13 @@ def analyze(symbol, performance=None):
     )
     if not btc_gate_allowed:
         logging.info("%s rejected: %s", symbol, btc_gate_reason)
+        return None
+
+    htf_allowed, htf_gate_reason, htf_score_cap = higher_timeframe_direction_gate(
+        side, dow_1h, dow_4h, btc_bias, sr_15m
+    )
+    if not htf_allowed:
+        logging.info("%s rejected: %s", symbol, htf_gate_reason)
         return None
 
     # Use OURBIT's latest ticker price as the entry reference.
@@ -1194,11 +1238,18 @@ def analyze(symbol, performance=None):
         score = min(score, 94)
         reasons.append("جهت بیت‌کوین در دسترس نیست؛ سقف امتیاز تعدیل شد")
 
+    if htf_score_cap < 100:
+        score = min(score, htf_score_cap)
+        if htf_gate_reason:
+            reasons.append(htf_gate_reason)
+
     raw_quality_score = max(0, min(100, score))
     calibrated_score, historical_adjustment, calibration_samples, calibrated = historical_score_adjustment(
         raw_quality_score, side, (performance or {}).get("closed", [])
     )
     score = max(0, min(100, calibrated_score))
+    # Historical adjustment must never bypass the higher-timeframe quality ceiling.
+    score = min(score, htf_score_cap)
     if calibrated:
         reasons.append(
             f"تعدیل تجربی امتیاز: {historical_adjustment:+.1f} بر اساس {calibration_samples} نتیجه مشابه؛ احتمال برد نیست"
