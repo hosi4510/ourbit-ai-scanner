@@ -1724,11 +1724,9 @@ def track_shadow_outcomes(performance):
     all_pending = performance.get("pending", [])
     performance["pending"] = [item for item in all_pending if item.get("tracking_type") != "shadow"]
     performance["shadow_pending"] = [item for item in all_pending if item.get("tracking_type") == "shadow"]
-    newly_closed = performance.get("closed", [])[before_closed:]
-    shadow_new = [item for item in newly_closed if item.get("tracking_type") == "shadow"]
-    performance["closed"] = performance.get("closed", [])[:before_closed] + [
-        item for item in newly_closed if item.get("tracking_type") != "shadow"
-    ]
+    all_closed = performance.get("closed", [])
+    shadow_new = [item for item in all_closed if item.get("tracking_type") == "shadow"]
+    performance["closed"] = [item for item in all_closed if item.get("tracking_type") != "shadow"]
     shadow_closed.extend(shadow_new)
     performance["shadow_closed"] = shadow_closed[-500:]
     if shadow_new:
