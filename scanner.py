@@ -1885,6 +1885,15 @@ def main():
     if removed_pending:
         logging.info("Removed %d stale pending records for unsupported/non-crypto contracts.", removed_pending)
 
+    old_shadow_pending_count = len(performance["shadow_pending"])
+    performance["shadow_pending"] = [
+        item for item in performance["shadow_pending"]
+        if str(item.get("symbol", "")).upper() in eligible_symbols
+    ]
+    removed_shadow_pending = old_shadow_pending_count - len(performance["shadow_pending"])
+    if removed_shadow_pending:
+        logging.info("Removed %d stale shadow records for unsupported/non-crypto contracts.", removed_shadow_pending)
+
     cleaned_state = {}
     for key, value in state.items():
         if str(key).startswith("_"):
