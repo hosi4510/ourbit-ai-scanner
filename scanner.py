@@ -1758,6 +1758,7 @@ def record_shadow_candidate(performance, signal):
         "stop_basis": signal.get("stop_basis"),
         "target_basis": signal.get("target_basis"),
         "reasons": signal.get("reasons", []),
+        "advanced_context": signal.get("advanced_context", {}),
         "tp1_hit": False,
         "tracking_type": "shadow",
         "execution_status": "not_executed",
@@ -1881,6 +1882,11 @@ def format_signal(signal):
         f"جهت BTC چهار‌ساعته: {signal['btc_bias']} | ATR٪: {signal['atr_pct']*100:.2f}%\n"
         f"دلایل تقویت: {', '.join(signal['reasons']) if signal['reasons'] else 'تأیید اضافه ثبت نشد'}\n"
         f"RSI 15m: {signal['rsi']:.1f}\n"
+        f"رژیم بازار: {signal.get('advanced_context', {}).get('regime', {}).get('regime', 'نامشخص')}\n"
+        f"الگوهای کندلی: {', '.join(signal.get('advanced_context', {}).get('patterns', {}).get('patterns', [])) or 'موردی ثبت نشد'}\n"
+        f"شکار نقدینگی: {signal.get('advanced_context', {}).get('liquidity_sweep', {}).get('signal', 'none')} | FVG: {signal.get('advanced_context', {}).get('fvg', {}).get('direction', 'none')}\n"
+        f"Order Block proxy: {signal.get('advanced_context', {}).get('order_block_proxy', {}).get('direction', 'none')}\n"
+        f"حجم نسبی: {signal.get('advanced_context', {}).get('volume', {}).get('relative_volume', 'ناموجود')} | OBV: {signal.get('advanced_context', {}).get('volume', {}).get('obv_trend', 'unknown')} | CMF: {signal.get('advanced_context', {}).get('volume', {}).get('cmf', 'ناموجود')}\n"
         "هشدار: کارمزد/لغزش و فاصله لیکوییدیشن تخمینی‌اند و تضمین ایمنی نیستند؛ اهرم و مارجین واقعی را در OURBIT بررسی کن. امتیاز کیفیت احتمال برد نیست. پیگیری TP/SL فقط مسیر فرضی قیمت سیگنال را می‌سنجد، نه اجرای واقعی سفارش یا پوزیشن حساب. سفارش خودکار غیرفعال است."
     )
 
@@ -2022,6 +2028,7 @@ def main():
                     "stop_basis": signal.get("stop_basis"),
                     "target_basis": signal.get("target_basis"),
                     "reasons": signal.get("reasons", []),
+                    "advanced_context": signal.get("advanced_context", {}),
                     "tp1_hit": False
                 })
             else:
