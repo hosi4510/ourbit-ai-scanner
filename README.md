@@ -63,3 +63,6 @@ The current tracked signal-path dataset contains 84 scored SHORT outcomes with a
 - Shadow candidates never enter the live pending list, never block a live signal on the same symbol, and never generate TP/SL Telegram notifications.
 - Shadow outcomes are stored separately in `shadow_closed` and summarized under `shadow_analytics`; they do not contaminate live strategy calibration or live performance statistics.
 - A direction must be judged from a meaningful forward sample and realistic execution costs before its alert quarantine is lifted. Shadow results are still theoretical signal-path results, not exchange fills or verified account PnL.
+
+
+- A quarantined direction is automatically eligible for Telegram reactivation only after at least 30 scored forward shadow outcomes, positive net R, average expectancy of at least +0.10R, profit factor of at least 1.20, and maximum drawdown no greater than 8R. Otherwise it remains silent in shadow mode. These are conservative engineering gates, not proof of future profitability.

@@ -1399,6 +1399,36 @@ def build_performance_analytics(closed_records):
     return {"overall": summarize(records), "by_side": by_side}
 
 
+def shadow_side_release_decision(performance, side, min_samples=30,
+                                 min_average_r=0.10, min_profit_factor=1.20,
+                                 max_drawdown_r=8.0):
+    """Release a quarantined direction only after a positive forward shadow sample."""
+    side = str(side).upper()
+    records = [
+        item for item in performance.get("shadow_closed", [])
+        if str(item.get("side", "")).upper() == side
+    ]
+    stats = build_performance_analytics(records)["by_side"].get(side, {})
+    count = stats.get("scored_records", 0)
+    if count < min_samples:
+        return False, f"فقط {count}/{min_samples} نتیجه سایه‌ای معتبر"
+    average_r = stats.get("average_r")
+    profit_factor = stats.get("profit_factor")
+    drawdown = stats.get("max_drawdown_r")
+    if (average_r is None or average_r < min_average_r
+            or profit_factor is None or profit_factor < min_profit_factor
+            or drawdown is None or drawdown > max_drawdown_r
+            or stats.get("net_r", 0) <= 0):
+        return False, (
+            f"شرایط آزادسازی برقرار نیست: AvgR={average_r}, PF={profit_factor}, "
+            f"DD={drawdown}, NetR={stats.get('net_r')}"
+        )
+    return True, (
+        f"آزادسازی خودکار تأیید شد: n={count}, AvgR={average_r}, "
+        f"PF={profit_factor}, DD={drawdown}"
+    )
+
+
 def log_performance_analytics(analytics):
     """Log directional statistics without presenting them as verified account PnL."""
     for side in ("LONG", "SHORT"):
@@ -1918,12 +1948,18 @@ def main():
             if not signal:
                 continue
             if not signal_side_enabled(signal["side"]):
-                recorded = record_shadow_candidate(performance, signal)
-                logging.warning(
-                    "%s %s candidate quarantined; shadow_recorded=%s pending separate validation",
-                    symbol, signal["side"], recorded
+                release_ready, release_reason = shadow_side_release_decision(
+                    performance, signal["side"]
                 )
-                continue
+                if not release_ready:
+                    recorded = record_shadow_candidate(performance, signal)
+                    logging.warning(
+                        "%s %s candidate quarantined; shadow_recorded=%s; %s",
+                        symbol, signal["side"], recorded, release_reason
+                    )
+                    continue
+                logging.warning("%s %s quarantine automatically lifted: %s",
+                                symbol, signal["side"], release_reason)
             block_reason = signal_block_reason(performance, symbol)
             if block_reason:
                 logging.info("%s candidate suppressed: %s", symbol, block_reason)
