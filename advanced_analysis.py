@@ -34,7 +34,7 @@ def _range(candle):
 
 def candle_pattern_analysis(candles):
     """Recognize a small set of common, close-confirmed candle patterns."""
-    if len(candles) < 3:
+    if len(candles) < 2:
         return {"patterns": [], "long_points": 0, "short_points": 0}
     c, p = candles[-1], candles[-2]
     span = _range(c)
