@@ -55,3 +55,11 @@ This is an experimental rule-based scanner, not an AI model and not a profitabil
 ### Temporary SHORT alert quarantine
 
 The current tracked signal-path dataset contains 84 scored SHORT outcomes with an 11.9% win rate, -0.812 average R, and 0.1295 profit factor, versus only 5 scored LONG outcomes. The workflow therefore suppresses SHORT Telegram alerts while the short strategy is revalidated. This is a temporary risk-control measure, not proof that LONG is profitable; the LONG sample is too small. Re-enable SHORT only after a separate out-of-sample and forward paper test demonstrates positive expectancy after realistic costs.
+
+
+### Silent shadow validation for quarantined directions
+
+- A direction disabled by `DISABLED_SIGNAL_SIDES` is not sent to Telegram. Qualified candidates are stored separately in `shadow_pending` and evaluated against subsequent closed OURBIT candles using the same conservative stop/target path resolver.
+- Shadow candidates never enter the live pending list, never block a live signal on the same symbol, and never generate TP/SL Telegram notifications.
+- Shadow outcomes are stored separately in `shadow_closed` and summarized under `shadow_analytics`; they do not contaminate live strategy calibration or live performance statistics.
+- A direction must be judged from a meaningful forward sample and realistic execution costs before its alert quarantine is lifted. Shadow results are still theoretical signal-path results, not exchange fills or verified account PnL.
