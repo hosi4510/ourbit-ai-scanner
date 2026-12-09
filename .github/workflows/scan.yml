@@ -57,7 +57,7 @@ jobs:
           DISABLED_SIGNAL_SIDES: "SHORT"
         run: python scanner.py
 
-      - name: Save duplicate-alert state
+      - name: Save scanner and shadow-paper state
         run: |
           git add -f state.json performance.json
           if ! git diff --cached --quiet; then
