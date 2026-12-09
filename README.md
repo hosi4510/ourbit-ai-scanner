@@ -66,3 +66,21 @@ The current tracked signal-path dataset contains 84 scored SHORT outcomes with a
 
 
 - A quarantined direction is automatically eligible for Telegram reactivation only after at least 30 scored forward shadow outcomes, positive net R, average expectancy of at least +0.10R, profit factor of at least 1.20, and maximum drawdown no greater than 8R. Otherwise it remains silent in shadow mode. These are conservative engineering gates, not proof of future profitability.
+
+
+## Advanced OHLCV market context
+
+The scanner now includes a separate, testable analysis module for:
+- Market regime classification (trend, range, transition and high volatility).
+- Common candle patterns (engulfing, hammer/pin bars, doji, inside/outside bars).
+- Liquidity-sweep heuristics around recent range highs/lows.
+- Three-candle fair-value-gap (FVG) detection and basic mitigation checks.
+- A clearly labelled candle-based Order Block proxy after displacement/BOS.
+- Relative volume, OBV direction and Chaikin Money Flow (CMF).
+
+These are explainable OHLCV-derived heuristics. They are not proof of institutional orders,
+not a full footprint/order-flow model, and not a claim of predictive certainty. The advanced
+module contributes a capped score adjustment so it cannot overwhelm the existing multi-timeframe
+structure, S/R, BTC context and risk checks. Missing exchange data must remain missing rather
+than being fabricated. A historical, no-lookahead walk-forward backtest with fees and slippage
+is still required before treating any new feature as validated.
