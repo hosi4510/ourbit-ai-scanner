@@ -248,3 +248,46 @@ class HistoricalUniverseFilterTests(unittest.TestCase):
         records = [{"symbol": "btc_usdt", "side": "LONG", "estimated_r": 1.0}]
         filtered = scanner.filter_closed_records_to_universe(records, {"BTC_USDT"})
         self.assertEqual(len(filtered), 1)
+
+
+class HigherTimeframeDirectionGateTests(unittest.TestCase):
+    def setUp(self):
+        self.confirmed_short_retest = {
+            "breakout": "شکست حمایت با تثبیت کندلی",
+            "retest": "پولبک موفق به حمایت شکسته‌شده",
+            "short_points": 12,
+            "long_points": 0,
+        }
+
+    def test_short_against_bullish_4h_is_rejected_without_1h_confirmation(self):
+        allowed, reason, cap = scanner.higher_timeframe_direction_gate(
+            "SHORT", "ترکیبی/درحال‌تغییر", "صعودی (HH/HL)",
+            "نزولی", {"breakout": "شکست حمایت", "retest": "بدون بازآزمایی", "short_points": 8}
+        )
+        self.assertFalse(allowed)
+        self.assertIn("خلاف جهت داو 4h", reason)
+        self.assertEqual(cap, 0)
+
+    def test_counter_4h_short_needs_all_three_confirmations(self):
+        allowed, reason, cap = scanner.higher_timeframe_direction_gate(
+            "SHORT", "نزولی (LH/LL)", "صعودی (HH/HL)",
+            "نزولی", self.confirmed_short_retest
+        )
+        self.assertTrue(allowed)
+        self.assertEqual(cap, 69)
+
+    def test_mixed_1h_and_4h_caps_score_at_69(self):
+        allowed, reason, cap = scanner.higher_timeframe_direction_gate(
+            "SHORT", "ترکیبی/درحال‌تغییر", "ترکیبی/درحال‌تغییر",
+            "نزولی", self.confirmed_short_retest
+        )
+        self.assertTrue(allowed)
+        self.assertEqual(cap, 69)
+
+    def test_aligned_1h_and_4h_have_no_extra_cap(self):
+        allowed, reason, cap = scanner.higher_timeframe_direction_gate(
+            "SHORT", "نزولی (LH/LL)", "نزولی (LH/LL)",
+            "نزولی", self.confirmed_short_retest
+        )
+        self.assertTrue(allowed)
+        self.assertEqual(cap, 100)
