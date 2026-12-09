@@ -3647,5 +3647,50 @@
         "max_drawdown_r": 70.0447
       }
     }
+  },
+  "shadow_pending": [],
+  "shadow_closed": [],
+  "shadow_analytics": {
+    "overall": {
+      "closed_records": 0,
+      "scored_records": 0,
+      "unscored_records": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakeven": 0,
+      "win_rate_pct": null,
+      "average_r": null,
+      "net_r": 0.0,
+      "profit_factor": null,
+      "max_drawdown_r": 0.0
+    },
+    "by_side": {
+      "LONG": {
+        "closed_records": 0,
+        "scored_records": 0,
+        "unscored_records": 0,
+        "wins": 0,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate_pct": null,
+        "average_r": null,
+        "net_r": 0.0,
+        "profit_factor": null,
+        "max_drawdown_r": 0.0
+      },
+      "SHORT": {
+        "closed_records": 0,
+        "scored_records": 0,
+        "unscored_records": 0,
+        "wins": 0,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate_pct": null,
+        "average_r": null,
+        "net_r": 0.0,
+        "profit_factor": null,
+        "max_drawdown_r": 0.0
+      }
+    }
   }
 }
