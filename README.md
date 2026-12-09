@@ -42,3 +42,10 @@ This is an experimental rule-based scanner, not an AI model and not a profitabil
 - An aligned 15m breakout without a successful retest receives an 8-point penalty and caps the score at 70.
 - When BTC 4h bias is bearish, LONG candidates require either a confirmed 15m resistance retest or a strong EMA20 reclaim with aligned 15m structure and 15m/1h Dow trends.
 - Historical score adjustment activates only after at least 20 matured outcomes in the same side and 10-point raw-score bucket. It shrinks bucket results toward the side-wide average estimated R and is capped at +/-8 points. It is not a win probability; until the sample threshold is met, the raw score is retained.
+
+
+### Higher-timeframe direction safeguards
+
+- A setup against the 4h Dow direction is rejected unless 1h Dow, a confirmed aligned 15m break-and-retest, and BTC 4h bias all support the trade direction.
+- When both 1h and 4h Dow direction are mixed/unknown, the quality score is capped at 69. When only one higher timeframe is aligned, the score is capped at 79.
+- Historical calibration cannot raise a score above these higher-timeframe caps.
