@@ -20,6 +20,11 @@ TELEGRAM_TEST_ONLY = os.getenv("TELEGRAM_TEST_ONLY", "false").lower() == "true"
 MAX_SYMBOLS = int(os.getenv("MAX_SYMBOLS_PER_RUN", "500"))
 MAX_ENTRY_DRIFT_ATR = float(os.getenv("MAX_ENTRY_DRIFT_ATR", "0.75"))
 SIGNAL_COOLDOWN_MINUTES = int(os.getenv("SIGNAL_COOLDOWN_MINUTES", "60"))
+DISABLED_SIGNAL_SIDES = {
+    side.strip().upper()
+    for side in os.getenv("DISABLED_SIGNAL_SIDES", "").split(",")
+    if side.strip()
+}
 MIN_TP1_R = float(os.getenv("MIN_TP1_R", "1.0"))
 ACCOUNT_EQUITY = float(os.getenv("ACCOUNT_EQUITY_USDT", "30"))
 RISK_PERCENT = float(os.getenv("RISK_PERCENT", "1.0"))
@@ -1278,6 +1283,14 @@ def analyze(symbol, performance=None):
         "candle_time": current["time"], "created_at": datetime.now(timezone.utc).isoformat()
     }
 
+def signal_side_enabled(side, disabled_sides=None):
+    """Return whether a direction is allowed to generate user-facing alerts."""
+    disabled = DISABLED_SIGNAL_SIDES if disabled_sides is None else {
+        str(value).strip().upper() for value in disabled_sides
+    }
+    return str(side).strip().upper() not in disabled
+
+
 def signal_block_reason(performance, symbol, now=None):
     """Avoid stacking same-symbol alerts and rapid re-entries after a closed signal."""
     symbol = str(symbol).upper()
@@ -1821,6 +1834,12 @@ def main():
         try:
             signal = analyze(symbol, calibration_performance)
             if not signal:
+                continue
+            if not signal_side_enabled(signal["side"]):
+                logging.warning(
+                    "%s %s candidate quarantined: this direction is disabled pending performance revalidation",
+                    symbol, signal["side"]
+                )
                 continue
             block_reason = signal_block_reason(performance, symbol)
             if block_reason:
