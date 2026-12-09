@@ -4,6 +4,17 @@ from unittest.mock import patch
 import scanner
 
 
+class SignalSideSafetyTests(unittest.TestCase):
+    def test_disabled_direction_is_suppressed_case_insensitively(self):
+        self.assertFalse(scanner.signal_side_enabled("SHORT", {"short"}))
+
+    def test_other_direction_remains_enabled(self):
+        self.assertTrue(scanner.signal_side_enabled("LONG", {"SHORT"}))
+
+    def test_direction_is_enabled_when_quarantine_is_empty(self):
+        self.assertTrue(scanner.signal_side_enabled("SHORT", set()))
+
+
 class SignalControlTests(unittest.TestCase):
     def test_pending_signal_blocks_same_symbol(self):
         performance = {"pending": [{"symbol": "BTC_USDT"}], "closed": []}

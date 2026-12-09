@@ -53,6 +53,8 @@ jobs:
           MAX_SYMBOLS_PER_RUN: "300"
           MAX_ENTRY_DRIFT_ATR: "0.75"
           RISK_PERCENT: "1.0"
+          # Temporarily quarantine SHORT alerts: 84 matured paths show 11.9% wins and 0.13 PF.
+          DISABLED_SIGNAL_SIDES: "SHORT"
         run: python scanner.py
 
       - name: Save duplicate-alert state
