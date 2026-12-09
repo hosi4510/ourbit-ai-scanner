@@ -1432,10 +1432,16 @@ def load_performance():
         data = {}
     data.setdefault("pending", [])
     data.setdefault("closed", [])
+    data.setdefault("shadow_pending", [])
+    data.setdefault("shadow_closed", [])
     if not isinstance(data["pending"], list):
         data["pending"] = []
     if not isinstance(data["closed"], list):
         data["closed"] = []
+    if not isinstance(data["shadow_pending"], list):
+        data["shadow_pending"] = []
+    if not isinstance(data["shadow_closed"], list):
+        data["shadow_closed"] = []
     return data
 
 
@@ -1665,8 +1671,76 @@ def update_signal_outcomes(performance):
                      len(newly_closed), counts)
 
 
+def record_shadow_candidate(performance, signal):
+    """Persist a disabled-side candidate for silent forward paper validation."""
+    performance.setdefault("shadow_pending", [])
+    performance.setdefault("shadow_closed", [])
+    symbol = str(signal["symbol"]).upper()
+    side = str(signal["side"]).upper()
+    candle_time = int(signal["candle_time"])
+    for item in performance["shadow_pending"] + performance["shadow_closed"]:
+        if (str(item.get("symbol", "")).upper() == symbol
+                and str(item.get("side", "")).upper() == side
+                and int(item.get("candle_time", -1)) == candle_time):
+            return False
+    item = {
+        "symbol": symbol, "side": side,
+        "entry": signal["entry"], "stop": signal["stop"],
+        "tp1": signal["tp1"], "tp2": signal["tp2"],
+        "candle_time": candle_time,
+        "created_at": signal.get("created_at") or datetime.now(timezone.utc).isoformat(),
+        "quality_score": signal.get("quality_score"),
+        "raw_quality_score": signal.get("raw_quality_score", signal.get("quality_score")),
+        "risk_budget": signal.get("risk_budget"),
+        "rsi": signal.get("rsi"), "adx": signal.get("adx"),
+        "atr_pct": signal.get("atr_pct"), "btc_bias": signal.get("btc_bias"),
+        "structure": signal.get("structure"),
+        "dow_15m": signal.get("dow_15m"), "dow_1h": signal.get("dow_1h"),
+        "dow_4h": signal.get("dow_4h"),
+        "entry_drift_atr": signal.get("entry_drift_atr"),
+        "tp1_r": signal.get("tp1_r"), "tp2_r": signal.get("tp2_r"),
+        "stop_basis": signal.get("stop_basis"),
+        "target_basis": signal.get("target_basis"),
+        "reasons": signal.get("reasons", []),
+        "tp1_hit": False,
+        "tracking_type": "shadow",
+        "execution_status": "not_executed",
+    }
+    performance["shadow_pending"].append(item)
+    logging.info("Shadow candidate recorded: %s %s score=%s", symbol, side, item["quality_score"])
+    return True
+
+
+def track_shadow_outcomes(performance):
+    """Reuse the conservative live path resolver while keeping shadow results isolated."""
+    shadow_pending = performance.setdefault("shadow_pending", [])
+    shadow_closed = performance.setdefault("shadow_closed", [])
+    if not shadow_pending:
+        return
+    before_closed = len(performance.setdefault("closed", []))
+    performance["pending"] = list(performance.get("pending", [])) + shadow_pending
+    performance["shadow_pending"] = []
+    update_signal_outcomes(performance)
+    all_pending = performance.get("pending", [])
+    performance["pending"] = [item for item in all_pending if item.get("tracking_type") != "shadow"]
+    performance["shadow_pending"] = [item for item in all_pending if item.get("tracking_type") == "shadow"]
+    newly_closed = performance.get("closed", [])[before_closed:]
+    shadow_new = [item for item in newly_closed if item.get("tracking_type") == "shadow"]
+    performance["closed"] = performance.get("closed", [])[:before_closed] + [
+        item for item in newly_closed if item.get("tracking_type") != "shadow"
+    ]
+    shadow_closed.extend(shadow_new)
+    performance["shadow_closed"] = shadow_closed[-500:]
+    if shadow_new:
+        logging.info("Shadow tracker closed %d candidates; total shadow outcomes=%d",
+                     len(shadow_new), len(performance["shadow_closed"]))
+
+
 def enqueue_outcome_alert(performance, item, alert_type, message):
-    """Persist an outcome alert in the outbox before attempting Telegram delivery."""
+    """Persist live outcome alerts; shadow outcomes are deliberately silent."""
+    if item.get("tracking_type") == "shadow":
+        logging.info("Shadow outcome recorded without Telegram alert: %s %s", item.get("symbol"), alert_type)
+        return
     alert_id = f"{item['symbol']}:{item['side']}:{item['candle_time']}:{alert_type}"
     outbox = performance.setdefault("notification_outbox", [])
     if any(alert.get("id") == alert_id for alert in outbox):
@@ -1827,6 +1901,7 @@ def main():
         logging.info("Removed %d stale duplicate-alert state keys for unsupported contracts.", removed_state)
 
     update_signal_outcomes(performance)
+    track_shadow_outcomes(performance)
     flush_telegram_outbox(performance)
     found = 0
     for index, ticker in enumerate(tickers, start=1):
@@ -1836,9 +1911,10 @@ def main():
             if not signal:
                 continue
             if not signal_side_enabled(signal["side"]):
+                recorded = record_shadow_candidate(performance, signal)
                 logging.warning(
-                    "%s %s candidate quarantined: this direction is disabled pending performance revalidation",
-                    symbol, signal["side"]
+                    "%s %s candidate quarantined; shadow_recorded=%s pending separate validation",
+                    symbol, signal["side"], recorded
                 )
                 continue
             block_reason = signal_block_reason(performance, symbol)
@@ -1890,7 +1966,16 @@ def main():
     performance["analytics"] = build_performance_analytics(
         filter_closed_records_to_universe(performance["closed"], eligible_symbols)
     )
+    performance["shadow_analytics"] = build_performance_analytics(
+        filter_closed_records_to_universe(performance["shadow_closed"], eligible_symbols)
+    )
     log_performance_analytics(performance["analytics"])
+    log_performance_analytics(performance["shadow_analytics"])
+    for side in ("LONG", "SHORT"):
+        stats = performance["shadow_analytics"]["by_side"][side]
+        logging.info("Shadow paper performance %s: scored=%d win_rate=%s average_R=%s net_R=%s PF=%s",
+                     side, stats["scored_records"], stats["win_rate_pct"], stats["average_r"],
+                     stats["net_r"], stats["profit_factor"])
 
     STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
     PERFORMANCE_FILE.write_text(json.dumps(performance, ensure_ascii=False, indent=2), encoding="utf-8")
