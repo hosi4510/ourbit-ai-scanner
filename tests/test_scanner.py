@@ -393,3 +393,45 @@ class ShadowHistoryIsolationTests(unittest.TestCase):
         self.assertEqual(live_stats["overall"]["net_r"], 1.0)
         self.assertEqual(shadow_stats["overall"]["net_r"], -1.0)
         self.assertEqual(live_stats["by_side"]["SHORT"]["scored_records"], 0)
+
+
+class ShadowAutoPromotionTests(unittest.TestCase):
+    def test_direction_is_not_released_before_minimum_forward_sample(self):
+        records = [
+            {"side": "SHORT", "estimated_r": 0.5, "closed_at": f"2026-12-01T00:{i:02d}:00+00:00"}
+            for i in range(29)
+        ]
+        ready, reason = scanner.shadow_side_release_decision(
+            {"shadow_closed": records}, "SHORT"
+        )
+        self.assertFalse(ready)
+        self.assertIn("29/30", reason)
+
+    def test_direction_is_released_only_after_positive_shadow_expectancy(self):
+        records = []
+        for i in range(10):
+            records.append({
+                "side": "SHORT", "estimated_r": -0.2,
+                "closed_at": f"2026-12-01T00:{i:02d}:00+00:00"
+            })
+        for i in range(10, 30):
+            records.append({
+                "side": "SHORT", "estimated_r": 0.5,
+                "closed_at": f"2026-12-01T00:{i:02d}:00+00:00"
+            })
+        ready, reason = scanner.shadow_side_release_decision(
+            {"shadow_closed": records}, "SHORT"
+        )
+        self.assertTrue(ready)
+        self.assertIn("آزادسازی خودکار", reason)
+
+    def test_bad_shadow_expectancy_keeps_direction_quarantined(self):
+        records = [
+            {"side": "SHORT", "estimated_r": -0.5,
+             "closed_at": f"2026-12-01T00:{i:02d}:00+00:00"}
+            for i in range(30)
+        ]
+        ready, _ = scanner.shadow_side_release_decision(
+            {"shadow_closed": records}, "SHORT"
+        )
+        self.assertFalse(ready)
