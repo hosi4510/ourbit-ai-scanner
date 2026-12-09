@@ -435,3 +435,53 @@ class ShadowAutoPromotionTests(unittest.TestCase):
             {"shadow_closed": records}, "SHORT"
         )
         self.assertFalse(ready)
+
+
+class AdvancedContextPersistenceTests(unittest.TestCase):
+    def test_shadow_records_keep_advanced_analysis_for_later_validation(self):
+        signal = {
+            "symbol": "ETH_USDT", "side": "SHORT", "entry": 100.0,
+            "stop": 105.0, "tp1": 95.0, "tp2": 90.0,
+            "candle_time": 123456, "created_at": "2026-12-10T00:00:00+00:00",
+            "advanced_context": {"regime": {"regime": "trending"},
+                                 "liquidity_sweep": {"signal": "buy_side_liquidity_sweep"}},
+        }
+        performance = {"shadow_pending": [], "shadow_closed": []}
+        self.assertTrue(scanner.record_shadow_candidate(performance, signal))
+        self.assertEqual(
+            performance["shadow_pending"][0]["advanced_context"]["regime"]["regime"],
+            "trending",
+        )
+
+    def test_signal_message_exposes_advanced_analysis(self):
+        signal = {
+            "symbol": "ETH_USDT", "side": "LONG", "entry": 100.0, "stop": 95.0,
+            "tp1": 110.0, "tp2": 120.0, "tp1_r": 2.0, "tp2_r": 4.0,
+            "entry_drift_atr": 0.2, "stop_basis": "test", "target_basis": "test",
+            "leverage": 10, "notional": 20.0, "margin": 2.0,
+            "risk_budget": 0.3, "estimated_total_loss": 0.31,
+            "safe_max_leverage_est": 15, "quality_score": 80,
+            "structure": "higher highs", "adx": 25.0,
+            "dow_15m": "up", "dow_1h": "up", "dow_4h": "up",
+            "sr_15m": {"support": 90.0, "resistance": 110.0, "support_touches": 2,
+                       "resistance_touches": 1, "breakout": "none",
+                       "break_level": None, "retest": "none"},
+            "sr_1h": {"breakout": "none", "break_level": None, "retest": "none"},
+            "sr_4h": {"breakout": "none", "break_level": None, "retest": "none"},
+            "vwap": 99.0, "depth_imbalance": None, "trade_imbalance": None,
+            "funding_rate": None, "btc_bias": "bullish", "atr_pct": 0.01,
+            "reasons": [], "rsi": 55.0,
+            "advanced_context": {
+                "regime": {"regime": "trending"},
+                "patterns": {"patterns": ["engulfing_bullish"]},
+                "liquidity_sweep": {"signal": "sell_side_liquidity_sweep"},
+                "fvg": {"direction": "bullish"},
+                "order_block_proxy": {"direction": "bullish"},
+                "volume": {"relative_volume": 1.8, "obv_trend": "bullish", "cmf": 0.2},
+            },
+        }
+        message = scanner.format_signal(signal)
+        self.assertIn("رژیم بازار: trending", message)
+        self.assertIn("engulfing_bullish", message)
+        self.assertIn("sell_side_liquidity_sweep", message)
+        self.assertIn("FVG: bullish", message)
