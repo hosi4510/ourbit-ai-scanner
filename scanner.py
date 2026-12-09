@@ -828,14 +828,14 @@ def higher_timeframe_direction_gate(side, dow_1h, dow_4h, btc_bias, sr_15m):
         and number(sr_15m.get(points_key), 0) >= 12
     )
 
-    if four_hour_opposed and not (
-        one_hour_aligned and confirmed_15m_retest and btc_aligned
-    ):
-        return (
-            False,
-            f"{side} خلاف جهت داو 4h بدون تأیید هم‌زمان 1h، پولبک 15m و BTC",
-            0,
-        )
+    if four_hour_opposed:
+        if not (one_hour_aligned and confirmed_15m_retest and btc_aligned):
+            return (
+                False,
+                f"{side} خلاف جهت داو 4h بدون تأیید هم‌زمان 1h، پولبک 15m و BTC",
+                0,
+            )
+        return True, "معامله خلاف جهت داو 4h با تأییدهای مکمل؛ سقف کیفیت 69", 69
 
     # Mixed/unknown higher timeframes cannot support an 80+ quality rating.
     if not one_hour_aligned and not four_hour_aligned:
