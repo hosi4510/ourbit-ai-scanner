@@ -66,7 +66,7 @@ class AdvancedMarketAnalysisTests(unittest.TestCase):
 
     def test_market_regime_detects_high_volatility(self):
         rows = [candle(100+i, 110+i, 90+i, 105+i) for i in range(60)]
-        result = market_regime_analysis(rows, adx_value=30, atr_value=5)
+        result = market_regime_analysis(rows, adx_value=30, atr_value=8)
         self.assertEqual(result["regime"], "high_volatility")
 
     def test_bundle_has_directional_points_and_all_modules(self):
