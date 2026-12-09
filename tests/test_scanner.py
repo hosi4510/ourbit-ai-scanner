@@ -344,3 +344,40 @@ class ShadowValidationTests(unittest.TestCase):
         performance = {"pending": [], "closed": [], "shadow_pending": [], "shadow_closed": []}
         scanner.record_shadow_candidate(performance, self.make_signal())
         self.assertIsNone(scanner.signal_block_reason(performance, "BTC_USDT"))
+
+
+
+class ShadowOutcomeClassificationTests(unittest.TestCase):
+    @patch.object(scanner, "get_candles")
+    def test_shadow_outcome_is_moved_to_shadow_history_not_live_history(self, get_candles):
+        now = scanner.datetime.now(scanner.timezone.utc)
+        created = now - scanner.timedelta(minutes=40)
+        candle_time = int((now - scanner.timedelta(minutes=20)).timestamp())
+        get_candles.return_value = [{
+            "time": candle_time, "open": 100.0, "high": 106.0,
+            "low": 98.0, "close": 104.0, "volume": 1.0,
+        }]
+        shadow = {
+            "symbol": "BTC_USDT", "side": "SHORT",
+            "entry": 100.0, "stop": 105.0, "tp1": 95.0, "tp2": 90.0,
+            "candle_time": candle_time,
+            "created_at": created.isoformat(),
+            "tp1_hit": False, "tracking_type": "shadow",
+            "execution_status": "not_executed",
+        }
+        performance = {
+            "pending": [], "closed": [],
+            "shadow_pending": [shadow], "shadow_closed": [],
+            "notification_outbox": [],
+        }
+
+        scanner.track_shadow_outcomes(performance)
+
+        self.assertEqual(performance["shadow_pending"], [])
+        self.assertEqual(len(performance["shadow_closed"]), 1)
+        self.assertEqual(performance["shadow_closed"][0]["result"], "SL")
+        self.assertEqual(performance["shadow_closed"][0]["tracking_type"], "shadow")
+        self.assertEqual(performance["shadow_closed"][0]["execution_status"], "not_executed")
+        self.assertEqual(performance["closed"], [])
+        self.assertEqual(performance["pending"], [])
+        self.assertEqual(performance["notification_outbox"], [])
