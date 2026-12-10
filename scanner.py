@@ -21,6 +21,8 @@ ENABLE_SIGNALS = os.getenv("ENABLE_SIGNALS", "false").lower() == "true"
 TELEGRAM_TEST_ONLY = os.getenv("TELEGRAM_TEST_ONLY", "false").lower() == "true"
 MAX_SYMBOLS = int(os.getenv("MAX_SYMBOLS_PER_RUN", "500"))
 MAX_ENTRY_DRIFT_ATR = float(os.getenv("MAX_ENTRY_DRIFT_ATR", "0.75"))
+MIN_RELATIVE_VOLUME = float(os.getenv("MIN_RELATIVE_VOLUME", "0.90"))
+NO_SIGNAL_HEARTBEAT_HOURS = max(1.0, float(os.getenv("NO_SIGNAL_HEARTBEAT_HOURS", "6")))
 SIGNAL_COOLDOWN_MINUTES = int(os.getenv("SIGNAL_COOLDOWN_MINUTES", "60"))
 DISABLED_SIGNAL_SIDES = {
     side.strip().upper()
@@ -924,7 +926,7 @@ def analyze(symbol, performance=None):
     bearish = c4[-1] < e4_50 and (ema4_falling or c1[-1] < e1_50)
     # Accept either a prior-candle breakout or a genuine EMA20 pullback/reclaim.
     # Require a closer probe to EMA20 and a directional close to avoid weak drift setups.
-    volume_ok = current["volume"] >= avg_volume * 0.90
+    volume_ok = current["volume"] >= avg_volume * MIN_RELATIVE_VOLUME
     long_breakout = current["close"] > previous["high"]
     short_breakout = current["close"] < previous["low"]
     candle_range = max(current["high"] - current["low"], 1e-12)
@@ -954,11 +956,11 @@ def analyze(symbol, performance=None):
         logging.debug(
             "%s no setup: bull4h=%s bear4h=%s above_ema15=%s below_ema15=%s "
             "rsi=%.1f long_rsi_ok=%s short_rsi_ok=%s long_trigger=%s short_trigger=%s "
-            "volume_ok=%s not_overextended=%s",
+            "volume_ok=%s (min_relative=%.2f) not_overextended=%s",
             symbol, bullish, bearish, current["close"] > e15_20, current["close"] < e15_20,
             current_rsi, 42 <= current_rsi <= 75, 25 <= current_rsi <= 58,
             long_breakout or long_reclaim, short_breakout or short_reclaim,
-            volume_ok, not_overextended
+            volume_ok, MIN_RELATIVE_VOLUME, not_overextended
         )
         return None
 
@@ -1973,6 +1975,7 @@ def main():
     track_shadow_outcomes(performance)
     flush_telegram_outbox(performance)
     found = 0
+    quarantined = 0
     for index, ticker in enumerate(tickers, start=1):
         symbol = ticker["symbol"]
         try:
@@ -1984,6 +1987,7 @@ def main():
                     performance, signal["side"]
                 )
                 if not release_ready:
+                    quarantined += 1
                     recorded = record_shadow_candidate(performance, signal)
                     logging.warning(
                         "%s %s candidate quarantined; shadow_recorded=%s; %s",
@@ -2052,6 +2056,25 @@ def main():
         logging.info("Shadow paper performance %s: scored=%d win_rate=%s average_R=%s net_R=%s PF=%s",
                      side, stats["scored_records"], stats["win_rate_pct"], stats["average_r"],
                      stats["net_r"], stats["profit_factor"])
+
+    if ENABLE_SIGNALS and found == 0:
+        now_ts = time.time()
+        last_notice = number(state.get("_last_no_signal_notice", 0))
+        if now_ts - last_notice >= NO_SIGNAL_HEARTBEAT_HOURS * 3600:
+            heartbeat = (
+                "گزارش سلامت اسکنر OURBIT\\n"
+                f"اسکن این نوبت: {batch_size} از {total_symbols} قرارداد واجد شرایط\\n"
+                f"سیگنال جدید قابل ارسال: {found}\\n"
+                f"نامزدهای جهتِ موقتاً قرنطینه‌شده: {quarantined}\\n"
+                "در حال حاضر شورت‌ها تا تکمیل اعتبارسنجی در تلگرام ارسال نمی‌شوند. "
+                "نبود پیام سیگنال به معنی توقف اسکن نیست؛ فقط ستاپِ قابل ارسال پیدا نشده است."
+            )
+            try:
+                send_telegram(heartbeat)
+                state["_last_no_signal_notice"] = now_ts
+                logging.info("No-signal heartbeat sent.")
+            except Exception as exc:
+                logging.warning("No-signal heartbeat could not be sent: %s", exc)
 
     STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
     PERFORMANCE_FILE.write_text(json.dumps(performance, ensure_ascii=False, indent=2), encoding="utf-8")
