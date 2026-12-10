@@ -50,7 +50,9 @@ jobs:
           ENABLE_SIGNALS: "true"
           TELEGRAM_TEST_ONLY: ${{ inputs.telegram_test }}
           SAMPLE_SIGNAL_TEST: ${{ inputs.sample_signal_test }}
-          MAX_SYMBOLS_PER_RUN: "300"
+          MAX_SYMBOLS_PER_RUN: "500"
+          MIN_RELATIVE_VOLUME: "0.75"
+          NO_SIGNAL_HEARTBEAT_HOURS: "6"
           MAX_ENTRY_DRIFT_ATR: "0.75"
           RISK_PERCENT: "1.0"
           # Temporarily quarantine SHORT alerts: 84 matured paths show 11.9% wins and 0.13 PF.
