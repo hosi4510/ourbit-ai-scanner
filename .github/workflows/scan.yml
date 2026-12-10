@@ -1,6 +1,12 @@
 name: OURBIT Futures Scanner
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "scanner.py"
+      - "advanced_analysis.py"
+      - ".github/workflows/scan.yml"
   workflow_dispatch:
     inputs:
       telegram_test:
