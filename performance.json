@@ -3653,7 +3653,98 @@
       }
     }
   },
-  "shadow_pending": [],
+  "shadow_pending": [
+    {
+      "symbol": "AIO_USDT",
+      "side": "SHORT",
+      "entry": 0.0215,
+      "stop": 0.021802250000000002,
+      "tp1": 0.021046624999999992,
+      "tp2": 0.02074437499999999,
+      "candle_time": 1796937300,
+      "created_at": "2026-12-10T21:42:29.172078+00:00",
+      "quality_score": 70,
+      "raw_quality_score": 70,
+      "risk_budget": 0.3,
+      "rsi": 36.30025315541336,
+      "adx": 23.782116351382314,
+      "atr_pct": 0.005614617940199361,
+      "btc_bias": "نزولی",
+      "structure": "سقف و کف پایین‌تر",
+      "dow_15m": "نزولی (LH/LL)",
+      "dow_1h": "نزولی (LH/LL)",
+      "dow_4h": "ترکیبی/درحال‌تغییر",
+      "entry_drift_atr": 0.08284023668641553,
+      "tp1_r": 1.5,
+      "tp2_r": 2.5,
+      "stop_basis": "15m swing high + volatility buffer; min 0.00030178571",
+      "target_basis": "TP1 جایگزین 1.5R پیش از مانع ساختاری 4h؛ TP2 ساختاری از 4h (با سقف 1.5R/2.5R)",
+      "reasons": [
+        "وضعیت نقدینگی: sell_side_liquidity_sweep",
+        "حجم نسبی: 1.06x؛ OBV: bearish؛ CMF: -0.2669547598212148",
+        "شکست سطح در 15m: شکست حمایت با تثبیت کندلی",
+        "شکست 15m بدون پولبک؛ جریمه تقویت‌شده برای ریسک شکست ناموفق",
+        "هشدار شکست جعلی در 1h: شکست جعلی حمایت (سایه و برگشت)",
+        "شکست سطح در 4h: شکست حمایت با تثبیت کندلی",
+        "بازآزمایی موفق در 4h",
+        "داو 15m هم‌جهت",
+        "داو 1h هم‌جهت",
+        "هم‌جهت با VWAP",
+        "قدرت روند مناسب و دارای تأیید جهت",
+        "ساختار بازار 15m هم‌جهت",
+        "جهت بیت‌کوین هم‌سو",
+        "تارگت دوم/سطح ساختاری کامل نیست؛ امتیاز اندکی کاهش یافت",
+        "سقف امتیاز 70 اعمال شد: شکست 15m هنوز پولبک تأییدشده ندارد",
+        "سقف امتیاز اعمال شد: چند داده بازار در دسترس نیست",
+        "یکی از تایم‌فریم‌های 1h یا 4h هم‌جهت نیست؛ سقف کیفیت 79",
+        "کالیبراسیون تاریخی هنوز فعال نشد: فقط 14 نتیجه در بازه امتیاز مشابه؛ حداقل 20 لازم است"
+      ],
+      "advanced_context": {
+        "regime": {
+          "regime": "transition",
+          "trend": "bearish",
+          "atr_pct": 0.005612007704057938
+        },
+        "patterns": {
+          "patterns": [],
+          "long_points": 0,
+          "short_points": 0
+        },
+        "liquidity_sweep": {
+          "signal": "sell_side_liquidity_sweep",
+          "level": 0.0215,
+          "long_points": 4,
+          "short_points": 0
+        },
+        "fvg": {
+          "direction": "none",
+          "lower": null,
+          "upper": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "order_block_proxy": {
+          "direction": "none",
+          "lower": null,
+          "upper": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "volume": {
+          "relative_volume": 1.0623606158543129,
+          "obv_trend": "bearish",
+          "cmf": -0.2669547598212148,
+          "long_points": 0,
+          "short_points": 2
+        },
+        "long_points": 4,
+        "short_points": 2
+      },
+      "tp1_hit": false,
+      "tracking_type": "shadow",
+      "execution_status": "not_executed"
+    }
+  ],
   "shadow_closed": [],
   "shadow_analytics": {
     "overall": {
