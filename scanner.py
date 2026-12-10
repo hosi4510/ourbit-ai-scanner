@@ -2062,10 +2062,10 @@ def main():
         last_notice = number(state.get("_last_no_signal_notice", 0))
         if now_ts - last_notice >= NO_SIGNAL_HEARTBEAT_HOURS * 3600:
             heartbeat = (
-                "گزارش سلامت اسکنر OURBIT\\n"
-                f"اسکن این نوبت: {batch_size} از {total_symbols} قرارداد واجد شرایط\\n"
-                f"سیگنال جدید قابل ارسال: {found}\\n"
-                f"نامزدهای جهتِ موقتاً قرنطینه‌شده: {quarantined}\\n"
+                "گزارش سلامت اسکنر OURBIT\n"
+                f"اسکن این نوبت: {batch_size} از {total_symbols} قرارداد واجد شرایط\n"
+                f"سیگنال جدید قابل ارسال: {found}\n"
+                f"نامزدهای جهتِ موقتاً قرنطینه‌شده: {quarantined}\n"
                 "در حال حاضر شورت‌ها تا تکمیل اعتبارسنجی در تلگرام ارسال نمی‌شوند. "
                 "نبود پیام سیگنال به معنی توقف اسکن نیست؛ فقط ستاپِ قابل ارسال پیدا نشده است."
             )
