@@ -1121,7 +1121,7 @@ def analyze(symbol, performance=None):
                 "%s LONG rejected: live entry %.8g fell back below broken resistance %.8g",
                 symbol, entry, broken_level
             )
-            return None
+            return record_analysis_rejection("breakout_level_invalidated")
 
     stop, stop_basis = structure_aware_stop(m15, h1, entry, side, current_atr, atr(h1))
     risk = abs(entry - stop)
