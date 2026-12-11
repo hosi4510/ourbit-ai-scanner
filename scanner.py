@@ -1011,10 +1011,17 @@ def analyze(symbol, performance=None):
             and "پولبک موفق" in sr_15m["retest"]
             and sr_15m["short_points"] >= 12
         )
-        if current_rsi < 40 or not confirmed_short_retest:
+        # A valid 15m EMA20 rejection can lead a confirmed 1h/4h bearish turn.
+        confirmed_short_reclaim = (
+            short_reclaim
+            and (dow_1h.startswith("نزولی") or dow_4h.startswith("نزولی"))
+            and structure != "سقف و کف بالاتر"
+            and current_rsi >= 32
+        )
+        if current_rsi < 32 or not (confirmed_short_retest or confirmed_short_reclaim):
             logging.info(
-                "%s SHORT rejected: 15m Dow is bullish (RSI=%.1f, confirmed_break_retest=%s)",
-                symbol, current_rsi, confirmed_short_retest
+                "%s SHORT rejected: 15m Dow is bullish (RSI=%.1f, retest=%s, reclaim=%s)",
+                symbol, current_rsi, confirmed_short_retest, confirmed_short_reclaim
             )
             return None
     if side == "LONG" and dow_15m.startswith("نزولی"):
@@ -1023,14 +1030,15 @@ def analyze(symbol, performance=None):
             and "پولبک موفق" in sr_15m["retest"]
             and sr_15m["long_points"] >= 12
         )
-        # A clean EMA20 reclaim can turn the 15m swing before Dow pivots confirm.
-        # Accept it only with a bullish 1h structure and no lower-high/lower-low market structure.
+        # A clean EMA20 reclaim can lead the 15m Dow turn when either higher
+        # timeframe confirms the bullish structure. Requiring 1h alone was too restrictive.
         confirmed_long_reclaim = (
             long_reclaim
-            and dow_1h.startswith("صعودی")
+            and (dow_1h.startswith("صعودی") or dow_4h.startswith("صعودی"))
             and structure != "سقف و کف پایین‌تر"
+            and current_rsi <= 68
         )
-        if current_rsi > 65 or not (confirmed_long_retest or confirmed_long_reclaim):
+        if current_rsi > 68 or not (confirmed_long_retest or confirmed_long_reclaim):
             logging.info(
                 "%s LONG rejected: 15m Dow is bearish (RSI=%.1f, retest=%s, reclaim=%s)",
                 symbol, current_rsi, confirmed_long_retest, confirmed_long_reclaim
@@ -1205,11 +1213,19 @@ def analyze(symbol, performance=None):
         long_reclaim_override = (
             side == "LONG"
             and long_reclaim
-            and dow_1h.startswith("صعودی")
+            and (dow_1h.startswith("صعودی") or dow_4h.startswith("صعودی"))
             and structure != "سقف و کف پایین‌تر"
-            and current_rsi <= 65
+            and current_rsi <= 68
         )
-        if not aligned_breaks and not long_reclaim_override:
+        short_reclaim_override = (
+            side == "SHORT"
+            and short_reclaim
+            and (dow_1h.startswith("نزولی") or dow_4h.startswith("نزولی"))
+            and structure != "سقف و کف بالاتر"
+            and current_rsi >= 32
+        )
+        reclaim_override = long_reclaim_override or short_reclaim_override
+        if not aligned_breaks and not reclaim_override:
             logging.info(
                 "%s rejected: Dow 15m and 1h both oppose %s; no confirmed aligned break-and-retest/reclaim",
                 symbol, side
@@ -1217,7 +1233,10 @@ def analyze(symbol, performance=None):
             return None
         if long_reclaim_override:
             score -= 8
-            reasons.append("لانگ برگشتی با reclaim EMA20 و روند صعودی 1h؛ امتیاز تعدیل شد")
+            reasons.append("لانگ برگشتی با reclaim EMA20 و تأیید روند 1h/4h؛ امتیاز تعدیل شد")
+        elif short_reclaim_override:
+            score -= 8
+            reasons.append("شورت برگشتی با rejection EMA20 و تأیید روند 1h/4h؛ امتیاز تعدیل شد")
         score -= 6
         reasons.append("داو 15m و 1h مخالف‌اند؛ فقط با شکست و پولبک تأییدشده پذیرفته شد")
     if (side == "LONG" and entry > current_vwap) or (side == "SHORT" and entry < current_vwap):
