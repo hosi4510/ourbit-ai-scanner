@@ -3744,9 +3744,11 @@
         "long_points": 0,
         "short_points": 10
       },
-      "tp1_hit": false,
+      "tp1_hit": true,
       "tracking_type": "shadow",
-      "execution_status": "not_executed"
+      "execution_status": "not_executed",
+      "tp1_hit_time": 1796979600,
+      "tp1_alerted": true
     }
   ],
   "shadow_closed": [
