@@ -179,6 +179,31 @@ class DedicatedShortValidationGateTests(unittest.TestCase):
         self.assertTrue(allowed)
 
 
+class BalancedLongReclaimTests(unittest.TestCase):
+    def candle(self, low=99.2, close=101.0, open_=100.0):
+        return {"low": low, "close": close, "open": open_}
+
+    def test_controlled_ema_retest_passes_within_035_atr(self):
+        self.assertTrue(scanner.long_reclaim_confirmation(
+            self.candle(low=99.2), 100.0, 2.0, 0.60
+        ))
+
+    def test_retest_too_deep_is_rejected(self):
+        self.assertFalse(scanner.long_reclaim_confirmation(
+            self.candle(low=100.8), 100.0, 2.0, 0.70
+        ))
+
+    def test_weak_bullish_close_is_rejected(self):
+        self.assertFalse(scanner.long_reclaim_confirmation(
+            self.candle(), 100.0, 2.0, 0.50
+        ))
+
+    def test_bearish_candle_is_rejected(self):
+        self.assertFalse(scanner.long_reclaim_confirmation(
+            self.candle(open_=101.0, close=100.5), 100.0, 2.0, 0.80
+        ))
+
+
 if __name__ == "__main__":
     unittest.main()
 

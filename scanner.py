@@ -838,6 +838,17 @@ def btc_countertrend_gate(side, btc_bias, structure, long_reclaim, short_reclaim
 
 
 
+def long_reclaim_confirmation(current, ema_value, atr_value, bullish_close_strength):
+    """Recognize a controlled bullish EMA20 retest without requiring a near-perfect wick touch."""
+    return (
+        atr_value > 0
+        and current["close"] > current["open"]
+        and current["close"] > ema_value
+        and current["low"] <= ema_value + 0.35 * atr_value
+        and bullish_close_strength >= 0.55
+    )
+
+
 def short_validation_gate(entry, vwap_value, adx_value, rsi_value,
                             btc_bias, dow_15m, dow_1h, dow_4h,
                             sr_15m, short_reclaim, volume_ok,
@@ -1007,10 +1018,9 @@ def analyze(symbol, performance=None):
     candle_range = max(current["high"] - current["low"], 1e-12)
     bullish_close_strength = (current["close"] - current["low"]) / candle_range
     bearish_close_strength = (current["high"] - current["close"]) / candle_range
-    long_reclaim = (current["close"] > current["open"] and
-                    current["close"] > e15_20 and
-                    current["low"] <= e15_20 + 0.20 * current_atr and
-                    bullish_close_strength >= 0.60)
+    long_reclaim = long_reclaim_confirmation(
+        current, e15_20, current_atr, bullish_close_strength
+    )
     short_reclaim = (current["close"] < current["open"] and
                      current["close"] < e15_20 and
                      current["high"] >= e15_20 - 0.20 * current_atr and
@@ -1050,7 +1060,7 @@ def analyze(symbol, performance=None):
             symbol, current_rsi
         )
         return record_analysis_rejection("short_rsi_exhaustion")
-    if side == "LONG" and current_rsi > 65:
+    if side == "LONG" and current_rsi > 70:
         logging.info(
             "%s LONG rejected: RSI %.1f is in the upside-exhaustion zone; "
             "wait for a reset/retest instead of chasing the move",
@@ -1095,7 +1105,7 @@ def analyze(symbol, performance=None):
             and structure != "سقف و کف پایین‌تر"
             and current_rsi <= 68
         )
-        if current_rsi > 68 or not (confirmed_long_retest or confirmed_long_reclaim):
+        if current_rsi > 72 or not (confirmed_long_retest or confirmed_long_reclaim):
             logging.info(
                 "%s LONG rejected: 15m Dow is bearish (RSI=%.1f, retest=%s, reclaim=%s)",
                 symbol, current_rsi, confirmed_long_retest, confirmed_long_reclaim
