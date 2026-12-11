@@ -483,7 +483,7 @@ class ShadowAutoPromotionTests(unittest.TestCase):
     def test_direction_is_not_released_before_minimum_forward_sample(self):
         records = [
             {"side": "SHORT", "estimated_r": 0.5, "closed_at": f"2026-12-01T00:{i:02d}:00+00:00"}
-            for i in range(29)
+            for i in range(49)
         ]
         ready, reason = scanner.shadow_side_release_decision(
             {"shadow_closed": records}, "SHORT"
