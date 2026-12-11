@@ -3655,6 +3655,102 @@
   },
   "shadow_pending": [
     {
+      "symbol": "PEAQ_USDT",
+      "side": "SHORT",
+      "entry": 0.01883,
+      "stop": 0.019262,
+      "tp1": 0.018181999999999997,
+      "tp2": 0.017749999999999995,
+      "candle_time": 1796951700,
+      "created_at": "2026-12-11T01:43:01.531894+00:00",
+      "quality_score": 70,
+      "raw_quality_score": 70,
+      "risk_budget": 0.3,
+      "rsi": 35.947387589028054,
+      "adx": 22.183284584817983,
+      "atr_pct": 0.006372809346787046,
+      "btc_bias": "نزولی",
+      "structure": "سقف و کف پایین‌تر",
+      "dow_15m": "نزولی (LH/LL)",
+      "dow_1h": "ترکیبی/درحال‌تغییر",
+      "dow_4h": "نزولی (LH/LL)",
+      "entry_drift_atr": 0.0,
+      "tp1_r": 1.5,
+      "tp2_r": 2.5,
+      "stop_basis": "15m swing high + volatility buffer; min 0.0003",
+      "target_basis": "TP1 جایگزین 1.5R پیش از مانع ساختاری 4h؛ TP2 ساختاری از 4h (با سقف 1.5R/2.5R)",
+      "reasons": [
+        "الگوهای کندلی: engulfing_bearish",
+        "عدم تعادل سه‌کندلی FVG: bearish",
+        "ناحیه کندلی شبیه Order Block (صرفاً proxy): bearish",
+        "حجم نسبی: 3.62x؛ OBV: bearish؛ CMF: -0.11787617307234018",
+        "شکست سطح در 15m: شکست حمایت با تثبیت کندلی",
+        "شکست 15m بدون پولبک؛ جریمه تقویت‌شده برای ریسک شکست ناموفق",
+        "شکست سطح در 1h: شکست حمایت با تثبیت کندلی",
+        "شکست سطح در 4h: شکست حمایت با تثبیت کندلی",
+        "بازآزمایی موفق در 4h",
+        "داو 15m هم‌جهت",
+        "داو 4h هم‌جهت",
+        "هم‌جهت با VWAP",
+        "قدرت روند مناسب و دارای تأیید جهت",
+        "ساختار بازار 15m هم‌جهت",
+        "جهت بیت‌کوین هم‌سو",
+        "تارگت دوم/سطح ساختاری کامل نیست؛ امتیاز اندکی کاهش یافت",
+        "سقف امتیاز 70 اعمال شد: شکست 15m هنوز پولبک تأییدشده ندارد",
+        "سقف امتیاز اعمال شد: چند داده بازار در دسترس نیست",
+        "یکی از تایم‌فریم‌های 1h یا 4h هم‌جهت نیست؛ سقف کیفیت 79",
+        "کالیبراسیون تاریخی هنوز فعال نشد: فقط 14 نتیجه در بازه امتیاز مشابه؛ حداقل 20 لازم است"
+      ],
+      "advanced_context": {
+        "regime": {
+          "regime": "transition",
+          "trend": "bearish",
+          "atr_pct": 0.006372809346787046
+        },
+        "patterns": {
+          "patterns": [
+            "engulfing_bearish"
+          ],
+          "long_points": 0,
+          "short_points": 3
+        },
+        "liquidity_sweep": {
+          "signal": "none",
+          "level": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "fvg": {
+          "direction": "bearish",
+          "lower": 0.01897,
+          "upper": 0.01912,
+          "long_points": 0,
+          "short_points": 2
+        },
+        "order_block_proxy": {
+          "direction": "bearish",
+          "lower": 0.01889,
+          "upper": 0.01906,
+          "long_points": 0,
+          "short_points": 2
+        },
+        "volume": {
+          "relative_volume": 3.6184863934317684,
+          "obv_trend": "bearish",
+          "cmf": -0.11787617307234018,
+          "long_points": 0,
+          "short_points": 3
+        },
+        "long_points": 0,
+        "short_points": 10
+      },
+      "tp1_hit": false,
+      "tracking_type": "shadow",
+      "execution_status": "not_executed"
+    }
+  ],
+  "shadow_closed": [
+    {
       "symbol": "AIO_USDT",
       "side": "SHORT",
       "entry": 0.0215,
@@ -3742,23 +3838,26 @@
       },
       "tp1_hit": false,
       "tracking_type": "shadow",
-      "execution_status": "not_executed"
+      "execution_status": "not_executed",
+      "result": "SL",
+      "estimated_r": -1.1067,
+      "outcome_model": "50% TP1, 50% TP2/SL; estimated round-trip cost",
+      "closed_at": "2026-12-11T01:40:20.233686+00:00"
     }
   ],
-  "shadow_closed": [],
   "shadow_analytics": {
     "overall": {
-      "closed_records": 0,
-      "scored_records": 0,
+      "closed_records": 1,
+      "scored_records": 1,
       "unscored_records": 0,
       "wins": 0,
-      "losses": 0,
+      "losses": 1,
       "breakeven": 0,
-      "win_rate_pct": null,
-      "average_r": null,
-      "net_r": 0.0,
-      "profit_factor": null,
-      "max_drawdown_r": 0.0
+      "win_rate_pct": 0.0,
+      "average_r": -1.1067,
+      "net_r": -1.1067,
+      "profit_factor": 0.0,
+      "max_drawdown_r": 1.1067
     },
     "by_side": {
       "LONG": {
@@ -3775,17 +3874,17 @@
         "max_drawdown_r": 0.0
       },
       "SHORT": {
-        "closed_records": 0,
-        "scored_records": 0,
+        "closed_records": 1,
+        "scored_records": 1,
         "unscored_records": 0,
         "wins": 0,
-        "losses": 0,
+        "losses": 1,
         "breakeven": 0,
-        "win_rate_pct": null,
-        "average_r": null,
-        "net_r": 0.0,
-        "profit_factor": null,
-        "max_drawdown_r": 0.0
+        "win_rate_pct": 0.0,
+        "average_r": -1.1067,
+        "net_r": -1.1067,
+        "profit_factor": 0.0,
+        "max_drawdown_r": 1.1067
       }
     }
   }
