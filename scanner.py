@@ -838,6 +838,43 @@ def btc_countertrend_gate(side, btc_bias, structure, long_reclaim, short_reclaim
 
 
 
+def short_validation_gate(entry, vwap_value, adx_value, rsi_value,
+                            btc_bias, dow_15m, dow_1h, dow_4h,
+                            sr_15m, short_reclaim, volume_ok,
+                            bearish_close_strength):
+    """Strict SHORT-only paper-validation gate; LONG logic is intentionally untouched."""
+    if not str(btc_bias).startswith("نزولی"):
+        return False, "SHORT نیازمند جهت نزولی BTC است"
+    if not str(dow_1h).startswith("نزولی"):
+        return False, "SHORT نیازمند ساختار داو نزولی در 1h است"
+    if not str(dow_4h).startswith("نزولی"):
+        return False, "SHORT نیازمند ساختار داو نزولی در 4h است"
+    if str(dow_15m).startswith("صعودی"):
+        return False, "SHORT در برابر ساختار صعودی 15m رد شد"
+    if not 38 <= number(rsi_value, -1) <= 58:
+        return False, "SHORT خارج از محدوده RSI تأییدی 38 تا 58 است"
+    if not math.isfinite(number(adx_value, float("nan"))) or number(adx_value) < 20:
+        return False, "قدرت روند برای SHORT کافی نیست (ADX کمتر از 20)"
+    if entry <= 0 or not math.isfinite(number(vwap_value, float("nan"))) or entry >= vwap_value:
+        return False, "قیمت ورود SHORT باید زیر VWAP باشد"
+    if not volume_ok:
+        return False, "حجم کندل تأییدکننده برای SHORT کافی نیست"
+
+    confirmed_retest = (
+        "حمایت" in str(sr_15m.get("breakout", ""))
+        and "پولبک موفق" in str(sr_15m.get("retest", ""))
+        and number(sr_15m.get("short_points"), 0) >= 12
+    )
+    confirmed_rejection = (
+        bool(short_reclaim)
+        and str(dow_15m).startswith("نزولی")
+        and number(bearish_close_strength) >= 0.60
+    )
+    if not (confirmed_retest or confirmed_rejection):
+        return False, "SHORT بدون شکست حمایت و پولبک معتبر یا rejection تأییدشده 15m رد شد"
+    return True, "SHORT از فیلتر اختصاصی هم‌جهتی BTC/1h/4h، VWAP، RSI، ADX و trigger عبور کرد"
+
+
 def higher_timeframe_direction_gate(side, dow_1h, dow_4h, btc_bias, sr_15m,
                                     long_reclaim=False, structure="", dow_15m=""):
     """Reject unsupported counter-4h setups and cap scores when HTF direction is unclear."""
@@ -1102,6 +1139,16 @@ def analyze(symbol, performance=None):
             symbol, entry_drift_atr, MAX_ENTRY_DRIFT_ATR
         )
         return record_analysis_rejection("entry_drift_exceeded")
+
+    if side == "SHORT":
+        short_allowed, short_reason = short_validation_gate(
+            entry, current_vwap, current_adx, current_rsi,
+            btc_bias, dow_15m, dow_1h, dow_4h, sr_15m,
+            short_reclaim, volume_ok, bearish_close_strength
+        )
+        if not short_allowed:
+            logging.info("%s SHORT rejected by dedicated validation: %s", symbol, short_reason)
+            return record_analysis_rejection("short_validation_gate")
 
     # If the 15m setup is explicitly based on a confirmed S/R breakout,
     # do not enter after price has reclaimed the broken level.
@@ -1502,9 +1549,10 @@ def build_performance_analytics(closed_records):
     return {"overall": summarize(records), "by_side": by_side}
 
 
-def shadow_side_release_decision(performance, side, min_samples=30,
-                                 min_average_r=0.10, min_profit_factor=1.20,
-                                 max_drawdown_r=8.0):
+def shadow_side_release_decision(performance, side, min_samples=50,
+                                 min_average_r=0.15, min_profit_factor=1.30,
+                                 max_drawdown_r=6.0, min_win_rate_pct=40.0,
+                                 min_recent_average_r=0.05):
     """Release a quarantined direction only after a positive forward shadow sample."""
     side = str(side).upper()
     records = [
@@ -1518,17 +1566,32 @@ def shadow_side_release_decision(performance, side, min_samples=30,
     average_r = stats.get("average_r")
     profit_factor = stats.get("profit_factor")
     drawdown = stats.get("max_drawdown_r")
+    win_rate = stats.get("win_rate_pct")
+    ordered = sorted(records, key=lambda item: str(item.get("closed_at", item.get("created_at", ""))))
+    recent_scored = [
+        item for item in ordered
+        if isinstance(item.get("estimated_r"), (int, float))
+        and math.isfinite(float(item["estimated_r"]))
+    ][-20:]
+    recent_average_r = (
+        sum(float(item["estimated_r"]) for item in recent_scored) / len(recent_scored)
+        if len(recent_scored) == 20 else None
+    )
     if (average_r is None or average_r < min_average_r
             or profit_factor is None or profit_factor < min_profit_factor
             or drawdown is None or drawdown > max_drawdown_r
+            or win_rate is None or win_rate < min_win_rate_pct
+            or recent_average_r is None or recent_average_r < min_recent_average_r
             or stats.get("net_r", 0) <= 0):
         return False, (
             f"شرایط آزادسازی برقرار نیست: AvgR={average_r}, PF={profit_factor}, "
-            f"DD={drawdown}, NetR={stats.get('net_r')}"
+            f"DD={drawdown}, WinRate={win_rate}, Recent20AvgR={recent_average_r}, "
+            f"NetR={stats.get('net_r')}"
         )
     return True, (
         f"آزادسازی خودکار تأیید شد: n={count}, AvgR={average_r}, "
-        f"PF={profit_factor}, DD={drawdown}"
+        f"PF={profit_factor}, DD={drawdown}, WinRate={win_rate}, "
+        f"Recent20AvgR={recent_average_r}"
     )
 
 
