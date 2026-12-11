@@ -243,6 +243,14 @@ class BtcCountertrendGateTests(unittest.TestCase):
         self.assertTrue(allowed)
         self.assertIsNone(reason)
 
+    def test_long_against_bearish_btc_allowed_with_aligned_reclaim(self):
+        allowed, reason = scanner.btc_countertrend_gate(
+            "LONG", "نزولی", "سقف و کف بالاتر", True, False,
+            "صعودی (HH/HL)", "صعودی (HH/HL)", self.sr
+        )
+        self.assertTrue(allowed)
+        self.assertIsNone(reason)
+
 
 class HistoricalUniverseFilterTests(unittest.TestCase):
     def test_noncrypto_and_removed_symbols_do_not_enter_crypto_calibration(self):
@@ -303,6 +311,18 @@ class HigherTimeframeDirectionGateTests(unittest.TestCase):
         )
         self.assertTrue(allowed)
         self.assertEqual(cap, 100)
+
+    def test_long_against_bearish_4h_can_pass_with_confirmed_reclaim(self):
+        allowed, reason, cap = scanner.higher_timeframe_direction_gate(
+            "LONG", "صعودی (HH/HL)", "نزولی (LH/LL)",
+            "نزولی", {"breakout": "بدون شکست معتبر", "retest": "بدون بازآزمایی",
+                      "long_points": 0, "short_points": 0},
+            long_reclaim=True, structure="سقف و کف بالاتر",
+            dow_15m="صعودی (HH/HL)"
+        )
+        self.assertTrue(allowed)
+        self.assertEqual(cap, 69)
+        self.assertIn("reclaim معتبر", reason)
 
 
 
