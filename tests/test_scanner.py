@@ -505,3 +505,19 @@ class AdvancedContextPersistenceTests(unittest.TestCase):
         self.assertIn("engulfing_bullish", message)
         self.assertIn("sell_side_liquidity_sweep", message)
         self.assertIn("FVG: bullish", message)
+
+
+class AnalysisRejectionDiagnosticsTests(unittest.TestCase):
+    def setUp(self):
+        scanner.ANALYSIS_REJECTIONS.clear()
+
+    def test_rejection_counter_tracks_each_filter_reason(self):
+        self.assertIsNone(scanner.record_analysis_rejection("no_directional_setup"))
+        scanner.record_analysis_rejection("no_directional_setup")
+        scanner.record_analysis_rejection("btc_countertrend_gate")
+        self.assertEqual(scanner.ANALYSIS_REJECTIONS["no_directional_setup"], 2)
+        self.assertEqual(scanner.ANALYSIS_REJECTIONS["btc_countertrend_gate"], 1)
+
+    def test_summary_handles_empty_rejection_counts(self):
+        scanner.log_analysis_rejection_summary()
+        self.assertEqual(scanner.ANALYSIS_REJECTIONS, {})
