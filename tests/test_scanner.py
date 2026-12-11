@@ -115,6 +115,70 @@ class SameCandleResolutionTests(unittest.TestCase):
         enqueue.assert_not_called()
 
 
+
+class DedicatedShortValidationGateTests(unittest.TestCase):
+    def setUp(self):
+        self.args = {
+            "entry": 98.0,
+            "vwap_value": 100.0,
+            "adx_value": 24.0,
+            "rsi_value": 46.0,
+            "btc_bias": "نزولی",
+            "dow_15m": "نزولی (LH/LL)",
+            "dow_1h": "نزولی (LH/LL)",
+            "dow_4h": "نزولی (LH/LL)",
+            "sr_15m": {"breakout": "شکست حمایت با تثبیت کندلی",
+                       "retest": "پولبک موفق", "short_points": 12},
+            "short_reclaim": False,
+            "volume_ok": True,
+            "bearish_close_strength": 0.72,
+        }
+
+    def test_aligned_confirmed_short_passes(self):
+        allowed, reason = scanner.short_validation_gate(**self.args)
+        self.assertTrue(allowed)
+        self.assertIn("VWAP", reason)
+
+    def test_short_against_bullish_btc_is_rejected(self):
+        args = dict(self.args, btc_bias="صعودی")
+        allowed, reason = scanner.short_validation_gate(**args)
+        self.assertFalse(allowed)
+        self.assertIn("BTC", reason)
+
+    def test_short_with_bullish_four_hour_dow_is_rejected(self):
+        args = dict(self.args, dow_4h="صعودی (HH/HL)")
+        allowed, reason = scanner.short_validation_gate(**args)
+        self.assertFalse(allowed)
+        self.assertIn("4h", reason)
+
+    def test_oversold_short_is_rejected(self):
+        args = dict(self.args, rsi_value=31.0)
+        allowed, reason = scanner.short_validation_gate(**args)
+        self.assertFalse(allowed)
+        self.assertIn("RSI", reason)
+
+    def test_short_above_vwap_is_rejected(self):
+        args = dict(self.args, entry=101.0)
+        allowed, reason = scanner.short_validation_gate(**args)
+        self.assertFalse(allowed)
+        self.assertIn("VWAP", reason)
+
+    def test_short_without_retest_or_confirmed_rejection_is_rejected(self):
+        args = dict(self.args, sr_15m={"breakout": "بدون شکست معتبر",
+                                      "retest": "بدون بازآزمایی", "short_points": 0},
+                    short_reclaim=False)
+        allowed, reason = scanner.short_validation_gate(**args)
+        self.assertFalse(allowed)
+        self.assertIn("rejection", reason)
+
+    def test_short_ema_rejection_can_pass_with_full_alignment(self):
+        args = dict(self.args, sr_15m={"breakout": "بدون شکست معتبر",
+                                       "retest": "بدون بازآزمایی", "short_points": 0},
+                    short_reclaim=True)
+        allowed, _ = scanner.short_validation_gate(**args)
+        self.assertTrue(allowed)
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -425,16 +489,16 @@ class ShadowAutoPromotionTests(unittest.TestCase):
             {"shadow_closed": records}, "SHORT"
         )
         self.assertFalse(ready)
-        self.assertIn("29/30", reason)
+        self.assertIn("49/50", reason)
 
     def test_direction_is_released_only_after_positive_shadow_expectancy(self):
         records = []
-        for i in range(10):
+        for i in range(15):
             records.append({
                 "side": "SHORT", "estimated_r": -0.2,
                 "closed_at": f"2026-12-01T00:{i:02d}:00+00:00"
             })
-        for i in range(10, 30):
+        for i in range(15, 50):
             records.append({
                 "side": "SHORT", "estimated_r": 0.5,
                 "closed_at": f"2026-12-01T00:{i:02d}:00+00:00"
@@ -449,7 +513,7 @@ class ShadowAutoPromotionTests(unittest.TestCase):
         records = [
             {"side": "SHORT", "estimated_r": -0.5,
              "closed_at": f"2026-12-01T00:{i:02d}:00+00:00"}
-            for i in range(30)
+            for i in range(50)
         ]
         ready, _ = scanner.shadow_side_release_decision(
             {"shadow_closed": records}, "SHORT"
