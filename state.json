@@ -1,5 +1,5 @@
 {
-  "_scan_cursor": 508,
+  "_scan_cursor": 496,
   "BTC_USDT:SHORT": 1796495400,
   "ETH_USDT:SHORT": 1796465700,
   "SOL_USDT:SHORT": 1796472900,
@@ -140,5 +140,5 @@
   "EDU_USDT:SHORT": 1796808600,
   "ATOM_USDT:SHORT": 1796814900,
   "EIGEN_USDT:SHORT": 1796814900,
-  "_last_no_signal_notice": 1797007826.0190616
+  "_last_no_signal_notice": 1797030231.846459
 }
