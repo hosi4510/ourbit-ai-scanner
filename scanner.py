@@ -818,7 +818,8 @@ def btc_countertrend_gate(side, btc_bias, structure, long_reclaim, short_reclaim
 
 
 
-def higher_timeframe_direction_gate(side, dow_1h, dow_4h, btc_bias, sr_15m):
+def higher_timeframe_direction_gate(side, dow_1h, dow_4h, btc_bias, sr_15m,
+                                    long_reclaim=False, structure="", dow_15m=""):
     """Reject unsupported counter-4h setups and cap scores when HTF direction is unclear."""
     aligned = "صعودی" if side == "LONG" else "نزولی"
     opposing = "نزولی" if side == "LONG" else "صعودی"
@@ -841,8 +842,15 @@ def higher_timeframe_direction_gate(side, dow_1h, dow_4h, btc_bias, sr_15m):
         # A strong altcoin-specific reversal may lead BTC and the 4h Dow turn.
         # The BTC countertrend gate has already required a confirmed reclaim/retest.
         if side == "LONG" and str(btc_bias).startswith("نزولی"):
-            if one_hour_aligned and confirmed_15m_retest:
-                return True, "لانگ خلاف جهت داو 4h با تأیید پولبک 15m و روند 1h؛ سقف کیفیت 69", 69
+            validated_reclaim = (
+                long_reclaim
+                and one_hour_aligned
+                and str(dow_15m).startswith("صعودی")
+                and structure != "سقف و کف پایین‌تر"
+            )
+            if one_hour_aligned and (confirmed_15m_retest or validated_reclaim):
+                confirmation = "پولبک 15m" if confirmed_15m_retest else "reclaim معتبر 15m"
+                return True, f"لانگ خلاف جهت داو 4h با {confirmation} و روند 1h؛ سقف کیفیت 69", 69
             return (
                 False,
                 "LONG خلاف جهت داو 4h؛ نیازمند روند صعودی 1h و پولبک معتبر 15m",
@@ -1049,7 +1057,8 @@ def analyze(symbol, performance=None):
         return None
 
     htf_allowed, htf_gate_reason, htf_score_cap = higher_timeframe_direction_gate(
-        side, dow_1h, dow_4h, btc_bias, sr_15m
+        side, dow_1h, dow_4h, btc_bias, sr_15m,
+        long_reclaim=long_reclaim, structure=structure, dow_15m=dow_15m
     )
     if not htf_allowed:
         logging.info("%s rejected: %s", symbol, htf_gate_reason)
