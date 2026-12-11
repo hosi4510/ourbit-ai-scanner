@@ -42,6 +42,26 @@ PERFORMANCE_FILE = Path("performance.json")
 TIMEOUT = 20
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+
+# Per-run diagnostics: counts why candidate setups are filtered before alerting.
+ANALYSIS_REJECTIONS = {}
+
+
+def record_analysis_rejection(reason):
+    key = str(reason)
+    ANALYSIS_REJECTIONS[key] = ANALYSIS_REJECTIONS.get(key, 0) + 1
+    return None
+
+
+def log_analysis_rejection_summary(limit=12):
+    if not ANALYSIS_REJECTIONS:
+        logging.info("Analysis rejection summary: no explicit filter rejections recorded.")
+        return
+    ranked = sorted(ANALYSIS_REJECTIONS.items(), key=lambda item: (-item[1], item[0]))
+    summary = ", ".join(f"{reason}={count}" for reason, count in ranked[:limit])
+    logging.info("Analysis rejection summary (top %d): %s; total=%d",
+                 min(limit, len(ranked)), summary, sum(ANALYSIS_REJECTIONS.values()))
+
 session = requests.Session()
 session.headers.update({"User-Agent": "ourbit-ai-scanner/0.1"})
 retry_policy = Retry(
@@ -930,9 +950,9 @@ def analyze(symbol, performance=None):
 
     indicators = (e4_50, e4_200, e1_20, e1_50, e15_20, current_rsi)
     if not all(math.isfinite(x) for x in indicators):
-        return None
+        return record_analysis_rejection("invalid_or_insufficient_indicators")
     if current_atr <= 0 or avg_volume <= 0:
-        return None
+        return record_analysis_rejection("invalid_atr_or_volume_data")
 
     # Normalized setup filters:
     # 4H direction is the main bias; EMA200 and 1H alignment are confirmations,
@@ -980,7 +1000,7 @@ def analyze(symbol, performance=None):
             long_breakout or long_reclaim, short_breakout or short_reclaim,
             volume_ok, MIN_RELATIVE_VOLUME, not_overextended
         )
-        return None
+        return record_analysis_rejection("no_directional_setup")
 
     # Avoid chasing an already extended move. A short with RSI below 35, or a
     # long above 65, needs a fresh directional 15m structure confirmation.
@@ -992,14 +1012,14 @@ def analyze(symbol, performance=None):
             "wait for a reset/retest instead of chasing the move",
             symbol, current_rsi
         )
-        return None
+        return record_analysis_rejection("short_rsi_exhaustion")
     if side == "LONG" and current_rsi > 65:
         logging.info(
             "%s LONG rejected: RSI %.1f is in the upside-exhaustion zone; "
             "wait for a reset/retest instead of chasing the move",
             symbol, current_rsi
         )
-        return None
+        return record_analysis_rejection("long_rsi_exhaustion")
 
     # A 15m Dow trend opposing the candidate direction is a hard conflict.
     # Permit it only when RSI has recovered from exhaustion and the 15m
@@ -1023,7 +1043,7 @@ def analyze(symbol, performance=None):
                 "%s SHORT rejected: 15m Dow is bullish (RSI=%.1f, retest=%s, reclaim=%s)",
                 symbol, current_rsi, confirmed_short_retest, confirmed_short_reclaim
             )
-            return None
+            return record_analysis_rejection("15m_dow_conflict_short")
     if side == "LONG" and dow_15m.startswith("نزولی"):
         confirmed_long_retest = (
             "مقاومت" in sr_15m["breakout"]
@@ -1043,7 +1063,7 @@ def analyze(symbol, performance=None):
                 "%s LONG rejected: 15m Dow is bearish (RSI=%.1f, retest=%s, reclaim=%s)",
                 symbol, current_rsi, confirmed_long_retest, confirmed_long_reclaim
             )
-            return None
+            return record_analysis_rejection("15m_dow_conflict_long")
 
     # Contradictory 15m structure is treated as a real conflict, not hidden by
     # otherwise aligned Dow swings. Countertrend Dow still requires a retest.
@@ -1062,7 +1082,7 @@ def analyze(symbol, performance=None):
     )
     if not btc_gate_allowed:
         logging.info("%s rejected: %s", symbol, btc_gate_reason)
-        return None
+        return record_analysis_rejection("btc_countertrend_gate")
 
     htf_allowed, htf_gate_reason, htf_score_cap = higher_timeframe_direction_gate(
         side, dow_1h, dow_4h, btc_bias, sr_15m,
@@ -1070,7 +1090,7 @@ def analyze(symbol, performance=None):
     )
     if not htf_allowed:
         logging.info("%s rejected: %s", symbol, htf_gate_reason)
-        return None
+        return record_analysis_rejection("higher_timeframe_direction_gate")
 
     # Use OURBIT's latest ticker price as the entry reference.
     # Put the stop beyond a confirmed market swing with an ATR buffer.
@@ -1081,7 +1101,7 @@ def analyze(symbol, performance=None):
             "%s rejected: live price drift %.2f ATR exceeds %.2f ATR from the signal candle close",
             symbol, entry_drift_atr, MAX_ENTRY_DRIFT_ATR
         )
-        return None
+        return record_analysis_rejection("entry_drift_exceeded")
 
     # If the 15m setup is explicitly based on a confirmed S/R breakout,
     # do not enter after price has reclaimed the broken level.
@@ -1095,7 +1115,7 @@ def analyze(symbol, performance=None):
                 "%s SHORT rejected: live entry %.8g reclaimed broken support %.8g",
                 symbol, entry, broken_level
             )
-            return None
+            return record_analysis_rejection("breakout_level_invalidated")
         if side == "LONG" and "مقاومت" in breakout_text and entry < broken_level - entry_tolerance:
             logging.info(
                 "%s LONG rejected: live entry %.8g fell back below broken resistance %.8g",
@@ -1106,14 +1126,14 @@ def analyze(symbol, performance=None):
     stop, stop_basis = structure_aware_stop(m15, h1, entry, side, current_atr, atr(h1))
     risk = abs(entry - stop)
     if risk <= 0:
-        return None
+        return record_analysis_rejection("invalid_stop_risk")
     tp1, tp2, target_basis = structure_aware_targets(m15, h1, h4, entry, side, risk, current_atr, atr(h1), atr(h4))
     if "فضای آزاد تا مانع کمتر از " in target_basis:
         logging.info(
             "%s %s rejected: opposing structure leaves less than 0.8R clear room before TP1 (%s)",
             symbol, side, target_basis
         )
-        return None
+        return record_analysis_rejection("insufficient_room_to_target")
 
     # Risk-based sizing. Fees, slippage and maintenance margin are estimates,
     # not confirmed contract-specific OURBIT values.
@@ -1122,7 +1142,7 @@ def analyze(symbol, performance=None):
     total_cost_rate = EST_ROUND_TRIP_COST
     effective_risk_rate = stop_pct + total_cost_rate
     if risk_budget <= 0 or stop_pct <= 0 or effective_risk_rate <= 0:
-        return None
+        return record_analysis_rejection("invalid_risk_budget_or_stop")
 
     notional = risk_budget / effective_risk_rate
     max_margin = ACCOUNT_EQUITY * MAX_MARGIN_FRACTION
@@ -1132,7 +1152,7 @@ def analyze(symbol, performance=None):
     required_liq_distance = (stop_pct * LIQUIDATION_BUFFER_MULTIPLIER
                              + EST_MAINTENANCE_MARGIN + total_cost_rate)
     if required_liq_distance <= 0:
-        return None
+        return record_analysis_rejection("invalid_liquidation_distance")
     safe_max_leverage = math.floor(1.0 / required_liq_distance)
     # Keep the leverage/liquidation guard, but do not reject a setup solely
     # because the rough estimate is slightly below the configured minimum.
@@ -1143,14 +1163,14 @@ def analyze(symbol, performance=None):
             "safety (safe_max=%sx, stop=%.3f%%)",
             symbol, safe_max_leverage, stop_pct * 100
         )
-        return None
+        return record_analysis_rejection("liquidation_safety_guard")
     leverage = min(leverage_needed, safe_max_leverage)
     margin = notional / leverage
     estimated_stop_loss = notional * stop_pct
     estimated_cost = notional * total_cost_rate
     estimated_total_loss = estimated_stop_loss + estimated_cost
     if margin > max_margin * 1.001:
-        return None
+        return record_analysis_rejection("margin_limit")
 
     flow = optional_market_data(symbol)
     atr_pct = current_atr / entry if entry > 0 else 0.0
@@ -1230,7 +1250,7 @@ def analyze(symbol, performance=None):
                 "%s rejected: Dow 15m and 1h both oppose %s; no confirmed aligned break-and-retest/reclaim",
                 symbol, side
             )
-            return None
+            return record_analysis_rejection("15m_and_1h_dow_conflict")
         if long_reclaim_override:
             score -= 8
             reasons.append("لانگ برگشتی با reclaim EMA20 و تأیید روند 1h/4h؛ امتیاز تعدیل شد")
@@ -2031,6 +2051,7 @@ def main():
     flush_telegram_outbox(performance)
     found = 0
     quarantined = 0
+    ANALYSIS_REJECTIONS.clear()
     for index, ticker in enumerate(tickers, start=1):
         symbol = ticker["symbol"]
         try:
@@ -2098,6 +2119,7 @@ def main():
             logging.info("Progress %d/%d", index, len(tickers))
         time.sleep(0.12)
 
+    log_analysis_rejection_summary()
     performance["analytics"] = build_performance_analytics(
         filter_closed_records_to_universe(performance["closed"], eligible_symbols)
     )
