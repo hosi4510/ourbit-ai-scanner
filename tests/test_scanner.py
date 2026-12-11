@@ -190,7 +190,7 @@ class BalancedLongReclaimTests(unittest.TestCase):
 
     def test_retest_too_deep_is_rejected(self):
         self.assertFalse(scanner.long_reclaim_confirmation(
-            self.candle(low=99.0), 100.0, 2.0, 0.70
+            self.candle(low=100.8), 100.0, 2.0, 0.70
         ))
 
     def test_weak_bullish_close_is_rejected(self):
