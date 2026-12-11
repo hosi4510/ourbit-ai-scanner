@@ -838,6 +838,16 @@ def higher_timeframe_direction_gate(side, dow_1h, dow_4h, btc_bias, sr_15m):
     )
 
     if four_hour_opposed:
+        # A strong altcoin-specific reversal may lead BTC and the 4h Dow turn.
+        # The BTC countertrend gate has already required a confirmed reclaim/retest.
+        if side == "LONG" and str(btc_bias).startswith("نزولی"):
+            if one_hour_aligned and confirmed_15m_retest:
+                return True, "لانگ خلاف جهت داو 4h با تأیید پولبک 15m و روند 1h؛ سقف کیفیت 69", 69
+            return (
+                False,
+                "LONG خلاف جهت داو 4h؛ نیازمند روند صعودی 1h و پولبک معتبر 15m",
+                0,
+            )
         if not (one_hour_aligned and confirmed_15m_retest and btc_aligned):
             return (
                 False,
@@ -1005,10 +1015,17 @@ def analyze(symbol, performance=None):
             and "پولبک موفق" in sr_15m["retest"]
             and sr_15m["long_points"] >= 12
         )
-        if current_rsi > 60 or not confirmed_long_retest:
+        # A clean EMA20 reclaim can turn the 15m swing before Dow pivots confirm.
+        # Accept it only with a bullish 1h structure and no lower-high/lower-low market structure.
+        confirmed_long_reclaim = (
+            long_reclaim
+            and dow_1h.startswith("صعودی")
+            and structure != "سقف و کف پایین‌تر"
+        )
+        if current_rsi > 65 or not (confirmed_long_retest or confirmed_long_reclaim):
             logging.info(
-                "%s LONG rejected: 15m Dow is bearish (RSI=%.1f, confirmed_break_retest=%s)",
-                symbol, current_rsi, confirmed_long_retest
+                "%s LONG rejected: 15m Dow is bearish (RSI=%.1f, retest=%s, reclaim=%s)",
+                symbol, current_rsi, confirmed_long_retest, confirmed_long_reclaim
             )
             return None
 
@@ -1176,12 +1193,22 @@ def analyze(symbol, performance=None):
             (side == "SHORT" and "حمایت" in sr_1h["breakout"] and
              "پولبک موفق" in sr_1h["retest"] and sr_1h["short_points"] >= 12)
         )
-        if not aligned_breaks:
+        long_reclaim_override = (
+            side == "LONG"
+            and long_reclaim
+            and dow_1h.startswith("صعودی")
+            and structure != "سقف و کف پایین‌تر"
+            and current_rsi <= 65
+        )
+        if not aligned_breaks and not long_reclaim_override:
             logging.info(
-                "%s rejected: Dow 15m and 1h both oppose %s; no confirmed aligned break-and-retest",
+                "%s rejected: Dow 15m and 1h both oppose %s; no confirmed aligned break-and-retest/reclaim",
                 symbol, side
             )
             return None
+        if long_reclaim_override:
+            score -= 8
+            reasons.append("لانگ برگشتی با reclaim EMA20 و روند صعودی 1h؛ امتیاز تعدیل شد")
         score -= 6
         reasons.append("داو 15m و 1h مخالف‌اند؛ فقط با شکست و پولبک تأییدشده پذیرفته شد")
     if (side == "LONG" and entry > current_vwap) or (side == "SHORT" and entry < current_vwap):
