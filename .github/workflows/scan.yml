@@ -61,8 +61,7 @@ jobs:
           NO_SIGNAL_HEARTBEAT_HOURS: "2"
           MAX_ENTRY_DRIFT_ATR: "0.75"
           RISK_PERCENT: "1.0"
-          # SHORT remains shadow-only until at least 50 forward outcomes meet positive expectancy, PF, drawdown and recent-sample gates.
-          DISABLED_SIGNAL_SIDES: "SHORT"
+          # Both directions are enabled. SHORT still must pass the dedicated BTC/1h/4h/15m, VWAP, RSI, ADX and structure validation gate in scanner.py.
         run: python scanner.py
 
       - name: Save scanner and shadow-paper state
