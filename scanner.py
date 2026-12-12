@@ -852,16 +852,21 @@ def long_reclaim_confirmation(current, ema_value, atr_value, bullish_close_stren
 def short_validation_gate(entry, vwap_value, adx_value, rsi_value,
                             btc_bias, dow_15m, dow_1h, dow_4h,
                             sr_15m, short_reclaim, volume_ok,
-                            bearish_close_strength):
-    """Strict SHORT-only paper-validation gate; LONG logic is intentionally untouched."""
+                            bearish_close_strength, structure="نامشخص"):
+    """Require bearish alignment down to 15m before a SHORT can enter forward validation."""
     if not str(btc_bias).startswith("نزولی"):
         return False, "SHORT نیازمند جهت نزولی BTC است"
     if not str(dow_1h).startswith("نزولی"):
         return False, "SHORT نیازمند ساختار داو نزولی در 1h است"
     if not str(dow_4h).startswith("نزولی"):
         return False, "SHORT نیازمند ساختار داو نزولی در 4h است"
-    if str(dow_15m).startswith("صعودی"):
-        return False, "SHORT در برابر ساختار صعودی 15m رد شد"
+    # A confirmed support break/retest must not override a still-bullish
+    # immediate Dow swing. Mixed/unknown 15m structure is also not enough
+    # evidence for a directional short.
+    if not str(dow_15m).startswith("نزولی"):
+        return False, "SHORT نیازمند ساختار داو نزولی در 15m است"
+    if structure == "سقف و کف بالاتر":
+        return False, "SHORT در برابر ساختار HH/HL بازار رد شد"
     if not 38 <= number(rsi_value, -1) <= 58:
         return False, "SHORT خارج از محدوده RSI تأییدی 38 تا 58 است"
     if not math.isfinite(number(adx_value, float("nan"))) or number(adx_value) < 20:
@@ -1164,7 +1169,8 @@ def analyze(symbol, performance=None):
         short_allowed, short_reason = short_validation_gate(
             entry, current_vwap, current_adx, current_rsi,
             btc_bias, dow_15m, dow_1h, dow_4h, sr_15m,
-            short_reclaim, volume_ok, bearish_close_strength
+            short_reclaim, volume_ok, bearish_close_strength,
+            structure=structure
         )
         if not short_allowed:
             logging.info("%s SHORT rejected by dedicated validation: %s", symbol, short_reason)
