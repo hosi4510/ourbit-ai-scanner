@@ -810,10 +810,12 @@ def btc_countertrend_gate(side, btc_bias, structure, long_reclaim, short_reclaim
             and "پولبک موفق" in retest
             and sr_15m.get("long_points", 0) >= 12
         )
+        # A bullish EMA20 reclaim with confirmed 1h trend is sufficient even
+        # before the 15m Dow swing label flips; requiring both Dow labels
+        # created a circular confirmation gate that suppressed early reversals.
         aligned_reclaim = (
             long_reclaim
             and structure != "سقف و کف پایین‌تر"
-            and dow_15m.startswith("صعودی")
             and dow_1h.startswith("صعودی")
         )
         if not (confirmed_retest or aligned_reclaim):
@@ -918,7 +920,6 @@ def higher_timeframe_direction_gate(side, dow_1h, dow_4h, btc_bias, sr_15m,
             validated_reclaim = (
                 long_reclaim
                 and one_hour_aligned
-                and str(dow_15m).startswith("صعودی")
                 and structure != "سقف و کف پایین‌تر"
             )
             if one_hour_aligned and (confirmed_15m_retest or validated_reclaim):
@@ -2232,7 +2233,7 @@ def main():
                 f"اسکن این نوبت: {batch_size} از {total_symbols} قرارداد واجد شرایط\n"
                 f"سیگنال جدید قابل ارسال: {found}\n"
                 f"نامزدهای جهتِ موقتاً قرنطینه‌شده: {quarantined}\n"
-                "در حال حاضر شورت‌ها تا تکمیل اعتبارسنجی در تلگرام ارسال نمی‌شوند. "
+                "هر دو جهت LONG و SHORT فعال‌اند و فقط ستاپ‌های عبورکرده از اعتبارسنجی ارسال می‌شوند. "
                 "نبود پیام سیگنال به معنی توقف اسکن نیست؛ فقط ستاپِ قابل ارسال پیدا نشده است."
             )
             try:
