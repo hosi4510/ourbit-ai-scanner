@@ -1021,6 +1021,16 @@ def analyze(symbol, performance=None):
     long_reclaim = long_reclaim_confirmation(
         current, e15_20, current_atr, bullish_close_strength
     )
+    # Additional controlled LONG trigger: a shallow EMA20 pullback that holds
+    # the average and closes bullishly. This catches continuation entries that
+    # are neither fresh breakouts nor strict reclaim patterns.
+    long_pullback = (
+        current["close"] > current["open"]
+        and current["close"] > e15_20
+        and current["low"] <= e15_20 + 0.15 * current_atr
+        and bullish_close_strength >= 0.55
+        and 45 <= current_rsi <= 68
+    )
     short_reclaim = (current["close"] < current["open"] and
                      current["close"] < e15_20 and
                      current["high"] >= e15_20 - 0.20 * current_atr and
@@ -1031,7 +1041,7 @@ def analyze(symbol, performance=None):
     side = None
     if (bullish and current["close"] > e15_20 and
             42 <= current_rsi <= 75 and
-            (long_breakout or long_reclaim) and volume_ok and not_overextended):
+            (long_breakout or long_reclaim or long_pullback) and volume_ok and not_overextended):
         side = "LONG"
     elif (bearish and current["close"] < e15_20 and
             25 <= current_rsi <= 58 and
@@ -1044,7 +1054,7 @@ def analyze(symbol, performance=None):
             "volume_ok=%s (min_relative=%.2f) not_overextended=%s",
             symbol, bullish, bearish, current["close"] > e15_20, current["close"] < e15_20,
             current_rsi, 42 <= current_rsi <= 75, 25 <= current_rsi <= 58,
-            long_breakout or long_reclaim, short_breakout or short_reclaim,
+            long_breakout or long_reclaim or long_pullback, short_breakout or short_reclaim,
             volume_ok, MIN_RELATIVE_VOLUME, not_overextended
         )
         return record_analysis_rejection("no_directional_setup")
@@ -1289,7 +1299,7 @@ def analyze(symbol, performance=None):
         )
         long_reclaim_override = (
             side == "LONG"
-            and long_reclaim
+            and (long_reclaim or long_pullback)
             and (dow_1h.startswith("صعودی") or dow_4h.startswith("صعودی"))
             and structure != "سقف و کف پایین‌تر"
             and current_rsi <= 68
