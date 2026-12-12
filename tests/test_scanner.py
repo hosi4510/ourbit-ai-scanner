@@ -132,6 +132,7 @@ class DedicatedShortValidationGateTests(unittest.TestCase):
             "short_reclaim": False,
             "volume_ok": True,
             "bearish_close_strength": 0.72,
+            "structure": "سقف و کف پایین‌تر",
         }
 
     def test_aligned_confirmed_short_passes(self):
@@ -144,6 +145,18 @@ class DedicatedShortValidationGateTests(unittest.TestCase):
         allowed, reason = scanner.short_validation_gate(**args)
         self.assertFalse(allowed)
         self.assertIn("BTC", reason)
+
+    def test_short_against_bullish_15m_dow_is_rejected_even_with_retest(self):
+        args = dict(self.args, dow_15m="صعودی (HH/HL)")
+        allowed, reason = scanner.short_validation_gate(**args)
+        self.assertFalse(allowed)
+        self.assertIn("15m", reason)
+
+    def test_short_against_bullish_market_structure_is_rejected(self):
+        args = dict(self.args, structure="سقف و کف بالاتر")
+        allowed, reason = scanner.short_validation_gate(**args)
+        self.assertFalse(allowed)
+        self.assertIn("HH/HL", reason)
 
     def test_short_with_bullish_four_hour_dow_is_rejected(self):
         args = dict(self.args, dow_4h="صعودی (HH/HL)")
