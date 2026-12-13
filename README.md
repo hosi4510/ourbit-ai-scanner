@@ -84,3 +84,6 @@ module contributes a capped score adjustment so it cannot overwhelm the existing
 structure, S/R, BTC context and risk checks. Missing exchange data must remain missing rather
 than being fabricated. A historical, no-lookahead walk-forward backtest with fees and slippage
 is still required before treating any new feature as validated.
+
+
+SHORT alert validation is enabled in the main workflow with separate 15m trigger, higher-timeframe, VWAP, RSI, ADX and volume safeguards. Historical results remain under monitoring; signal delivery is not evidence of profitability.

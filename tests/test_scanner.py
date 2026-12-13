@@ -140,11 +140,11 @@ class DedicatedShortValidationGateTests(unittest.TestCase):
         self.assertTrue(allowed)
         self.assertIn("VWAP", reason)
 
-    def test_short_against_bullish_btc_is_rejected(self):
+    def test_short_against_bullish_btc_can_pass_with_confirmed_support_retest(self):
         args = dict(self.args, btc_bias="صعودی")
         allowed, reason = scanner.short_validation_gate(**args)
-        self.assertFalse(allowed)
-        self.assertIn("BTC", reason)
+        self.assertTrue(allowed)
+        self.assertIn("trigger", reason)
 
     def test_short_against_bullish_15m_dow_is_rejected_even_with_retest(self):
         args = dict(self.args, dow_15m="صعودی (HH/HL)")
@@ -158,11 +158,34 @@ class DedicatedShortValidationGateTests(unittest.TestCase):
         self.assertFalse(allowed)
         self.assertIn("HH/HL", reason)
 
-    def test_short_with_bullish_four_hour_dow_is_rejected(self):
+    def test_short_with_bullish_four_hour_dow_is_left_to_htf_gate(self):
         args = dict(self.args, dow_4h="صعودی (HH/HL)")
+        allowed, _ = scanner.short_validation_gate(**args)
+        self.assertTrue(allowed)
+        htf_allowed, reason, cap = scanner.higher_timeframe_direction_gate(
+            "SHORT", args["dow_1h"], args["dow_4h"], args["btc_bias"],
+            args["sr_15m"], structure=args["structure"], dow_15m=args["dow_15m"]
+        )
+        self.assertTrue(htf_allowed)
+        self.assertIn("4h", reason)
+        self.assertEqual(cap, 69)
+
+    def test_short_can_pass_with_mixed_1h_if_4h_is_bearish(self):
+        args = dict(self.args, dow_1h="ترکیبی/درحال‌تغییر")
+        allowed, _ = scanner.short_validation_gate(**args)
+        self.assertTrue(allowed)
+
+    def test_short_rejects_when_neither_1h_nor_4h_is_bearish(self):
+        args = dict(self.args, dow_1h="ترکیبی/درحال‌تغییر",
+                    dow_4h="ترکیبی/درحال‌تغییر")
         allowed, reason = scanner.short_validation_gate(**args)
         self.assertFalse(allowed)
-        self.assertIn("4h", reason)
+        self.assertIn("1h یا 4h", reason)
+
+    def test_short_accepts_moderate_adx_and_rsi_in_wider_confirmation_band(self):
+        args = dict(self.args, adx_value=17.0, rsi_value=60.0)
+        allowed, _ = scanner.short_validation_gate(**args)
+        self.assertTrue(allowed)
 
     def test_oversold_short_is_rejected(self):
         args = dict(self.args, rsi_value=31.0)
