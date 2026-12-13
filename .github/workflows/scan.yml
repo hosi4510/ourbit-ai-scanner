@@ -6,6 +6,7 @@ on:
     paths:
       - "scanner.py"
       - "advanced_analysis.py"
+      - "tests/**"
       - ".github/workflows/scan.yml"
   pull_request:
     paths:
