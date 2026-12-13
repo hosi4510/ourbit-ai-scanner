@@ -30,7 +30,7 @@ Never place these secrets in source code or share them in chat.
 - `RISK_PERCENT`: estimated risk budget per signal; currently 1% of configured account equity.
 - `SIGNAL_COOLDOWN_MINUTES`: suppress another alert on the same symbol while a prior signal is pending, then apply a default 60-minute cooldown after closure.
 - `MIN_TP1_R`: minimum structural room to the first target; default 1.0R.
-- `DISABLED_SIGNAL_SIDES`: comma-separated directions to suppress from Telegram alerts. The scheduled workflow currently sets this to `SHORT` as a temporary safety quarantine.
+- `DISABLED_SIGNAL_SIDES`: comma-separated directions to suppress from Telegram alerts. The scheduled workflow leaves this empty, so LONG and SHORT candidates can both be considered; each still must pass its own directional validation.
 
 ## Strategy status
 
@@ -52,9 +52,9 @@ This is an experimental rule-based scanner, not an AI model and not a profitabil
 - Historical calibration cannot raise a score above these higher-timeframe caps.
 
 
-### Temporary SHORT alert quarantine
+### Direction-specific validation
 
-The current tracked signal-path dataset contains 84 scored SHORT outcomes with an 11.9% win rate, -0.812 average R, and 0.1295 profit factor, versus only 5 scored LONG outcomes. The workflow therefore suppresses SHORT Telegram alerts while the short strategy is revalidated. This is a temporary risk-control measure, not proof that LONG is profitable; the LONG sample is too small. Re-enable SHORT only after a separate out-of-sample and forward paper test demonstrates positive expectancy after realistic costs.
+The workflow currently allows both LONG and SHORT alerts. The two directions use separate confirmation logic rather than a single mirrored filter. SHORT candidates retain a stricter validation gate because the historical SHORT signal-path sample has shown materially weaker results; this is a risk control, not a permanent ban. LONG reversals against bearish BTC require a confirmed 15m resistance break-and-retest or a valid EMA20 reclaim. The higher-timeframe gate separately decides whether the altcoin's own 1h/4h structure supports that countertrend setup.
 
 
 ### Silent shadow validation for quarantined directions
