@@ -378,7 +378,7 @@ class BtcCountertrendGateTests(unittest.TestCase):
             dow_15m="صعودی (HH/HL)"
         )
         self.assertFalse(allowed)
-        self.assertIn("روند 1h", reason)
+        self.assertIn("روند صعودی 1h", reason)
         self.assertEqual(cap, 0)
 
 
