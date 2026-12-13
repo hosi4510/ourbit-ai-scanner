@@ -822,7 +822,7 @@ def btc_countertrend_gate(side, btc_bias, structure, long_reclaim, short_reclaim
             and dow_1h.startswith("صعودی")
         )
         if not (confirmed_retest or aligned_reclaim):
-            return False, "LONG مخالف BTC نزولی نیازمند retest/reclaim و تأیید روند صعودی 1h است"
+            return False, "LONG مخالف BTC نزولی نیازمند پولبک معتبر مقاومت یا reclaim با تأیید روند 1h است"
 
     if side == "SHORT" and btc_bias == "صعودی":
         confirmed_retest = (
