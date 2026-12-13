@@ -7,6 +7,12 @@ on:
       - "scanner.py"
       - "advanced_analysis.py"
       - ".github/workflows/scan.yml"
+  pull_request:
+    paths:
+      - "scanner.py"
+      - "advanced_analysis.py"
+      - "tests/**"
+      - ".github/workflows/scan.yml"
   workflow_dispatch:
     inputs:
       telegram_test:
@@ -48,7 +54,11 @@ jobs:
       - name: Validate scanner syntax
         run: python -m py_compile scanner.py
 
+      - name: Run scanner unit tests
+        run: python -m unittest discover -s tests -v
+
       - name: Run scanner (safe mode unless ENABLE_SIGNALS=true)
+        if: github.event_name != 'pull_request'
         env:
           OURBIT_BASE_URL: https://futures.ourbit.com
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -65,6 +75,7 @@ jobs:
         run: python scanner.py
 
       - name: Save scanner and shadow-paper state
+        if: github.event_name != 'pull_request'
         run: |
           git add -f state.json performance.json
           if ! git diff --cached --quiet; then
