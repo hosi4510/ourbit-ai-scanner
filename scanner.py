@@ -809,20 +809,20 @@ def btc_countertrend_gate(side, btc_bias, structure, long_reclaim, short_reclaim
             "مقاومت" in breakout
             and "پولبک موفق" in retest
             and sr_15m.get("long_points", 0) >= 12
-            and dow_1h.startswith("صعودی")
         )
-        # In a bearish BTC regime, a 15m breakout/retest alone is not enough:
-        # require the 1h Dow structure to turn bullish as well. This prevents
-        # countertrend longs such as FORM_USDT (15m/4h bullish, 1h mixed) from
-        # passing on a single lower-timeframe impulse. A clean EMA20 reclaim
-        # remains an alternate trigger, but it also requires bullish 1h structure.
+        # Keep the BTC countertrend requirement tied to a confirmed 15m
+        # resistance break-and-retest. Do not duplicate the 1h Dow requirement
+        # here: higher_timeframe_direction_gate applies it only when the
+        # altcoin's own 4h trend is actually opposed. This preserves valid
+        # early reversals when 1h is mixed but 4h is not bearish.
+        # EMA20 reclaim remains an alternate trigger and needs bullish 1h Dow.
         aligned_reclaim = (
             long_reclaim
             and structure != "سقف و کف پایین‌تر"
             and dow_1h.startswith("صعودی")
         )
         if not (confirmed_retest or aligned_reclaim):
-            return False, "LONG مخالف BTC نزولی نیازمند retest/reclaim و تأیید روند صعودی 1h است"
+            return False, "LONG مخالف BTC نزولی نیازمند پولبک معتبر مقاومت یا reclaim با تأیید روند 1h است"
 
     if side == "SHORT" and btc_bias == "صعودی":
         confirmed_retest = (

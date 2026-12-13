@@ -353,7 +353,7 @@ class BtcCountertrendGateTests(unittest.TestCase):
         self.assertTrue(allowed)
         self.assertIsNone(reason)
 
-    def test_long_against_bearish_btc_retest_rejected_when_1h_is_mixed(self):
+    def test_long_against_bearish_btc_retest_passes_when_1h_is_mixed(self):
         self.sr.update({
             "breakout": "شکست مقاومت با تثبیت کندلی",
             "retest": "پولبک موفق",
@@ -363,21 +363,23 @@ class BtcCountertrendGateTests(unittest.TestCase):
             "LONG", "نزولی", "سقف و کف بالاتر", False, False,
             "صعودی (HH/HL)", "ترکیبی/درحال‌تغییر", self.sr
         )
-        self.assertFalse(allowed)
-        self.assertIn("روند صعودی 1h", reason)
+        self.assertTrue(allowed)
+        self.assertIsNone(reason)
 
-    def test_long_against_bearish_btc_retest_passes_when_1h_turns_bullish(self):
+    def test_long_against_bearish_btc_still_rejected_when_alt_4h_is_bearish_and_1h_mixed(self):
         self.sr.update({
             "breakout": "شکست مقاومت با تثبیت کندلی",
             "retest": "پولبک موفق",
             "long_points": 12,
         })
-        allowed, reason = scanner.btc_countertrend_gate(
-            "LONG", "نزولی", "سقف و کف بالاتر", False, False,
-            "صعودی (HH/HL)", "صعودی (HH/HL)", self.sr
+        allowed, reason, cap = scanner.higher_timeframe_direction_gate(
+            "LONG", "ترکیبی/درحال‌تغییر", "نزولی (LH/LL)",
+            "نزولی", self.sr, structure="سقف و کف بالاتر",
+            dow_15m="صعودی (HH/HL)"
         )
-        self.assertTrue(allowed)
-        self.assertIsNone(reason)
+        self.assertFalse(allowed)
+        self.assertIn("روند 1h", reason)
+        self.assertEqual(cap, 0)
 
 
 class HistoricalUniverseFilterTests(unittest.TestCase):
