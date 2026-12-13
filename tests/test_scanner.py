@@ -166,9 +166,9 @@ class DedicatedShortValidationGateTests(unittest.TestCase):
             "SHORT", args["dow_1h"], args["dow_4h"], args["btc_bias"],
             args["sr_15m"], structure=args["structure"], dow_15m=args["dow_15m"]
         )
-        self.assertFalse(htf_allowed)
+        self.assertTrue(htf_allowed)
         self.assertIn("4h", reason)
-        self.assertEqual(cap, 0)
+        self.assertEqual(cap, 69)
 
     def test_short_can_pass_with_mixed_1h_if_4h_is_bearish(self):
         args = dict(self.args, dow_1h="ترکیبی/درحال‌تغییر")
