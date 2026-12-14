@@ -892,12 +892,12 @@ def short_validation_gate(entry, vwap_value, adx_value, rsi_value,
     if not volume_ok:
         return False, "حجم کندل تأییدکننده برای SHORT کافی نیست"
     if not (confirmed_retest or confirmed_rejection or confirmed_ema_rejection):
-        return False, "SHORT بدون شکست نزولی، پولبک یا rejection معتبر رد شد"
+        return False, "SHORT بدون trigger نزولی، پولبک یا rejection معتبر رد شد"
 
     if str(btc_bias).startswith("صعودی") and not (confirmed_retest or confirmed_ema_rejection):
         return False, "SHORT خلاف جهت BTC صعودی بدون trigger اختصاصی معتبر رد شد"
 
-    return True, "SHORT از اعتبارسنجی متعادل ساختار، تایم‌فریم، VWAP، RSI، ADX و trigger عبور کرد"
+    return True, "SHORT از اعتبارسنجی متعادل ساختار، تایم‌فریم، VWAP، RSI، ADX و trigger/rejection عبور کرد"
 
 
 def higher_timeframe_direction_gate(side, dow_1h, dow_4h, btc_bias, sr_15m,
