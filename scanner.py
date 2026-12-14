@@ -858,46 +858,47 @@ def short_validation_gate(entry, vwap_value, adx_value, rsi_value,
                             btc_bias, dow_15m, dow_1h, dow_4h,
                             sr_15m, short_reclaim, volume_ok,
                             bearish_close_strength, structure="نامشخص"):
-    """Balanced SHORT gate: preserve a bearish trigger without requiring every timeframe to align."""
+    """Validate SHORT setups without requiring a rare S/R retest for every continuation."""
     breakout = str(sr_15m.get("breakout", ""))
     retest = str(sr_15m.get("retest", ""))
     confirmed_retest = (
         "حمایت" in breakout
         and "پولبک موفق" in retest
-        and number(sr_15m.get("short_points"), 0) >= 12
+        and number(sr_15m.get("short_points"), 0) >= 10
     )
+    # A decisive bearish close below the prior candle/EMA is also a valid
+    # continuation trigger. Requiring a completed S/R retest had suppressed
+    # nearly every otherwise-valid breakdown setup.
     confirmed_rejection = (
-        bool(short_reclaim)
-        and str(dow_15m).startswith("نزولی")
-        and number(bearish_close_strength) >= 0.55
+        str(dow_15m).startswith("نزولی")
+        and number(bearish_close_strength) >= 0.60
     )
+    confirmed_ema_rejection = bool(short_reclaim) and number(bearish_close_strength) >= 0.52
 
-    # Keep the immediate execution timeframe bearish, but let a clear 1h OR
-    # 4h bearish trend qualify. The HTF gate still applies stricter rules when
-    # the 4h trend directly opposes the proposed trade.
-    if not str(dow_15m).startswith("نزولی"):
-        return False, "SHORT نیازمند ساختار داو نزولی در 15m است"
+    if not (str(dow_15m).startswith("نزولی") or confirmed_ema_rejection):
+        return False, "SHORT نیازمند ساختار نزولی 15m یا rejection معتبر EMA20 است"
     if not (str(dow_1h).startswith("نزولی") or str(dow_4h).startswith("نزولی")):
         return False, "SHORT نیازمند تأیید نزولی حداقل یکی از تایم‌فریم‌های 1h یا 4h است"
-    if structure == "سقف و کف بالاتر":
-        return False, "SHORT در برابر ساختار HH/HL بازار رد شد"
-    if not 35 <= number(rsi_value, -1) <= 62:
-        return False, "SHORT خارج از محدوده RSI تأییدی 35 تا 62 است"
-    if not math.isfinite(number(adx_value, float("nan"))) or number(adx_value) < 16:
-        return False, "قدرت روند برای SHORT کافی نیست (ADX کمتر از 16)"
-    if entry <= 0 or not math.isfinite(number(vwap_value, float("nan"))) or entry >= vwap_value:
-        return False, "قیمت ورود SHORT باید زیر VWAP باشد"
+    if structure == "سقف و کف بالاتر" and not confirmed_retest:
+        return False, "SHORT در برابر ساختار HH/HL بدون شکست و پولبک معتبر رد شد"
+    if not 30 <= number(rsi_value, -1) <= 68:
+        return False, "SHORT خارج از محدوده RSI تأییدی 30 تا 68 است"
+    if not math.isfinite(number(adx_value, float("nan"))) or number(adx_value) < 12:
+        return False, "قدرت روند برای SHORT کافی نیست (ADX کمتر از 12)"
+    if entry <= 0 or not math.isfinite(number(vwap_value, float("nan"))):
+        return False, "داده قیمت یا VWAP برای SHORT معتبر نیست"
+    if entry >= vwap_value and not confirmed_retest:
+        return False, "SHORT بالای VWAP فقط با شکست حمایت و پولبک معتبر مجاز است"
     if not volume_ok:
         return False, "حجم کندل تأییدکننده برای SHORT کافی نیست"
-    if not (confirmed_retest or confirmed_rejection):
-        return False, "SHORT بدون شکست حمایت و پولبک معتبر یا rejection تأییدشده 15m رد شد"
+    if not (confirmed_retest or confirmed_rejection or confirmed_ema_rejection):
+        return False, "SHORT بدون trigger نزولی، پولبک یا rejection معتبر رد شد"
 
-    # BTC can be bullish only when the altcoin has a confirmed 15m trigger;
-    # btc_countertrend_gate applies the same countertrend check upstream.
-    if str(btc_bias).startswith("صعودی") and not confirmed_retest and not confirmed_rejection:
-        return False, "SHORT خلاف جهت BTC صعودی بدون trigger معتبر رد شد"
+    if str(btc_bias).startswith("صعودی") and not (confirmed_retest or confirmed_ema_rejection):
+        return False, "SHORT خلاف جهت BTC صعودی بدون trigger اختصاصی معتبر رد شد"
 
-    return True, "SHORT از فیلتر متعادل 15m، تایم‌فریم بالاتر، VWAP، RSI، ADX و trigger عبور کرد"
+    return True, "SHORT از اعتبارسنجی متعادل ساختار، تایم‌فریم، VWAP، RSI، ADX و trigger/rejection عبور کرد"
+
 
 def higher_timeframe_direction_gate(side, dow_1h, dow_4h, btc_bias, sr_15m,
                                     long_reclaim=False, structure="", dow_15m=""):
