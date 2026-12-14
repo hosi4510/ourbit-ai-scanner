@@ -1257,6 +1257,26 @@ def analyze(symbol, performance=None):
     atr_pct = current_atr / entry if entry > 0 else 0.0
     score = 50
     reasons = []
+    # Penalize execution quality explicitly; explanatory notes alone must not
+    # leave weak-trend or late-entry setups with an inflated quality score.
+    if entry_drift_atr >= 0.60:
+        score -= 12
+        reasons.append(f"ورود دیرهنگام: فاصله {entry_drift_atr:.2f} ATR؛ جریمه 12 امتیازی")
+    elif entry_drift_atr >= 0.40:
+        score -= 7
+        reasons.append(f"فاصله ورود نسبتاً زیاد ({entry_drift_atr:.2f} ATR)؛ جریمه 7 امتیازی")
+    elif entry_drift_atr >= 0.30:
+        score -= 3
+        reasons.append(f"فاصله ورود قابل توجه ({entry_drift_atr:.2f} ATR)؛ جریمه 3 امتیازی")
+
+    tp1_r_for_score = abs(tp1 - entry) / risk
+    if tp1_r_for_score < 1.20:
+        score -= 8
+        reasons.append(f"فضای سود هدف اول ضعیف است ({tp1_r_for_score:.2f}R)؛ جریمه 8 امتیازی")
+    elif tp1_r_for_score < 1.35:
+        score -= 4
+        reasons.append(f"هدف اول نزدیک‌تر از حد مطلوب است ({tp1_r_for_score:.2f}R)؛ جریمه 4 امتیازی")
+
     advanced_points = (advanced_context["long_points"] if side == "LONG"
                        else advanced_context["short_points"])
     # Keep newly added pattern/SMC/volume heuristics subordinate to price structure.
@@ -1266,7 +1286,8 @@ def analyze(symbol, performance=None):
         score -= 4
         reasons.append("رژیم نوسان بسیار بالا؛ امتیاز تحلیل پیشرفته تعدیل شد")
     elif regime == "ranging":
-        reasons.append("رژیم رنج؛ شکست‌ها نیازمند تأیید و تثبیت بیشترند")
+        score -= 4
+        reasons.append("رژیم رنج؛ جریمه 4 امتیازی و نیاز به تأیید قوی‌تر")
     if advanced_context["patterns"]["patterns"]:
         reasons.append("الگوهای کندلی: " + ", ".join(advanced_context["patterns"]["patterns"]))
     sweep_name = advanced_context["liquidity_sweep"]["signal"]
@@ -1297,6 +1318,13 @@ def analyze(symbol, performance=None):
             score -= fake_break_penalty
             reasons.append(f"هشدار شکست جعلی در {timeframe}: {sr_data['breakout']}")
     score += sr_points
+    aligned_fake_15m_break = (
+        (side == "LONG" and "شکست جعلی" in sr_15m["breakout"] and "مقاومت" in sr_15m["breakout"])
+        or (side == "SHORT" and "شکست جعلی" in sr_15m["breakout"] and "حمایت" in sr_15m["breakout"])
+    )
+    if aligned_fake_15m_break:
+        score = min(score - 5, 62)
+        reasons.append("شکست جعلی 15m هم‌جهت با سیگنال؛ سقف کیفیت 62 تا تأیید مجدد")
     dow_points, dow_reasons = dow_score(side, dow_15m, dow_1h, dow_4h)
     score += dow_points
     reasons.extend(dow_reasons)
@@ -1351,12 +1379,20 @@ def analyze(symbol, performance=None):
         (side == "LONG" and structure == "سقف و کف پایین‌تر") or
         (side == "SHORT" and structure == "سقف و کف بالاتر")
     )
-    if math.isfinite(current_adx) and current_adx >= 20:
-        if structure_aligned or dow_15m.startswith("صعودی" if side == "LONG" else "نزولی"):
-            score += 3
-            reasons.append("قدرت روند مناسب و دارای تأیید جهت")
-        else:
-            reasons.append("ADX بالا است، اما جهت روند به‌تنهایی تأیید نشده")
+    if math.isfinite(current_adx):
+        if current_adx < 15:
+            score -= 8
+            reasons.append(f"ADX ضعیف ({current_adx:.1f})؛ جریمه 8 امتیازی برای قدرت روند پایین")
+        elif current_adx < 20:
+            score -= 4
+            reasons.append(f"ADX متوسط رو به ضعیف ({current_adx:.1f})؛ جریمه 4 امتیازی")
+        elif current_adx >= 25:
+            if structure_aligned or dow_15m.startswith("صعودی" if side == "LONG" else "نزولی"):
+                score += 3
+                reasons.append("قدرت روند مناسب و دارای تأیید جهت")
+            else:
+                score -= 3
+                reasons.append("ADX بالا است، اما جهت روند تأیید نشده؛ جریمه 3 امتیازی")
     if structure_aligned:
         score += 8
         reasons.append("ساختار بازار 15m هم‌جهت")
