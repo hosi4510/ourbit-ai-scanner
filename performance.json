@@ -1,5 +1,93 @@
 {
-  "pending": [],
+  "pending": [
+    {
+      "symbol": "CATI_USDT",
+      "side": "SHORT",
+      "entry": 0.03213,
+      "stop": 0.03320425,
+      "tp1": 0.030999285714285715,
+      "tp2": 0.029444375000000002,
+      "candle_time": 1797259500,
+      "created_at": "2026-12-14T15:13:13.756041+00:00",
+      "quality_score": 68,
+      "raw_quality_score": 68,
+      "risk_budget": 0.3,
+      "rsi": 36.353611253180944,
+      "adx": 38.188027367249745,
+      "atr_pct": 0.004824151882975424,
+      "btc_bias": "نزولی",
+      "structure": "ترکیبی/رنج",
+      "dow_15m": "ترکیبی/درحال‌تغییر",
+      "dow_1h": "ترکیبی/درحال‌تغییر",
+      "dow_4h": "نزولی (LH/LL)",
+      "entry_drift_atr": 0.06451612903227766,
+      "tp1_r": 1.052561587818743,
+      "tp2_r": 2.5,
+      "stop_basis": "15m swing high + volatility buffer; min 0.0003875",
+      "target_basis": "TP1 ساختاری از 4h؛ TP2 ساختاری از 4h (با سقف 1.5R/2.5R)؛ مانع نزدیک، TP1 زیر 1.2R",
+      "reasons": [
+        "الگوهای کندلی: engulfing_bearish",
+        "حجم نسبی: 0.66x؛ OBV: bearish؛ CMF: -0.2404586869257129",
+        "هشدار شکست جعلی در 15m: شکست جعلی حمایت (سایه و برگشت)",
+        "شکست سطح در 1h: شکست حمایت با تثبیت کندلی",
+        "شکست سطح در 4h: شکست حمایت با تثبیت کندلی",
+        "بازآزمایی موفق در 4h",
+        "داو 4h هم‌جهت",
+        "هم‌جهت با VWAP",
+        "ADX بالا است، اما جهت روند به‌تنهایی تأیید نشده",
+        "جهت بیت‌کوین هم‌سو",
+        "مانع ساختاری نزدیک است؛ هدف اول زیر 1.2R و کیفیت سود به ریسک ضعیف‌تر است",
+        "سقف امتیاز 70 اعمال شد: شکست 15m هنوز پولبک تأییدشده ندارد",
+        "سقف امتیاز اعمال شد: چند داده بازار در دسترس نیست",
+        "یکی از تایم‌فریم‌های 1h یا 4h هم‌جهت نیست؛ سقف کیفیت 79",
+        "کالیبراسیون تاریخی هنوز فعال نشد: فقط 14 نتیجه در بازه امتیاز مشابه؛ حداقل 20 لازم است"
+      ],
+      "advanced_context": {
+        "regime": {
+          "regime": "trending",
+          "trend": "bearish",
+          "atr_pct": 0.004822650902302438
+        },
+        "patterns": {
+          "patterns": [
+            "engulfing_bearish"
+          ],
+          "long_points": 0,
+          "short_points": 3
+        },
+        "liquidity_sweep": {
+          "signal": "none",
+          "level": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "fvg": {
+          "direction": "none",
+          "lower": null,
+          "upper": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "order_block_proxy": {
+          "direction": "none",
+          "lower": null,
+          "upper": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "volume": {
+          "relative_volume": 0.6629970174676993,
+          "obv_trend": "bearish",
+          "cmf": -0.2404586869257129,
+          "long_points": 0,
+          "short_points": 2
+        },
+        "long_points": 0,
+        "short_points": 5
+      },
+      "tp1_hit": false
+    }
+  ],
   "closed": [
     {
       "symbol": "PIEVERSE_USDT",
