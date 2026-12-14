@@ -199,13 +199,25 @@ class DedicatedShortValidationGateTests(unittest.TestCase):
         self.assertFalse(allowed)
         self.assertIn("VWAP", reason)
 
-    def test_short_without_retest_or_confirmed_rejection_is_rejected(self):
+    def test_bearish_continuation_can_pass_without_waiting_for_s_r_retest(self):
         args = dict(self.args, sr_15m={"breakout": "بدون شکست معتبر",
                                       "retest": "بدون بازآزمایی", "short_points": 0},
-                    short_reclaim=False)
+                    short_reclaim=False, bearish_close_strength=0.72)
+        allowed, _ = scanner.short_validation_gate(**args)
+        self.assertTrue(allowed)
+
+    def test_weak_bearish_candle_without_retest_is_rejected(self):
+        args = dict(self.args, sr_15m={"breakout": "بدون شکست معتبر",
+                                      "retest": "بدون بازآزمایی", "short_points": 0},
+                    short_reclaim=False, bearish_close_strength=0.40)
         allowed, reason = scanner.short_validation_gate(**args)
         self.assertFalse(allowed)
-        self.assertIn("rejection", reason)
+        self.assertIn("trigger", reason)
+
+    def test_short_with_rsi_reset_at_33_is_not_automatically_rejected(self):
+        args = dict(self.args, rsi_value=33.0)
+        allowed, _ = scanner.short_validation_gate(**args)
+        self.assertTrue(allowed)
 
     def test_short_ema_rejection_can_pass_with_full_alignment(self):
         args = dict(self.args, sr_15m={"breakout": "بدون شکست معتبر",
