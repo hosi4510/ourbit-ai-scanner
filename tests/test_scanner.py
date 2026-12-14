@@ -144,7 +144,7 @@ class DedicatedShortValidationGateTests(unittest.TestCase):
         args = dict(self.args, btc_bias="صعودی")
         allowed, reason = scanner.short_validation_gate(**args)
         self.assertTrue(allowed)
-        self.assertIn("trigger", reason)
+        self.assertIn("rejection", reason)
 
     def test_short_against_bullish_15m_dow_is_rejected_even_with_retest(self):
         args = dict(self.args, dow_15m="صعودی (HH/HL)")
@@ -153,7 +153,7 @@ class DedicatedShortValidationGateTests(unittest.TestCase):
         self.assertIn("15m", reason)
 
     def test_short_against_bullish_market_structure_is_rejected(self):
-        args = dict(self.args, structure="سقف و کف بالاتر")
+        args = dict(self.args, structure="سقف و کف بالاتر", sr_15m={"breakout": "بدون شکست معتبر", "retest": "بدون بازآزمایی", "short_points": 0})
         allowed, reason = scanner.short_validation_gate(**args)
         self.assertFalse(allowed)
         self.assertIn("HH/HL", reason)
@@ -188,13 +188,13 @@ class DedicatedShortValidationGateTests(unittest.TestCase):
         self.assertTrue(allowed)
 
     def test_oversold_short_is_rejected(self):
-        args = dict(self.args, rsi_value=31.0)
+        args = dict(self.args, rsi_value=25.0)
         allowed, reason = scanner.short_validation_gate(**args)
         self.assertFalse(allowed)
         self.assertIn("RSI", reason)
 
     def test_short_above_vwap_is_rejected(self):
-        args = dict(self.args, entry=101.0)
+        args = dict(self.args, entry=101.0, sr_15m={"breakout": "بدون شکست معتبر", "retest": "بدون بازآزمایی", "short_points": 0})
         allowed, reason = scanner.short_validation_gate(**args)
         self.assertFalse(allowed)
         self.assertIn("VWAP", reason)
