@@ -252,6 +252,46 @@ class BalancedLongReclaimTests(unittest.TestCase):
         ))
 
 
+class ContextQualityAdjustmentTests(unittest.TestCase):
+    def test_short_with_bullish_fvg_transition_and_weak_volume_is_capped(self):
+        score, reasons, conflicts = scanner.apply_context_quality_adjustments(
+            94, "SHORT", "transition", "bullish",
+            {"relative_volume": 0.87, "obv_trend": "bearish", "cmf": -0.32},
+            sr_1h={"breakout": "شکست جعلی حمایت"}
+        )
+        self.assertEqual(score, 74)
+        self.assertGreaterEqual(conflicts, 3)
+        self.assertTrue(any("FVG مخالف" in reason for reason in reasons))
+        self.assertTrue(any("Transition" in reason for reason in reasons))
+        self.assertTrue(any("حجم نسبی" in reason for reason in reasons))
+
+    def test_long_with_bearish_fvg_and_opposing_volume_is_treated_symmetrically(self):
+        score, reasons, conflicts = scanner.apply_context_quality_adjustments(
+            95, "LONG", "transition", "bearish",
+            {"relative_volume": 0.70, "obv_trend": "bearish", "cmf": -0.20},
+            sr_4h={"breakout": "شکست جعلی مقاومت"}
+        )
+        self.assertEqual(score, 74)
+        self.assertGreaterEqual(conflicts, 3)
+
+    def test_aligned_context_is_not_penalized(self):
+        score, reasons, conflicts = scanner.apply_context_quality_adjustments(
+            80, "SHORT", "trending", "bearish",
+            {"relative_volume": 1.10, "obv_trend": "bearish", "cmf": -0.20}
+        )
+        self.assertEqual(score, 80)
+        self.assertEqual(conflicts, 0)
+        self.assertEqual(reasons, [])
+
+    def test_two_conflicts_receive_moderate_cap_not_rejection(self):
+        score, reasons, conflicts = scanner.apply_context_quality_adjustments(
+            96, "SHORT", "transition", "bullish",
+            {"relative_volume": 1.10, "obv_trend": "bearish", "cmf": -0.20}
+        )
+        self.assertEqual(score, 82)
+        self.assertEqual(conflicts, 2)
+
+
 if __name__ == "__main__":
     unittest.main()
 
