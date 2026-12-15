@@ -54,7 +54,7 @@ This is an experimental rule-based scanner, not an AI model and not a profitabil
 
 ### Direction-specific validation
 
-The workflow currently allows both LONG and SHORT alerts. The two directions use separate confirmation logic rather than a single mirrored filter. SHORT candidates retain a stricter validation gate because the historical SHORT signal-path sample has shown materially weaker results; this is a risk control, not a permanent ban. LONG reversals against bearish BTC require a confirmed 15m resistance break-and-retest or a valid EMA20 reclaim. The higher-timeframe gate separately decides whether the altcoin's own 1h/4h structure supports that countertrend setup.
+The workflow currently allows both LONG and SHORT alerts. The two directions use separate confirmation logic rather than a single mirrored filter. SHORT candidates retain their directional validation gate; the temporary Telegram quarantine introduced on 2026-12-15 has been removed after the user reported that the latest two to three SHORT signals were correct. Historical performance remains relevant for monitoring, but it is not used as a permanent ban. LONG reversals against bearish BTC require a confirmed 15m resistance break-and-retest or a valid EMA20 reclaim. The higher-timeframe gate separately decides whether the altcoin's own 1h/4h structure supports that countertrend setup.
 
 
 ### Silent shadow validation for quarantined directions
