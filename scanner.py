@@ -982,6 +982,84 @@ def historical_score_adjustment(raw_score, side, closed_records, min_bucket_samp
     return int(round(max(0, min(100, raw_score + adjustment)))), adjustment, len(bucket_records), True
 
 
+
+def apply_context_quality_adjustments(score, side, regime, fvg_direction,
+                                      volume_context, sr_1h=None, sr_4h=None):
+    """Penalize material evidence against a setup without turning soft context into hard filters.
+
+    Returns the adjusted score, human-readable reasons, and the number of
+    independent opposing-context flags. These are heuristic quality points,
+    not estimated win probabilities.
+    """
+    aligned = "bullish" if side == "LONG" else "bearish"
+    opposing = "bearish" if side == "LONG" else "bullish"
+    reasons = []
+    conflicts = 0
+
+    if regime == "transition":
+        score -= 4
+        conflicts += 1
+        reasons.append("رژیم Transition؛ کاهش کیفیت به‌دلیل نبود روند تثبیت‌شده")
+    elif regime == "ranging":
+        score -= 2
+        conflicts += 1
+        reasons.append("رژیم رنج؛ کاهش محدود کیفیت و نیاز به تأیید شکست")
+
+    if fvg_direction == opposing:
+        score -= 5
+        conflicts += 1
+        reasons.append("FVG مخالف جهت معامله؛ جریمه تعارض ساختاری")
+    
+    relative_volume = volume_context.get("relative_volume")
+    if isinstance(relative_volume, (int, float)) and math.isfinite(float(relative_volume)):
+        if relative_volume < 0.75:
+            score -= 5
+            conflicts += 1
+            reasons.append(f"حجم نسبی بسیار ضعیف ({relative_volume:.2f}x)؛ کاهش کیفیت شکست")
+        elif relative_volume < 0.90:
+            score -= 3
+            conflicts += 1
+            reasons.append(f"حجم نسبی زیر آستانه تأیید ({relative_volume:.2f}x)")
+    
+    obv_trend = volume_context.get("obv_trend")
+    if obv_trend == opposing:
+        score -= 2
+        conflicts += 1
+        reasons.append("OBV مخالف جهت معامله؛ تأیید جریان حجم وجود ندارد")
+
+    cmf = volume_context.get("cmf")
+    cmf_opposed = (
+        isinstance(cmf, (int, float)) and math.isfinite(float(cmf))
+        and ((side == "LONG" and cmf <= -0.10) or (side == "SHORT" and cmf >= 0.10))
+    )
+    if cmf_opposed:
+        score -= 3
+        conflicts += 1
+        reasons.append("CMF مخالف جهت معامله؛ فشار جریان پول تأییدکننده نیست")
+
+    # A wick-only failed break of support is adverse to a short; failed
+    # resistance is adverse to a long. Apply only once across 1h/4h.
+    failed_break_text = "شکست جعلی حمایت" if side == "SHORT" else "شکست جعلی مقاومت"
+    failed_break_tf = next((
+        tf for tf, data in (("1h", sr_1h or {}), ("4h", sr_4h or {}))
+        if failed_break_text in str(data.get("breakout", ""))
+    ), None)
+    if failed_break_tf:
+        score -= 4
+        conflicts += 1
+        reasons.append(f"شکست جعلی {failed_break_tf} خلاف جهت ستاپ؛ هشدار برگشت قیمت")
+
+    # Multiple independent conflicts should prevent an inflated high score,
+    # while the setup remains eligible for delivery and both sides stay active.
+    if conflicts >= 3:
+        score = min(score, 74)
+        reasons.append("سقف امتیاز 74: سه یا چند شاهد مستقلِ مخالف جهت")
+    elif conflicts == 2:
+        score = min(score, 82)
+        reasons.append("سقف امتیاز 82: دو شاهد مستقلِ مخالف جهت")
+
+    return max(0, min(100, int(round(score)))), reasons, conflicts
+
 def analyze(symbol, performance=None):
     # Multi-timeframe trend + conservative 15m breakout confirmation.
     h4 = get_candles(symbol, "Hour4", 220)
@@ -1400,6 +1478,14 @@ def analyze(symbol, performance=None):
         score -= 4
         reasons.append("مانع بعدی نزدیک است؛ هدف دوم پیش از آن و با فاصله محدود تعیین شد")
 
+    # Explicitly price in opposing FVG, transition regime, weak volume and
+    # failed higher-timeframe breaks. These are soft penalties, not hard gates.
+    score, context_reasons, context_conflicts = apply_context_quality_adjustments(
+        score, side, regime, advanced_context["fvg"]["direction"],
+        volume_context, sr_1h=sr_1h, sr_4h=sr_4h
+    )
+    reasons.extend(context_reasons)
+
     aligned_15m_break = (
         (side == "LONG" and "مقاومت" in sr_15m["breakout"])
         or (side == "SHORT" and "حمایت" in sr_15m["breakout"])
@@ -1459,6 +1545,7 @@ def analyze(symbol, performance=None):
         "btc_bias": btc_bias, "atr_pct": atr_pct, "entry_drift_atr": entry_drift_atr,
         "advanced_context": advanced_context,
         "quality_score": score, "raw_quality_score": raw_quality_score,
+        "context_conflicts": context_conflicts,
         "historical_score_adjustment": historical_adjustment,
         "calibration_samples": calibration_samples, "reasons": reasons,
         "risk_budget": risk_budget, "notional": notional, "margin": margin,
