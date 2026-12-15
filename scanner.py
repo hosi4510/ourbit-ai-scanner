@@ -1522,8 +1522,13 @@ def analyze(symbol, performance=None):
         raw_quality_score, side, (performance or {}).get("closed", [])
     )
     score = max(0, min(100, calibrated_score))
-    # Historical adjustment must never bypass the higher-timeframe quality ceiling.
+    # Historical adjustment must never bypass higher-timeframe or
+    # opposing-context quality ceilings.
     score = min(score, htf_score_cap)
+    if context_conflicts >= 3:
+        score = min(score, 74)
+    elif context_conflicts == 2:
+        score = min(score, 82)
     if calibrated:
         reasons.append(
             f"تعدیل تجربی امتیاز: {historical_adjustment:+.1f} بر اساس {calibration_samples} نتیجه مشابه؛ احتمال برد نیست"
