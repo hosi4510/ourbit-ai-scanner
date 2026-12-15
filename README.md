@@ -65,7 +65,7 @@ The workflow currently allows both LONG and SHORT alerts. The two directions use
 - A direction must be judged from a meaningful forward sample and realistic execution costs before its alert quarantine is lifted. Shadow results are still theoretical signal-path results, not exchange fills or verified account PnL.
 
 
-- A quarantined direction is automatically eligible for Telegram reactivation only after at least 30 scored forward shadow outcomes, positive net R, average expectancy of at least +0.10R, profit factor of at least 1.20, and maximum drawdown no greater than 8R. Otherwise it remains silent in shadow mode. These are conservative engineering gates, not proof of future profitability.
+- A quarantined direction is automatically eligible for Telegram reactivation only after at least 50 scored forward shadow outcomes, positive net R, average expectancy of at least +0.15R, profit factor of at least 1.30, win rate of at least 40%, average R across the most recent 20 outcomes of at least +0.05R, and maximum drawdown no greater than 6R. Otherwise it remains silent in shadow mode. These are conservative engineering gates, not proof of future profitability.
 
 
 ## Advanced OHLCV market context
@@ -86,4 +86,4 @@ than being fabricated. A historical, no-lookahead walk-forward backtest with fee
 is still required before treating any new feature as validated.
 
 
-SHORT alert validation is enabled in the main workflow with separate 15m trigger, higher-timeframe, VWAP, RSI, ADX and volume safeguards. Historical results remain under monitoring; signal delivery is not evidence of profitability.
+SHORT candidates continue to be analyzed with separate 15m trigger, higher-timeframe, VWAP, RSI, ADX and volume safeguards, but Telegram delivery is temporarily quarantined while they are evaluated in shadow mode. The live signal-path record is materially negative (86 scored SHORT outcomes, 11.63% win rate, average -0.8195R). LONG alerts remain enabled. SHORT can be restored automatically only after the stricter forward-shadow criteria above are met. Historical signal-path results are not verified account PnL.
