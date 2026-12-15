@@ -991,7 +991,6 @@ def apply_context_quality_adjustments(score, side, regime, fvg_direction,
     independent opposing-context flags. These are heuristic quality points,
     not estimated win probabilities.
     """
-    aligned = "bullish" if side == "LONG" else "bearish"
     opposing = "bearish" if side == "LONG" else "bullish"
     reasons = []
     conflicts = 0
@@ -1037,17 +1036,8 @@ def apply_context_quality_adjustments(score, side, regime, fvg_direction,
         conflicts += 1
         reasons.append("CMF مخالف جهت معامله؛ فشار جریان پول تأییدکننده نیست")
 
-    # A wick-only failed break of support is adverse to a short; failed
-    # resistance is adverse to a long. Apply only once across 1h/4h.
-    failed_break_text = "شکست جعلی حمایت" if side == "SHORT" else "شکست جعلی مقاومت"
-    failed_break_tf = next((
-        tf for tf, data in (("1h", sr_1h or {}), ("4h", sr_4h or {}))
-        if failed_break_text in str(data.get("breakout", ""))
-    ), None)
-    if failed_break_tf:
-        score -= 4
-        conflicts += 1
-        reasons.append(f"شکست جعلی {failed_break_tf} خلاف جهت ستاپ؛ هشدار برگشت قیمت")
+    # Failed higher-timeframe breaks are already penalized in the main
+    # multi-timeframe S/R scoring loop; do not double-count them here.
 
     # Multiple independent conflicts should prevent an inflated high score,
     # while the setup remains eligible for delivery and both sides stay active.
