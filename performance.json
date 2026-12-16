@@ -85,6 +85,183 @@
         "short_points": 0
       },
       "tp1_hit": false
+    },
+    {
+      "symbol": "DATA_USDT",
+      "side": "LONG",
+      "entry": 0.06074,
+      "stop": 0.059411,
+      "tp1": 0.06236046428571428,
+      "tp2": 0.06329046428571428,
+      "candle_time": 1797406200,
+      "created_at": "2026-12-16T07:58:50.559899+00:00",
+      "quality_score": 38,
+      "raw_quality_score": 38,
+      "risk_budget": 0.3,
+      "rsi": 53.236661761957464,
+      "adx": 33.96538529944743,
+      "atr_pct": 0.008419963309657103,
+      "btc_bias": "نزولی",
+      "structure": "ترکیبی/رنج",
+      "dow_15m": "نزولی (LH/LL)",
+      "dow_1h": "ترکیبی/درحال‌تغییر",
+      "dow_4h": "ترکیبی/درحال‌تغییر",
+      "entry_drift_atr": 0.27374301675976487,
+      "tp1_r": 1.2193109749543085,
+      "tp2_r": 1.91908524131999,
+      "stop_basis": "15m swing low + volatility buffer; min 0.0012785714",
+      "target_basis": "TP1 ساختاری از 1h؛ TP2 ساختاری از 1h (با سقف 1.5R/2.5R)",
+      "reasons": [
+        "الگوهای کندلی: shooting_star_or_bearish_pin",
+        "عدم تعادل سه‌کندلی FVG: bullish",
+        "حجم نسبی: 1.69x؛ OBV: bullish؛ CMF: -0.11387939322758528",
+        "شکست سطح در 15m: شکست مقاومت با تثبیت کندلی",
+        "بازآزمایی موفق در 15m",
+        "داو 15m مخالف",
+        "ADX بالا است، اما جهت روند به‌تنهایی تأیید نشده",
+        "جهت بیت‌کوین مخالف",
+        "لانگ خلاف روند BTC؛ فقط با تأیید قوی پذیرفته شد و جریمه اضافه گرفت",
+        "رژیم Transition؛ کاهش کیفیت به‌دلیل نبود روند تثبیت‌شده",
+        "CMF مخالف جهت معامله؛ فشار جریان پول تأییدکننده نیست",
+        "سقف امتیاز 82: دو شاهد مستقلِ مخالف جهت",
+        "سقف امتیاز اعمال شد: چند داده بازار در دسترس نیست",
+        "ساختار 1h و 4h هم‌جهت نیست؛ سقف کیفیت 69",
+        "کالیبراسیون تاریخی هنوز فعال نشد: فقط 0 نتیجه در بازه امتیاز مشابه؛ حداقل 20 لازم است"
+      ],
+      "advanced_context": {
+        "regime": {
+          "regime": "transition",
+          "trend": "mixed",
+          "atr_pct": 0.008400600713347117
+        },
+        "patterns": {
+          "patterns": [
+            "shooting_star_or_bearish_pin"
+          ],
+          "long_points": 0,
+          "short_points": 2
+        },
+        "liquidity_sweep": {
+          "signal": "none",
+          "level": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "fvg": {
+          "direction": "bullish",
+          "lower": 0.06019,
+          "upper": 0.06064,
+          "long_points": 2,
+          "short_points": 0
+        },
+        "order_block_proxy": {
+          "direction": "none",
+          "lower": null,
+          "upper": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "volume": {
+          "relative_volume": 1.6903603271544747,
+          "obv_trend": "bullish",
+          "cmf": -0.11387939322758528,
+          "long_points": 1,
+          "short_points": 2
+        },
+        "long_points": 3,
+        "short_points": 4
+      },
+      "tp1_hit": false
+    },
+    {
+      "symbol": "METIS_USDT",
+      "side": "SHORT",
+      "entry": 1.551,
+      "stop": 1.5924500000000001,
+      "tp1": 1.4888249999999996,
+      "tp2": 1.4473749999999994,
+      "candle_time": 1797407100,
+      "created_at": "2026-12-16T08:00:03.304456+00:00",
+      "quality_score": 70,
+      "raw_quality_score": 70,
+      "risk_budget": 0.3,
+      "rsi": 36.866985484363475,
+      "adx": 40.50944746518419,
+      "atr_pct": 0.008197476282582663,
+      "btc_bias": "نزولی",
+      "structure": "سقف و کف پایین‌تر",
+      "dow_15m": "نزولی (LH/LL)",
+      "dow_1h": "نزولی (LH/LL)",
+      "dow_4h": "نزولی (LH/LL)",
+      "entry_drift_atr": 0.0,
+      "tp1_r": 1.5,
+      "tp2_r": 2.5,
+      "stop_basis": "15m swing high + volatility buffer; min 0.031785714",
+      "target_basis": "ATR/R fallback (no valid 15m/1h/4h structure)",
+      "reasons": [
+        "الگوهای کندلی: engulfing_bearish",
+        "ناحیه کندلی شبیه Order Block (صرفاً proxy): bearish",
+        "حجم نسبی: 2.71x؛ OBV: bearish؛ CMF: -0.3154222749564347",
+        "شکست سطح در 15m: شکست حمایت با تثبیت کندلی",
+        "شکست 15m بدون پولبک؛ جریمه تقویت‌شده برای ریسک شکست ناموفق",
+        "شکست سطح در 1h: شکست حمایت با تثبیت کندلی",
+        "شکست سطح در 4h: شکست حمایت با تثبیت کندلی",
+        "داو 15m هم‌جهت",
+        "داو 1h هم‌جهت",
+        "داو 4h هم‌جهت",
+        "هم‌جهت با VWAP",
+        "قدرت روند مناسب و دارای تأیید جهت",
+        "ساختار بازار 15m هم‌جهت",
+        "جهت بیت‌کوین هم‌سو",
+        "تارگت دوم/سطح ساختاری کامل نیست؛ امتیاز اندکی کاهش یافت",
+        "سقف امتیاز 70 اعمال شد: شکست 15m هنوز پولبک تأییدشده ندارد",
+        "سقف امتیاز اعمال شد: چند داده بازار در دسترس نیست",
+        "کالیبراسیون تاریخی هنوز فعال نشد: فقط 16 نتیجه در بازه امتیاز مشابه؛ حداقل 20 لازم است"
+      ],
+      "advanced_context": {
+        "regime": {
+          "regime": "trending",
+          "trend": "bearish",
+          "atr_pct": 0.008197476282582663
+        },
+        "patterns": {
+          "patterns": [
+            "engulfing_bearish"
+          ],
+          "long_points": 0,
+          "short_points": 3
+        },
+        "liquidity_sweep": {
+          "signal": "none",
+          "level": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "fvg": {
+          "direction": "none",
+          "lower": null,
+          "upper": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "order_block_proxy": {
+          "direction": "bearish",
+          "lower": 1.571,
+          "upper": 1.579,
+          "long_points": 0,
+          "short_points": 2
+        },
+        "volume": {
+          "relative_volume": 2.7134717976830647,
+          "obv_trend": "bearish",
+          "cmf": -0.3154222749564347,
+          "long_points": 0,
+          "short_points": 3
+        },
+        "long_points": 0,
+        "short_points": 8
+      },
+      "tp1_hit": false
     }
   ],
   "closed": [
@@ -4353,9 +4530,9 @@
   "notification_outbox": [],
   "analytics": {
     "overall": {
-      "closed_records": 169,
+      "closed_records": 167,
       "scored_records": 96,
-      "unscored_records": 73,
+      "unscored_records": 71,
       "wins": 16,
       "losses": 80,
       "breakeven": 0,
@@ -4380,9 +4557,9 @@
         "max_drawdown_r": 1.0635
       },
       "SHORT": {
-        "closed_records": 158,
+        "closed_records": 156,
         "scored_records": 89,
-        "unscored_records": 69,
+        "unscored_records": 67,
         "wins": 11,
         "losses": 78,
         "breakeven": 0,
