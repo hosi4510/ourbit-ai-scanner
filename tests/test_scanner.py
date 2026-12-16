@@ -727,3 +727,61 @@ class AnalysisRejectionDiagnosticsTests(unittest.TestCase):
     def test_summary_handles_empty_rejection_counts(self):
         scanner.log_analysis_rejection_summary()
         self.assertEqual(scanner.ANALYSIS_REJECTIONS, {})
+
+
+class HigherTimeframeBreakConflictTests(unittest.TestCase):
+    def test_long_is_rejected_when_1h_support_break_aligns_with_bearish_15m_and_btc(self):
+        allowed, reason = scanner.higher_timeframe_break_conflict_gate(
+            "LONG",
+            "نزولی (LH/LL)",
+            "ترکیبی/درحال‌تغییر",
+            "نزولی",
+            {"breakout": "شکست حمایت با تثبیت کندلی", "retest": "پولبک موفق"},
+        )
+        self.assertFalse(allowed)
+        self.assertIn("1h", reason)
+
+    def test_short_rule_is_mirrored_for_bullish_1h_resistance_break(self):
+        allowed, reason = scanner.higher_timeframe_break_conflict_gate(
+            "SHORT",
+            "صعودی (HH/HL)",
+            "ترکیبی/درحال‌تغییر",
+            "صعودی",
+            {"breakout": "شکست مقاومت با تثبیت کندلی", "retest": "پولبک موفق"},
+        )
+        self.assertFalse(allowed)
+        self.assertIn("1h", reason)
+
+    def test_single_opposing_1h_break_does_not_hard_block_setup(self):
+        allowed, reason = scanner.higher_timeframe_break_conflict_gate(
+            "LONG",
+            "صعودی (HH/HL)",
+            "ترکیبی/درحال‌تغییر",
+            "صعودی",
+            {"breakout": "شکست حمایت با تثبیت کندلی", "retest": "پولبک موفق"},
+        )
+        self.assertTrue(allowed)
+        self.assertIsNone(reason)
+
+    def test_unconfirmed_1h_break_does_not_trigger_hard_veto(self):
+        allowed, reason = scanner.higher_timeframe_break_conflict_gate(
+            "LONG",
+            "نزولی (LH/LL)",
+            "ترکیبی/درحال‌تغییر",
+            "نزولی",
+            {"breakout": "شکست حمایت با تثبیت کندلی", "retest": "بدون بازآزمایی"},
+        )
+        self.assertTrue(allowed)
+        self.assertIsNone(reason)
+
+
+class SignalQualityFloorTests(unittest.TestCase):
+    def test_score_38_is_not_sendable(self):
+        self.assertFalse(scanner.quality_score_is_sendable(38, minimum=45))
+
+    def test_score_at_floor_is_sendable(self):
+        self.assertTrue(scanner.quality_score_is_sendable(45, minimum=45))
+
+    def test_quality_floor_can_be_configured(self):
+        self.assertTrue(scanner.quality_score_is_sendable(50, minimum=50))
+        self.assertFalse(scanner.quality_score_is_sendable(49, minimum=50))
