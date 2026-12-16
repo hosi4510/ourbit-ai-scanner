@@ -1,92 +1,6 @@
 {
   "pending": [
     {
-      "symbol": "BR_USDT",
-      "side": "LONG",
-      "entry": 0.3327,
-      "stop": 0.31411,
-      "tp1": 0.360585,
-      "tp2": 0.37083714285714287,
-      "candle_time": 1797399900,
-      "created_at": "2026-12-16T06:06:46.739747+00:00",
-      "quality_score": 65,
-      "raw_quality_score": 65,
-      "risk_budget": 0.3,
-      "rsi": 63.82890218573532,
-      "adx": 15.620660282526384,
-      "atr_pct": 0.01966593670831721,
-      "btc_bias": "نزولی",
-      "structure": "سقف و کف بالاتر",
-      "dow_15m": "ترکیبی/درحال‌تغییر",
-      "dow_1h": "ترکیبی/درحال‌تغییر",
-      "dow_4h": "صعودی (HH/HL)",
-      "entry_drift_atr": 0.03056768558951632,
-      "tp1_r": 1.5,
-      "tp2_r": 2.0514869745638986,
-      "stop_basis": "15m swing low + volatility buffer; min 0.016357143",
-      "target_basis": "TP1 جایگزین 1.5R پیش از مانع ساختاری 4h؛ TP2 ساختاری از 4h (با سقف 1.5R/2.5R)",
-      "reasons": [
-        "رژیم رنج؛ شکست‌ها نیازمند تأیید و تثبیت بیشترند",
-        "عدم تعادل سه‌کندلی FVG: bullish",
-        "حجم نسبی: 1.58x؛ OBV: bullish؛ CMF: 0.06208873950546872",
-        "شکست سطح در 15m: شکست مقاومت با تثبیت کندلی",
-        "بازآزمایی موفق در 15m",
-        "هشدار شکست جعلی در 1h: شکست جعلی حمایت (سایه و برگشت)",
-        "داو 4h هم‌جهت",
-        "هم‌جهت با VWAP",
-        "ساختار بازار 15m هم‌جهت",
-        "جهت بیت‌کوین مخالف",
-        "لانگ خلاف روند BTC؛ فقط با تأیید قوی پذیرفته شد و جریمه اضافه گرفت",
-        "تارگت دوم/سطح ساختاری کامل نیست؛ امتیاز اندکی کاهش یافت",
-        "رژیم رنج؛ کاهش محدود کیفیت و نیاز به تأیید شکست",
-        "سقف امتیاز اعمال شد: چند داده بازار در دسترس نیست",
-        "یکی از تایم‌فریم‌های 1h یا 4h هم‌جهت نیست؛ سقف کیفیت 79",
-        "کالیبراسیون تاریخی هنوز فعال نشد: فقط 0 نتیجه در بازه امتیاز مشابه؛ حداقل 20 لازم است"
-      ],
-      "advanced_context": {
-        "regime": {
-          "regime": "ranging",
-          "trend": "mixed",
-          "atr_pct": 0.019654121786894373
-        },
-        "patterns": {
-          "patterns": [],
-          "long_points": 0,
-          "short_points": 0
-        },
-        "liquidity_sweep": {
-          "signal": "none",
-          "level": null,
-          "long_points": 0,
-          "short_points": 0
-        },
-        "fvg": {
-          "direction": "bullish",
-          "lower": 0.3273,
-          "upper": 0.3289,
-          "long_points": 2,
-          "short_points": 0
-        },
-        "order_block_proxy": {
-          "direction": "none",
-          "lower": null,
-          "upper": null,
-          "long_points": 0,
-          "short_points": 0
-        },
-        "volume": {
-          "relative_volume": 1.5841229040260634,
-          "obv_trend": "bullish",
-          "cmf": 0.06208873950546872,
-          "long_points": 1,
-          "short_points": 0
-        },
-        "long_points": 3,
-        "short_points": 0
-      },
-      "tp1_hit": false
-    },
-    {
       "symbol": "METIS_USDT",
       "side": "SHORT",
       "entry": 1.551,
@@ -4531,6 +4445,98 @@
       "tracking_type": "signal_path_only",
       "execution_status": "not_verified",
       "closed_at": "2026-12-16T09:38:57.524804+00:00"
+    },
+    {
+      "symbol": "BR_USDT",
+      "side": "LONG",
+      "entry": 0.3327,
+      "stop": 0.31411,
+      "tp1": 0.360585,
+      "tp2": 0.37083714285714287,
+      "candle_time": 1797399900,
+      "created_at": "2026-12-16T06:06:46.739747+00:00",
+      "quality_score": 65,
+      "raw_quality_score": 65,
+      "risk_budget": 0.3,
+      "rsi": 63.82890218573532,
+      "adx": 15.620660282526384,
+      "atr_pct": 0.01966593670831721,
+      "btc_bias": "نزولی",
+      "structure": "سقف و کف بالاتر",
+      "dow_15m": "ترکیبی/درحال‌تغییر",
+      "dow_1h": "ترکیبی/درحال‌تغییر",
+      "dow_4h": "صعودی (HH/HL)",
+      "entry_drift_atr": 0.03056768558951632,
+      "tp1_r": 1.5,
+      "tp2_r": 2.0514869745638986,
+      "stop_basis": "15m swing low + volatility buffer; min 0.016357143",
+      "target_basis": "TP1 جایگزین 1.5R پیش از مانع ساختاری 4h؛ TP2 ساختاری از 4h (با سقف 1.5R/2.5R)",
+      "reasons": [
+        "رژیم رنج؛ شکست‌ها نیازمند تأیید و تثبیت بیشترند",
+        "عدم تعادل سه‌کندلی FVG: bullish",
+        "حجم نسبی: 1.58x؛ OBV: bullish؛ CMF: 0.06208873950546872",
+        "شکست سطح در 15m: شکست مقاومت با تثبیت کندلی",
+        "بازآزمایی موفق در 15m",
+        "هشدار شکست جعلی در 1h: شکست جعلی حمایت (سایه و برگشت)",
+        "داو 4h هم‌جهت",
+        "هم‌جهت با VWAP",
+        "ساختار بازار 15m هم‌جهت",
+        "جهت بیت‌کوین مخالف",
+        "لانگ خلاف روند BTC؛ فقط با تأیید قوی پذیرفته شد و جریمه اضافه گرفت",
+        "تارگت دوم/سطح ساختاری کامل نیست؛ امتیاز اندکی کاهش یافت",
+        "رژیم رنج؛ کاهش محدود کیفیت و نیاز به تأیید شکست",
+        "سقف امتیاز اعمال شد: چند داده بازار در دسترس نیست",
+        "یکی از تایم‌فریم‌های 1h یا 4h هم‌جهت نیست؛ سقف کیفیت 79",
+        "کالیبراسیون تاریخی هنوز فعال نشد: فقط 0 نتیجه در بازه امتیاز مشابه؛ حداقل 20 لازم است"
+      ],
+      "advanced_context": {
+        "regime": {
+          "regime": "ranging",
+          "trend": "mixed",
+          "atr_pct": 0.019654121786894373
+        },
+        "patterns": {
+          "patterns": [],
+          "long_points": 0,
+          "short_points": 0
+        },
+        "liquidity_sweep": {
+          "signal": "none",
+          "level": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "fvg": {
+          "direction": "bullish",
+          "lower": 0.3273,
+          "upper": 0.3289,
+          "long_points": 2,
+          "short_points": 0
+        },
+        "order_block_proxy": {
+          "direction": "none",
+          "lower": null,
+          "upper": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "volume": {
+          "relative_volume": 1.5841229040260634,
+          "obv_trend": "bullish",
+          "cmf": 0.06208873950546872,
+          "long_points": 1,
+          "short_points": 0
+        },
+        "long_points": 3,
+        "short_points": 0
+      },
+      "tp1_hit": false,
+      "result": "SL",
+      "estimated_r": -1.0268,
+      "outcome_model": "50% TP1, 50% TP2/SL; estimated round-trip cost",
+      "tracking_type": "signal_path_only",
+      "execution_status": "not_verified",
+      "closed_at": "2026-12-16T10:30:15.855841+00:00"
     }
   ],
   "notification_outbox": [],
@@ -4543,37 +4549,37 @@
       "losses": 81,
       "breakeven": 0,
       "win_rate_pct": 16.49,
-      "average_r": -0.6876,
-      "net_r": -66.6938,
-      "profit_factor": 0.2236,
-      "max_drawdown_r": 66.6938
+      "average_r": -0.6872,
+      "net_r": -66.6556,
+      "profit_factor": 0.2237,
+      "max_drawdown_r": 66.6556
     },
     "by_side": {
       "LONG": {
-        "closed_records": 12,
-        "scored_records": 8,
+        "closed_records": 13,
+        "scored_records": 9,
         "unscored_records": 4,
         "wins": 5,
-        "losses": 3,
+        "losses": 4,
         "breakeven": 0,
-        "win_rate_pct": 62.5,
-        "average_r": 0.5184,
-        "net_r": 4.1475,
-        "profit_factor": 2.3033,
-        "max_drawdown_r": 1.9261
+        "win_rate_pct": 55.56,
+        "average_r": 0.3467,
+        "net_r": 3.1207,
+        "profit_factor": 1.7414,
+        "max_drawdown_r": 2.9529
       },
       "SHORT": {
-        "closed_records": 156,
-        "scored_records": 89,
+        "closed_records": 155,
+        "scored_records": 88,
         "unscored_records": 67,
         "wins": 11,
-        "losses": 78,
+        "losses": 77,
         "breakeven": 0,
-        "win_rate_pct": 12.36,
-        "average_r": -0.796,
-        "net_r": -70.8413,
-        "profit_factor": 0.1436,
-        "max_drawdown_r": 71.5237
+        "win_rate_pct": 12.5,
+        "average_r": -0.7929,
+        "net_r": -69.7763,
+        "profit_factor": 0.1455,
+        "max_drawdown_r": 70.4587
       }
     }
   },
