@@ -89,6 +89,87 @@
         "short_points": 8
       },
       "tp1_hit": false
+    },
+    {
+      "symbol": "CVC_USDT",
+      "side": "SHORT",
+      "entry": 0.01029,
+      "stop": 0.010429,
+      "tp1": 0.010123714285714286,
+      "tp2": 0.0099425,
+      "candle_time": 1797431400,
+      "created_at": "2026-12-16T14:50:32.497070+00:00",
+      "quality_score": 60,
+      "raw_quality_score": 60,
+      "risk_budget": 0.3,
+      "rsi": 36.08549258755774,
+      "adx": 21.056954055903436,
+      "atr_pct": 0.005275579619602944,
+      "btc_bias": "نزولی",
+      "structure": "ترکیبی/رنج",
+      "dow_15m": "ترکیبی/درحال‌تغییر",
+      "dow_1h": "نزولی (LH/LL)",
+      "dow_4h": "نزولی (LH/LL)",
+      "entry_drift_atr": 0.0,
+      "tp1_r": 1.196300102774921,
+      "tp2_r": 2.5,
+      "stop_basis": "15m swing high + volatility buffer; min 0.00013571429",
+      "target_basis": "TP1 ساختاری از 4h؛ TP2 جایگزین 2.5R؛ مانع نزدیک، TP1 زیر 1.2R",
+      "reasons": [
+        "حجم نسبی: 1.23x؛ OBV: bearish؛ CMF: -0.09111618929825623",
+        "داو 1h هم‌جهت",
+        "داو 4h هم‌جهت",
+        "هم‌جهت با VWAP",
+        "ADX بالا است، اما جهت روند به‌تنهایی تأیید نشده",
+        "جهت بیت‌کوین هم‌سو",
+        "تارگت دوم/سطح ساختاری کامل نیست؛ امتیاز اندکی کاهش یافت",
+        "مانع ساختاری نزدیک است؛ هدف اول زیر 1.2R و کیفیت سود به ریسک ضعیف‌تر است",
+        "رژیم Transition؛ کاهش کیفیت به‌دلیل نبود روند تثبیت‌شده",
+        "سقف امتیاز اعمال شد: چند داده بازار در دسترس نیست",
+        "کالیبراسیون تاریخی هنوز فعال نشد: فقط 15 نتیجه در بازه امتیاز مشابه؛ حداقل 20 لازم است"
+      ],
+      "advanced_context": {
+        "regime": {
+          "regime": "transition",
+          "trend": "bearish",
+          "atr_pct": 0.005275579619602944
+        },
+        "patterns": {
+          "patterns": [],
+          "long_points": 0,
+          "short_points": 0
+        },
+        "liquidity_sweep": {
+          "signal": "none",
+          "level": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "fvg": {
+          "direction": "none",
+          "lower": null,
+          "upper": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "order_block_proxy": {
+          "direction": "none",
+          "lower": null,
+          "upper": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "volume": {
+          "relative_volume": 1.2255532075355142,
+          "obv_trend": "bearish",
+          "cmf": -0.09111618929825623,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "long_points": 0,
+        "short_points": 0
+      },
+      "tp1_hit": false
     }
   ],
   "closed": [
