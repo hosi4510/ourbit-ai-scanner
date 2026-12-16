@@ -30,6 +30,9 @@ DISABLED_SIGNAL_SIDES = {
     if side.strip()
 }
 MIN_TP1_R = float(os.getenv("MIN_TP1_R", "1.0"))
+# A modest floor prevents clearly weak setups from reaching Telegram without
+# making the directional filters so strict that normal opportunities disappear.
+MIN_SIGNAL_QUALITY = int(os.getenv("MIN_SIGNAL_QUALITY", "45"))
 ACCOUNT_EQUITY = float(os.getenv("ACCOUNT_EQUITY_USDT", "30"))
 RISK_PERCENT = float(os.getenv("RISK_PERCENT", "1.0"))
 MIN_LEVERAGE = int(os.getenv("MIN_LEVERAGE", "10"))
@@ -900,6 +903,45 @@ def short_validation_gate(entry, vwap_value, adx_value, rsi_value,
     return True, "SHORT از اعتبارسنجی متعادل ساختار، تایم‌فریم، VWAP، RSI، ADX و trigger/rejection عبور کرد"
 
 
+def higher_timeframe_break_conflict_gate(side, dow_15m, dow_1h, btc_bias, sr_1h):
+    """Reject a 15m countertrend trigger when 1h structure and market context confirm the opposite move.
+
+    The rule is deliberately mirrored for LONG and SHORT. A single opposing
+    1h break is a warning; it becomes a hard veto only when 15m Dow and BTC
+    also point against the candidate. This avoids over-filtering early reversals.
+    """
+    side = str(side).upper()
+    opposing_break_word = "حمایت" if side == "LONG" else "مقاومت"
+    opposing_trend = "نزولی" if side == "LONG" else "صعودی"
+    breakout = str((sr_1h or {}).get("breakout", ""))
+    retest = str((sr_1h or {}).get("retest", ""))
+    confirmed_opposing_1h_break = (
+        opposing_break_word in breakout
+        and "شکست جعلی" not in breakout
+        and "پولبک موفق" in retest
+    )
+    dow_15m_opposed = str(dow_15m).startswith(opposing_trend)
+    dow_1h_opposed = str(dow_1h).startswith(opposing_trend)
+    btc_opposed = str(btc_bias).startswith(opposing_trend)
+
+    if confirmed_opposing_1h_break and (
+        (dow_15m_opposed and btc_opposed) or
+        (dow_15m_opposed and dow_1h_opposed) or
+        (btc_opposed and dow_1h_opposed)
+    ):
+        return False, (
+            f"{side} رد شد: شکست و پولبک معتبر 1h، همراه با تأیید مخالف "
+            "داو 15m/1h یا جهت BTC؛ پولبک 15m به‌تنهایی برای نقض این تعارض کافی نیست"
+        )
+    return True, None
+
+
+def quality_score_is_sendable(score, minimum=None):
+    """Keep obviously weak alerts out while leaving the scanner active."""
+    floor = MIN_SIGNAL_QUALITY if minimum is None else int(minimum)
+    return int(round(number(score, -1))) >= max(0, min(100, floor))
+
+
 def higher_timeframe_direction_gate(side, dow_1h, dow_4h, btc_bias, sr_15m,
                                     long_reclaim=False, structure="", dow_15m=""):
     """Reject unsupported counter-4h setups and cap scores when HTF direction is unclear."""
@@ -1230,6 +1272,13 @@ def analyze(symbol, performance=None):
         logging.info("%s rejected: %s", symbol, htf_gate_reason)
         return record_analysis_rejection("higher_timeframe_direction_gate")
 
+    break_conflict_allowed, break_conflict_reason = higher_timeframe_break_conflict_gate(
+        side, dow_15m, dow_1h, btc_bias, sr_1h
+    )
+    if not break_conflict_allowed:
+        logging.info("%s rejected: %s", symbol, break_conflict_reason)
+        return record_analysis_rejection("confirmed_1h_break_context_conflict")
+
     # Use OURBIT's latest ticker price as the entry reference.
     # Put the stop beyond a confirmed market swing with an ATR buffer.
     entry = get_live_price(symbol)
@@ -1347,6 +1396,37 @@ def analyze(symbol, performance=None):
     volume_context = advanced_context["volume"]
     if volume_context["relative_volume"] is not None:
         reasons.append(f"حجم نسبی: {volume_context['relative_volume']:.2f}x؛ OBV: {volume_context['obv_trend']}؛ CMF: {volume_context['cmf']}")
+    # VWAP and candle rejection are directional evidence, not neutral metadata.
+    vwap_opposed = (
+        (side == "LONG" and entry < current_vwap) or
+        (side == "SHORT" and entry > current_vwap)
+    )
+    if vwap_opposed:
+        score -= 4
+        reasons.append("قیمت در سمت مخالف VWAP است؛ کاهش کیفیت ورود")
+
+    pattern_names = set(advanced_context["patterns"].get("patterns", []))
+    opposing_patterns = (
+        {"shooting_star_or_bearish_pin", "engulfing_bearish"}
+        if side == "LONG" else
+        {"hammer_or_bullish_pin", "engulfing_bullish"}
+    )
+    detected_opposing_patterns = sorted(pattern_names & opposing_patterns)
+    if detected_opposing_patterns:
+        score -= 3
+        reasons.append(
+            "الگوی کندلی مخالف جهت معامله؛ کاهش کیفیت: "
+            + ", ".join(detected_opposing_patterns)
+        )
+
+    # An opposing 1h break/retest is a material obstacle even when the full
+    # multi-market veto above is not triggered.
+    opposing_1h_break_word = "حمایت" if side == "LONG" else "مقاومت"
+    if (opposing_1h_break_word in str(sr_1h.get("breakout", ""))
+            and "پولبک موفق" in str(sr_1h.get("retest", ""))):
+        score -= 6
+        reasons.append("شکست و پولبک 1h در جهت مخالف؛ جریمه ساختاری")
+
     # Soft multi-timeframe S/R confirmation. It never blocks a setup.
     sr_points = 0
     for timeframe, sr_data, weight in (("15m", sr_15m, 1.0), ("1h", sr_1h, 0.5), ("4h", sr_4h, 0.5)):
@@ -1527,6 +1607,13 @@ def analyze(symbol, performance=None):
         reasons.append(
             f"کالیبراسیون تاریخی هنوز فعال نشد: فقط {calibration_samples} نتیجه در بازه امتیاز مشابه؛ حداقل 20 لازم است"
         )
+
+    if not quality_score_is_sendable(score):
+        logging.info(
+            "%s %s rejected: quality score %d is below minimum %d",
+            symbol, side, score, MIN_SIGNAL_QUALITY
+        )
+        return record_analysis_rejection("quality_score_below_minimum")
 
     return {
         "symbol": symbol, "side": side, "entry": entry, "stop": stop, "stop_basis": stop_basis,
