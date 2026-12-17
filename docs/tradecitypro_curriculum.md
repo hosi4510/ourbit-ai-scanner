@@ -63,3 +63,25 @@ The repository already has OHLCV heuristics for candle patterns, liquidity sweep
 ## Current limitations
 
 This initial commit records the verified course structure and safe integration process. It does not contain transcripts for all 97 lessons, and therefore does not pretend that their full contents have already been encoded. Lesson transcripts/notes must be reviewed before claiming full educational coverage.
+
+
+## First-pass implementation audit (2026-12-17)
+
+The nine public strategy-series topics have now been mapped to existing scanner
+functions in `tradecitypro_knowledge.py`, with tests that verify the mapping:
+- Strategy definition: current setup analysis and sendability threshold.
+- Dow Theory: confirmed swing trend, multi-timeframe Dow score and HTF gate.
+- Support/resistance: clustered pivots, close-confirmed breakout/retest and structural targets.
+- Candlesticks: confirmed candle-pattern heuristics and EMA reclaim triggers.
+- Volume: relative volume, OBV/CMF context and the setup volume check.
+- Momentum: RSI, ADX and rolling VWAP.
+- Market structure: HH/HL vs LH/LL, liquidity sweep and FVG context.
+- Trade management: structure/ATR stop and structure-aware targets.
+- Pre-trade routine: BTC 4h bias, higher-timeframe validation and closed-candle data retrieval.
+
+This is a topic-to-code coverage map, not a transcript-derived reproduction of
+the instructor's exact strategy. The repository already contains much of this
+technical-analysis machinery. The next required input for faithful extraction
+is the actual lesson text/captions, because public playlist metadata and titles
+do not reveal precise thresholds, exceptions, examples or discretionary rules.
+No guessed thresholds have been attributed to the instructor or activated.
