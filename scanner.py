@@ -11,6 +11,7 @@ from urllib.parse import quote
 import requests
 
 from advanced_analysis import advanced_market_context
+from curriculum_overlay import evaluate_curriculum_overlay
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
@@ -1615,8 +1616,15 @@ def analyze(symbol, performance=None):
         )
         return record_analysis_rejection("quality_score_below_minimum")
 
+    curriculum_overlay = evaluate_curriculum_overlay(
+        side, structure, dow_15m, dow_1h, dow_4h, sr_15m, sr_1h,
+        current_rsi, current_adx, current_vwap, entry, volume_ok,
+        long_breakout or short_breakout or long_reclaim or short_reclaim or long_pullback,
+        stop, tp1, tp2, risk_budget, estimated_total_loss, btc_bias
+    )
     return {
         "symbol": symbol, "side": side, "entry": entry, "stop": stop, "stop_basis": stop_basis,
+        "curriculum_overlay": curriculum_overlay,
         "tp1": tp1, "tp2": tp2, "tp1_r": abs(tp1 - entry) / risk, "tp2_r": abs(tp2 - entry) / risk, "target_basis": target_basis, "rsi": current_rsi,
         "adx": current_adx, "vwap": current_vwap, "structure": structure,
         "dow_15m": dow_15m, "dow_1h": dow_1h, "dow_4h": dow_4h,
