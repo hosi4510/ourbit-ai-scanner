@@ -11,7 +11,7 @@ The channel's own roadmap identifies three sequential technical-analysis playlis
 - 30–60: 43 videos
 - 60–100: 35 videos
 
-Total: 97 lessons. The channel also points learners to specialist playlists on strategy, Dow Theory, support/resistance, volume, chart patterns, risk and money management, and trading psychology.
+The three playlist counts add to 97 lessons. Note: the roadmap video's own timestamped outline also says “91 videos”; this discrepancy must be reconciled against the live playlist contents before claiming a verified exact lesson count. The channel also points learners to specialist playlists on strategy, Dow Theory, support/resistance, volume, chart patterns, risk and money management, and trading psychology.
 
 A separate nine-part "Arshia Azizpour trading strategy" series is explicitly listed:
 1. What is a strategy?
