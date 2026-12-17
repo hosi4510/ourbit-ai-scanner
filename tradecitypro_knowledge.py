@@ -23,8 +23,8 @@ STRATEGY_SERIES = [
     {"part": 5, "topic": "volume", "status": "topic_mapped", "scanner_targets": ["volume_profile_analysis", "volume_ok"]},
     {"part": 6, "topic": "momentum_indicators", "status": "topic_mapped", "scanner_targets": ["rsi", "adx", "rolling_vwap"]},
     {"part": 7, "topic": "market_structure", "status": "topic_mapped", "scanner_targets": ["market_structure", "liquidity_sweep_analysis", "fair_value_gap_analysis"]},
-    {"part": 8, "topic": "trade_management", "status": "topic_mapped", "scanner_targets": ["structure_aware_stop", "structure_aware_targets", "signal_outcome_tracking"]},
-    {"part": 9, "topic": "pre_trade_routine", "status": "topic_mapped", "scanner_targets": ["btc_market_bias", "higher_timeframe_direction_gate", "entry_drift_validation"]},
+    {"part": 8, "topic": "trade_management", "status": "topic_mapped", "scanner_targets": ["structure_aware_stop", "structure_aware_targets"]},
+    {"part": 9, "topic": "pre_trade_routine", "status": "topic_mapped", "scanner_targets": ["btc_market_bias", "higher_timeframe_direction_gate", "get_candles"]},
 ]
 
 SPECIALIST_TOPICS = (
