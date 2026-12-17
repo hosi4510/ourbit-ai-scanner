@@ -88,6 +88,95 @@
         "short_points": 2
       },
       "tp1_hit": false
+    },
+    {
+      "symbol": "KITE_USDT",
+      "side": "SHORT",
+      "entry": 0.05925,
+      "stop": 0.0611105,
+      "tp1": 0.05724878571428571,
+      "tp2": 0.054598749999999995,
+      "candle_time": 1797516900,
+      "created_at": "2026-12-17T14:35:16.363643+00:00",
+      "quality_score": 70,
+      "raw_quality_score": 70,
+      "risk_budget": 0.3,
+      "rsi": 36.38228831443568,
+      "adx": 55.136891498598935,
+      "atr_pct": 0.011115129596142229,
+      "btc_bias": "نزولی",
+      "structure": "سقف و کف پایین‌تر",
+      "dow_15m": "نزولی (LH/LL)",
+      "dow_1h": "صعودی (HH/HL)",
+      "dow_4h": "نزولی (LH/LL)",
+      "entry_drift_atr": 0.5770065075922004,
+      "tp1_r": 1.0756325104618574,
+      "tp2_r": 2.5,
+      "stop_basis": "15m swing high + volatility buffer; min 0.0016464286",
+      "target_basis": "TP1 ساختاری از 15m؛ TP2 جایگزین 2.5R؛ مانع نزدیک، TP1 زیر 1.2R",
+      "reasons": [
+        "وضعیت نقدینگی: sell_side_liquidity_sweep",
+        "عدم تعادل سه‌کندلی FVG: bearish",
+        "حجم نسبی: 3.16x؛ OBV: bearish؛ CMF: -0.023589609035050044",
+        "شکست سطح در 15m: شکست حمایت با تثبیت کندلی",
+        "شکست 15m بدون پولبک؛ جریمه تقویت‌شده برای ریسک شکست ناموفق",
+        "داو 15m هم‌جهت",
+        "داو 1h مخالف",
+        "داو 4h هم‌جهت",
+        "هم‌جهت با VWAP",
+        "قدرت روند مناسب و دارای تأیید جهت",
+        "ساختار بازار 15m هم‌جهت",
+        "جهت بیت‌کوین هم‌سو",
+        "تارگت دوم/سطح ساختاری کامل نیست؛ امتیاز اندکی کاهش یافت",
+        "مانع ساختاری نزدیک است؛ هدف اول زیر 1.2R و کیفیت سود به ریسک ضعیف‌تر است",
+        "رژیم Transition؛ کاهش کیفیت به‌دلیل نبود روند تثبیت‌شده",
+        "سقف امتیاز 70 اعمال شد: شکست 15m هنوز پولبک تأییدشده ندارد",
+        "سقف امتیاز اعمال شد: چند داده بازار در دسترس نیست",
+        "یکی از تایم‌فریم‌های 1h یا 4h هم‌جهت نیست؛ سقف کیفیت 79",
+        "کالیبراسیون تاریخی هنوز فعال نشد: فقط 19 نتیجه در بازه امتیاز مشابه؛ حداقل 20 لازم است"
+      ],
+      "advanced_context": {
+        "regime": {
+          "regime": "transition",
+          "trend": "mixed",
+          "atr_pct": 0.011044296974198004
+        },
+        "patterns": {
+          "patterns": [],
+          "long_points": 0,
+          "short_points": 0
+        },
+        "liquidity_sweep": {
+          "signal": "sell_side_liquidity_sweep",
+          "level": 0.05957,
+          "long_points": 4,
+          "short_points": 0
+        },
+        "fvg": {
+          "direction": "bearish",
+          "lower": 0.06059,
+          "upper": 0.06066,
+          "long_points": 0,
+          "short_points": 2
+        },
+        "order_block_proxy": {
+          "direction": "none",
+          "lower": null,
+          "upper": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "volume": {
+          "relative_volume": 3.1561494500028497,
+          "obv_trend": "bearish",
+          "cmf": -0.023589609035050044,
+          "long_points": 0,
+          "short_points": 1
+        },
+        "long_points": 4,
+        "short_points": 3
+      },
+      "tp1_hit": false
     }
   ],
   "closed": [
