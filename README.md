@@ -86,4 +86,4 @@ than being fabricated. A historical, no-lookahead walk-forward backtest with fee
 is still required before treating any new feature as validated.
 
 
-SHORT candidates continue to be analyzed with separate 15m trigger, higher-timeframe, VWAP, RSI, ADX and volume safeguards, but Telegram delivery is temporarily quarantined while they are evaluated in shadow mode. The live signal-path record is materially negative (86 scored SHORT outcomes, 11.63% win rate, average -0.8195R). LONG alerts remain enabled. SHORT can be restored automatically only after the stricter forward-shadow criteria above are met. Historical signal-path results are not verified account PnL.
+**Current direction status:** The scheduled workflow enables both LONG and SHORT alerts. Each direction remains subject to its own validation logic in `scanner.py`; there is no blanket SHORT Telegram quarantine in the current workflow. Historical signal-path statistics are estimates, not verified account PnL.
