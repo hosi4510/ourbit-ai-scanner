@@ -69,7 +69,7 @@ jobs:
           SAMPLE_SIGNAL_TEST: ${{ inputs.sample_signal_test }}
           MAX_SYMBOLS_PER_RUN: "500"
           MIN_RELATIVE_VOLUME: "0.65"
-          NO_SIGNAL_HEARTBEAT_HOURS: "2"
+          NO_SIGNAL_HEARTBEAT_HOURS: "24"
           MAX_ENTRY_DRIFT_ATR: "0.75"
           RISK_PERCENT: "1.0"
           # Both LONG and SHORT alerts are enabled; directional validation remains in scanner.py.
