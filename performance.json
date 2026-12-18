@@ -88,6 +88,97 @@
         "short_points": 5
       },
       "tp1_hit": false
+    },
+    {
+      "symbol": "MORPHO_USDT",
+      "side": "LONG",
+      "entry": 1.4949,
+      "stop": 1.4651475,
+      "tp1": 1.5395287499999997,
+      "tp2": 1.5608185714285714,
+      "candle_time": 1797626700,
+      "created_at": "2026-12-18T21:02:16.665659+00:00",
+      "quality_score": 84,
+      "raw_quality_score": 84,
+      "risk_budget": 0.3,
+      "rsi": 64.95885966066697,
+      "adx": 23.373843194651183,
+      "atr_pct": 0.0058341217281614784,
+      "btc_bias": "نزولی",
+      "structure": "سقف و کف بالاتر",
+      "dow_15m": "ترکیبی/درحال‌تغییر",
+      "dow_1h": "صعودی (HH/HL)",
+      "dow_4h": "صعودی (HH/HL)",
+      "entry_drift_atr": 0.05733005733007633,
+      "tp1_r": 1.5,
+      "tp2_r": 2.215564118261384,
+      "stop_basis": "15m swing low + volatility buffer; min 0.021803571",
+      "target_basis": "TP1 جایگزین 1.5R پیش از مانع ساختاری 4h؛ TP2 ساختاری از 4h (با سقف 1.5R/2.5R)",
+      "reasons": [
+        "الگوهای کندلی: hammer_or_bullish_pin, doji",
+        "عدم تعادل سه‌کندلی FVG: bullish",
+        "حجم نسبی: 1.26x؛ OBV: bullish؛ CMF: 0.15558123996407414",
+        "شکست سطح در 15m: شکست مقاومت با تثبیت کندلی",
+        "بازآزمایی موفق در 15m",
+        "شکست سطح در 1h: شکست مقاومت با تثبیت کندلی",
+        "بازآزمایی موفق در 1h",
+        "داو 1h هم‌جهت",
+        "داو 4h هم‌جهت",
+        "هم‌جهت با VWAP",
+        "قدرت روند مناسب و دارای تأیید جهت",
+        "ساختار بازار 15m هم‌جهت",
+        "جهت بیت‌کوین مخالف",
+        "لانگ خلاف روند BTC؛ فقط با تأیید قوی پذیرفته شد و جریمه اضافه گرفت",
+        "تارگت دوم/سطح ساختاری کامل نیست؛ امتیاز اندکی کاهش یافت",
+        "رژیم Transition؛ کاهش کیفیت به‌دلیل نبود روند تثبیت‌شده",
+        "سقف امتیاز اعمال شد: چند داده بازار در دسترس نیست",
+        "کالیبراسیون تاریخی هنوز فعال نشد: فقط 2 نتیجه در بازه امتیاز مشابه؛ حداقل 20 لازم است"
+      ],
+      "advanced_context": {
+        "regime": {
+          "regime": "transition",
+          "trend": "bullish",
+          "atr_pct": 0.00583217103880473
+        },
+        "patterns": {
+          "patterns": [
+            "hammer_or_bullish_pin",
+            "doji"
+          ],
+          "long_points": 2,
+          "short_points": 0
+        },
+        "liquidity_sweep": {
+          "signal": "none",
+          "level": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "fvg": {
+          "direction": "bullish",
+          "lower": 1.477,
+          "upper": 1.4785,
+          "long_points": 2,
+          "short_points": 0
+        },
+        "order_block_proxy": {
+          "direction": "none",
+          "lower": null,
+          "upper": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "volume": {
+          "relative_volume": 1.2626746854934774,
+          "obv_trend": "bullish",
+          "cmf": 0.15558123996407414,
+          "long_points": 2,
+          "short_points": 0
+        },
+        "long_points": 6,
+        "short_points": 0
+      },
+      "tp1_hit": false
     }
   ],
   "closed": [
