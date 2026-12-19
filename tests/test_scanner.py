@@ -775,6 +775,97 @@ class HigherTimeframeBreakConflictTests(unittest.TestCase):
         self.assertIsNone(reason)
 
 
+class LongValidationGateTests(unittest.TestCase):
+    def setUp(self):
+        self.sr = {
+            "breakout": "بدون شکست معتبر",
+            "retest": "بدون بازآزمایی",
+            "long_points": 0,
+        }
+
+    def validate(self, **overrides):
+        args = {
+            "entry": 101.0, "vwap_value": 100.0, "adx_value": 20.0,
+            "rsi_value": 55.0, "dow_15m": "صعودی (HH/HL)",
+            "dow_1h": "صعودی (HH/HL)", "dow_4h": "ترکیبی/درحال‌تغییر",
+            "sr_15m": self.sr, "long_reclaim": True, "volume_ok": True,
+            "bullish_close_strength": 0.70, "structure": "سقف و کف بالاتر",
+            "relative_volume": 1.2, "obv_trend": "bullish", "cmf": 0.10,
+        }
+        args.update(overrides)
+        return scanner.long_validation_gate(**args)
+
+    def test_rejects_long_without_trigger(self):
+        allowed, reason = self.validate(long_reclaim=False, bullish_close_strength=0.50)
+        self.assertFalse(allowed)
+        self.assertIn("trigger", reason)
+
+    def test_rejects_long_without_higher_timeframe_bullish_confirmation(self):
+        allowed, reason = self.validate(
+            dow_1h="ترکیبی/درحال‌تغییر",
+            dow_4h="نزولی (LH/LL)",
+        )
+        self.assertFalse(allowed)
+        self.assertIn("1h یا 4h", reason)
+
+    def test_rejects_bearish_structure_without_confirmed_resistance_retest(self):
+        allowed, reason = self.validate(
+            structure="سقف و کف پایین‌تر",
+            long_reclaim=False,
+        )
+        self.assertFalse(allowed)
+        self.assertIn("LH/LL", reason)
+
+    def test_accepts_confirmed_resistance_retest_with_higher_timeframe_support(self):
+        self.sr.update({
+            "breakout": "شکست مقاومت با تثبیت کندلی",
+            "retest": "پولبک موفق",
+            "long_points": 12,
+        })
+        allowed, reason = self.validate(
+            long_reclaim=False, structure="سقف و کف پایین‌تر",
+            dow_15m="نزولی (LH/LL)", dow_1h="صعودی (HH/HL)",
+        )
+        self.assertTrue(allowed)
+
+    def test_rejects_combined_bearish_obv_and_cmf(self):
+        allowed, reason = self.validate(
+            obv_trend="bearish", cmf=-0.04,
+        )
+        self.assertFalse(allowed)
+        self.assertIn("OBV نزولی", reason)
+
+    def test_rejects_severe_negative_cmf_without_retest(self):
+        allowed, reason = self.validate(cmf=-0.18)
+        self.assertFalse(allowed)
+        self.assertIn("CMF", reason)
+
+    def test_accepts_decisive_breakout_with_bullish_15m_and_volume(self):
+        self.sr.update({
+            "breakout": "شکست مقاومت با تثبیت کندلی",
+            "retest": "بدون بازآزمایی",
+            "long_points": 10,
+        })
+        allowed, reason = self.validate(
+            long_reclaim=False, bullish_close_strength=0.70,
+            relative_volume=1.25, dow_15m="صعودی (HH/HL)",
+        )
+        self.assertTrue(allowed)
+
+    def test_rejects_breakout_below_vwap_without_reclaim(self):
+        self.sr.update({
+            "breakout": "شکست مقاومت با تثبیت کندلی",
+            "retest": "بدون بازآزمایی",
+            "long_points": 10,
+        })
+        allowed, reason = self.validate(
+            entry=99.0, vwap_value=100.0,
+            long_reclaim=False, relative_volume=1.3,
+        )
+        self.assertFalse(allowed)
+        self.assertIn("زیر VWAP", reason)
+
+
 class SignalQualityFloorTests(unittest.TestCase):
     def test_score_38_is_not_sendable(self):
         self.assertFalse(scanner.quality_score_is_sendable(38, minimum=45))
