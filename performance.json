@@ -268,7 +268,9 @@
         "long_points": 0,
         "short_points": 0
       },
-      "tp1_hit": false
+      "tp1_hit": true,
+      "tp1_hit_time": 1797713100,
+      "tp1_alerted": true
     },
     {
       "symbol": "DOT_USDT",
