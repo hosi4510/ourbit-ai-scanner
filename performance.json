@@ -173,7 +173,9 @@
         "long_points": 5,
         "short_points": 4
       },
-      "tp1_hit": false
+      "tp1_hit": true,
+      "tp1_hit_time": 1797643800,
+      "tp1_alerted": true
     },
     {
       "symbol": "LINK_USDT",
@@ -263,7 +265,9 @@
         "long_points": 5,
         "short_points": 4
       },
-      "tp1_hit": false
+      "tp1_hit": true,
+      "tp1_hit_time": 1797644700,
+      "tp1_alerted": true
     }
   ],
   "closed": [
