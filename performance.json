@@ -537,89 +537,6 @@
       "tp1_hit": false
     },
     {
-      "symbol": "STEEM_USDT",
-      "side": "LONG",
-      "entry": 0.03985,
-      "stop": 0.0394295,
-      "tp1": 0.040480749999999996,
-      "tp2": 0.040901249999999986,
-      "candle_time": 1797667200,
-      "created_at": "2026-12-19T08:17:01.342413+00:00",
-      "quality_score": 83,
-      "raw_quality_score": 83,
-      "risk_budget": 0.3,
-      "rsi": 62.79888346955134,
-      "adx": 29.03067486422771,
-      "atr_pct": 0.002903746191073688,
-      "btc_bias": "خنثی",
-      "structure": "ترکیبی/رنج",
-      "dow_15m": "ترکیبی/درحال‌تغییر",
-      "dow_1h": "صعودی (HH/HL)",
-      "dow_4h": "صعودی (HH/HL)",
-      "entry_drift_atr": 0.6913580246913255,
-      "tp1_r": 1.5000000000000082,
-      "tp2_r": 2.4999999999999916,
-      "stop_basis": "15m swing low + volatility buffer; min 0.00028928571",
-      "target_basis": "TP1 جایگزین 1.5R پیش از مانع ساختاری 4h؛ TP2 ساختاری از 4h (با سقف 1.5R/2.5R)",
-      "reasons": [
-        "وضعیت نقدینگی: buy_side_liquidity_sweep",
-        "عدم تعادل سه‌کندلی FVG: bullish",
-        "حجم نسبی: 1.16x؛ OBV: bullish؛ CMF: -0.06732206842212904",
-        "شکست سطح در 15m: شکست مقاومت با تثبیت کندلی",
-        "بازآزمایی موفق در 15m",
-        "شکست سطح در 4h: شکست مقاومت با تثبیت کندلی",
-        "داو 1h هم‌جهت",
-        "داو 4h هم‌جهت",
-        "هم‌جهت با VWAP",
-        "ADX بالا است، اما جهت روند به‌تنهایی تأیید نشده",
-        "تارگت دوم/سطح ساختاری کامل نیست؛ امتیاز اندکی کاهش یافت",
-        "سقف امتیاز اعمال شد: چند داده بازار در دسترس نیست",
-        "کالیبراسیون تاریخی هنوز فعال نشد: فقط 3 نتیجه در بازه امتیاز مشابه؛ حداقل 20 لازم است"
-      ],
-      "advanced_context": {
-        "regime": {
-          "regime": "trending",
-          "trend": "bullish",
-          "atr_pct": 0.0029095872696576932
-        },
-        "patterns": {
-          "patterns": [],
-          "long_points": 0,
-          "short_points": 0
-        },
-        "liquidity_sweep": {
-          "signal": "buy_side_liquidity_sweep",
-          "level": 0.03978,
-          "long_points": 0,
-          "short_points": 4
-        },
-        "fvg": {
-          "direction": "bullish",
-          "lower": 0.03955,
-          "upper": 0.03961,
-          "long_points": 2,
-          "short_points": 0
-        },
-        "order_block_proxy": {
-          "direction": "none",
-          "lower": null,
-          "upper": null,
-          "long_points": 0,
-          "short_points": 0
-        },
-        "volume": {
-          "relative_volume": 1.160729937739274,
-          "obv_trend": "bullish",
-          "cmf": -0.06732206842212904,
-          "long_points": 0,
-          "short_points": 0
-        },
-        "long_points": 2,
-        "short_points": 4
-      },
-      "tp1_hit": false
-    },
-    {
       "symbol": "JASMY_USDT",
       "side": "LONG",
       "entry": 0.002894,
@@ -1047,6 +964,90 @@
         },
         "long_points": 5,
         "short_points": 0
+      },
+      "tp1_hit": false
+    },
+    {
+      "symbol": "ROSE_USDT",
+      "side": "LONG",
+      "entry": 0.0037,
+      "stop": 0.00367255,
+      "tp1": 0.0037377785714285713,
+      "tp2": 0.0037686250000000003,
+      "candle_time": 1797691500,
+      "created_at": "2026-12-19T15:14:37.717306+00:00",
+      "quality_score": 79,
+      "raw_quality_score": 79,
+      "risk_budget": 0.3,
+      "rsi": 59.384254078391145,
+      "adx": 32.17378628502017,
+      "atr_pct": 0.0026640926640926405,
+      "btc_bias": "خنثی",
+      "structure": "سقف و کف بالاتر",
+      "dow_15m": "ترکیبی/درحال‌تغییر",
+      "dow_1h": "صعودی (HH/HL)",
+      "dow_4h": "ترکیبی/درحال‌تغییر",
+      "entry_drift_atr": 0.507246376811622,
+      "tp1_r": 1.3762685402029544,
+      "tp2_r": 2.5,
+      "stop_basis": "15m swing low + volatility buffer; min 2.4642857e-05",
+      "target_basis": "TP1 ساختاری از 1h؛ TP2 ساختاری از 4h (با سقف 1.5R/2.5R)",
+      "reasons": [
+        "حجم نسبی: 2.10x؛ OBV: bearish؛ CMF: -0.14647314361698863",
+        "شکست سطح در 15m: شکست مقاومت با تثبیت کندلی",
+        "بازآزمایی موفق در 15m",
+        "شکست سطح در 4h: شکست مقاومت با تثبیت کندلی",
+        "داو 1h هم‌جهت",
+        "هم‌جهت با VWAP",
+        "قدرت روند مناسب و دارای تأیید جهت",
+        "ساختار بازار 15m هم‌جهت",
+        "OBV مخالف جهت معامله؛ تأیید جریان حجم وجود ندارد",
+        "CMF مخالف جهت معامله؛ فشار جریان پول تأییدکننده نیست",
+        "سقف امتیاز 82: دو شاهد مستقلِ مخالف جهت",
+        "سقف امتیاز اعمال شد: چند داده بازار در دسترس نیست",
+        "یکی از تایم‌فریم‌های 1h یا 4h هم‌جهت نیست؛ سقف کیفیت 79",
+        "کالیبراسیون تاریخی هنوز فعال نشد: فقط 5 نتیجه در بازه امتیاز مشابه؛ حداقل 20 لازم است"
+      ],
+      "advanced_context": {
+        "regime": {
+          "regime": "trending",
+          "trend": "bullish",
+          "atr_pct": 0.002667697660931738
+        },
+        "patterns": {
+          "patterns": [],
+          "long_points": 0,
+          "short_points": 0
+        },
+        "liquidity_sweep": {
+          "signal": "none",
+          "level": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "fvg": {
+          "direction": "none",
+          "lower": null,
+          "upper": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "order_block_proxy": {
+          "direction": "none",
+          "lower": null,
+          "upper": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "volume": {
+          "relative_volume": 2.1010710654810487,
+          "obv_trend": "bearish",
+          "cmf": -0.14647314361698863,
+          "long_points": 0,
+          "short_points": 3
+        },
+        "long_points": 0,
+        "short_points": 3
       },
       "tp1_hit": false
     }
@@ -6726,35 +6727,124 @@
       "tracking_type": "signal_path_only",
       "execution_status": "not_verified",
       "closed_at": "2026-12-19T14:06:31.997769+00:00"
+    },
+    {
+      "symbol": "STEEM_USDT",
+      "side": "LONG",
+      "entry": 0.03985,
+      "stop": 0.0394295,
+      "tp1": 0.040480749999999996,
+      "tp2": 0.040901249999999986,
+      "candle_time": 1797667200,
+      "created_at": "2026-12-19T08:17:01.342413+00:00",
+      "quality_score": 83,
+      "raw_quality_score": 83,
+      "risk_budget": 0.3,
+      "rsi": 62.79888346955134,
+      "adx": 29.03067486422771,
+      "atr_pct": 0.002903746191073688,
+      "btc_bias": "خنثی",
+      "structure": "ترکیبی/رنج",
+      "dow_15m": "ترکیبی/درحال‌تغییر",
+      "dow_1h": "صعودی (HH/HL)",
+      "dow_4h": "صعودی (HH/HL)",
+      "entry_drift_atr": 0.6913580246913255,
+      "tp1_r": 1.5000000000000082,
+      "tp2_r": 2.4999999999999916,
+      "stop_basis": "15m swing low + volatility buffer; min 0.00028928571",
+      "target_basis": "TP1 جایگزین 1.5R پیش از مانع ساختاری 4h؛ TP2 ساختاری از 4h (با سقف 1.5R/2.5R)",
+      "reasons": [
+        "وضعیت نقدینگی: buy_side_liquidity_sweep",
+        "عدم تعادل سه‌کندلی FVG: bullish",
+        "حجم نسبی: 1.16x؛ OBV: bullish؛ CMF: -0.06732206842212904",
+        "شکست سطح در 15m: شکست مقاومت با تثبیت کندلی",
+        "بازآزمایی موفق در 15m",
+        "شکست سطح در 4h: شکست مقاومت با تثبیت کندلی",
+        "داو 1h هم‌جهت",
+        "داو 4h هم‌جهت",
+        "هم‌جهت با VWAP",
+        "ADX بالا است، اما جهت روند به‌تنهایی تأیید نشده",
+        "تارگت دوم/سطح ساختاری کامل نیست؛ امتیاز اندکی کاهش یافت",
+        "سقف امتیاز اعمال شد: چند داده بازار در دسترس نیست",
+        "کالیبراسیون تاریخی هنوز فعال نشد: فقط 3 نتیجه در بازه امتیاز مشابه؛ حداقل 20 لازم است"
+      ],
+      "advanced_context": {
+        "regime": {
+          "regime": "trending",
+          "trend": "bullish",
+          "atr_pct": 0.0029095872696576932
+        },
+        "patterns": {
+          "patterns": [],
+          "long_points": 0,
+          "short_points": 0
+        },
+        "liquidity_sweep": {
+          "signal": "buy_side_liquidity_sweep",
+          "level": 0.03978,
+          "long_points": 0,
+          "short_points": 4
+        },
+        "fvg": {
+          "direction": "bullish",
+          "lower": 0.03955,
+          "upper": 0.03961,
+          "long_points": 2,
+          "short_points": 0
+        },
+        "order_block_proxy": {
+          "direction": "none",
+          "lower": null,
+          "upper": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "volume": {
+          "relative_volume": 1.160729937739274,
+          "obv_trend": "bullish",
+          "cmf": -0.06732206842212904,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "long_points": 2,
+        "short_points": 4
+      },
+      "tp1_hit": false,
+      "result": "SL",
+      "estimated_r": -1.1422,
+      "outcome_model": "50% TP1, 50% TP2/SL; estimated round-trip cost",
+      "tracking_type": "signal_path_only",
+      "execution_status": "not_verified",
+      "closed_at": "2026-12-19T15:11:06.886139+00:00"
     }
   ],
   "notification_outbox": [],
   "analytics": {
     "overall": {
-      "closed_records": 181,
-      "scored_records": 109,
+      "closed_records": 182,
+      "scored_records": 110,
       "unscored_records": 72,
       "wins": 18,
-      "losses": 91,
+      "losses": 92,
       "breakeven": 0,
-      "win_rate_pct": 16.51,
-      "average_r": -0.6615,
-      "net_r": -72.1039,
-      "profit_factor": 0.2385,
+      "win_rate_pct": 16.36,
+      "average_r": -0.6659,
+      "net_r": -73.2461,
+      "profit_factor": 0.2357,
       "max_drawdown_r": 73.586
     },
     "by_side": {
       "LONG": {
-        "closed_records": 21,
-        "scored_records": 16,
+        "closed_records": 22,
+        "scored_records": 17,
         "unscored_records": 5,
         "wins": 7,
-        "losses": 9,
+        "losses": 10,
         "breakeven": 0,
-        "win_rate_pct": 43.75,
-        "average_r": 0.1196,
-        "net_r": 1.9137,
-        "profit_factor": 1.2177,
+        "win_rate_pct": 41.18,
+        "average_r": 0.0454,
+        "net_r": 0.7715,
+        "profit_factor": 1.0777,
         "max_drawdown_r": 5.642
       },
       "SHORT": {
