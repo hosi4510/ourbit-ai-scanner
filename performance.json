@@ -1143,6 +1143,87 @@
         "short_points": 0
       },
       "tp1_hit": false
+    },
+    {
+      "symbol": "BANANA_USDT",
+      "side": "LONG",
+      "entry": 2.515,
+      "stop": 2.4338499999999996,
+      "tp1": 2.6270821428571427,
+      "tp2": 2.717875000000001,
+      "candle_time": 1797677100,
+      "created_at": "2026-12-19T11:07:55.515265+00:00",
+      "quality_score": 90,
+      "raw_quality_score": 90,
+      "risk_budget": 0.3,
+      "rsi": 68.66092031879627,
+      "adx": 64.8235169050134,
+      "atr_pct": 0.012666856006816237,
+      "btc_bias": "خنثی",
+      "structure": "سقف و کف بالاتر",
+      "dow_15m": "صعودی (HH/HL)",
+      "dow_1h": "صعودی (HH/HL)",
+      "dow_4h": "صعودی (HH/HL)",
+      "entry_drift_atr": 0.40807174887893477,
+      "tp1_r": 1.381172432004213,
+      "tp2_r": 2.4999999999999973,
+      "stop_basis": "15m swing low + volatility buffer; min 0.079642857",
+      "target_basis": "TP1 ساختاری از 4h؛ TP2 ساختاری از 4h (با سقف 1.5R/2.5R)",
+      "reasons": [
+        "عدم تعادل سه‌کندلی FVG: bullish",
+        "حجم نسبی: 0.98x؛ OBV: bullish؛ CMF: 0.2099789680549618",
+        "شکست سطح در 4h: شکست مقاومت با تثبیت کندلی",
+        "داو 15m هم‌جهت",
+        "داو 1h هم‌جهت",
+        "داو 4h هم‌جهت",
+        "هم‌جهت با VWAP",
+        "قدرت روند مناسب و دارای تأیید جهت",
+        "ساختار بازار 15m هم‌جهت",
+        "سقف امتیاز اعمال شد: چند داده بازار در دسترس نیست",
+        "کالیبراسیون تاریخی هنوز فعال نشد: فقط 0 نتیجه در بازه امتیاز مشابه؛ حداقل 20 لازم است"
+      ],
+      "advanced_context": {
+        "regime": {
+          "regime": "trending",
+          "trend": "bullish",
+          "atr_pct": 0.012732671006052295
+        },
+        "patterns": {
+          "patterns": [],
+          "long_points": 0,
+          "short_points": 0
+        },
+        "liquidity_sweep": {
+          "signal": "none",
+          "level": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "fvg": {
+          "direction": "bullish",
+          "lower": 2.464,
+          "upper": 2.487,
+          "long_points": 2,
+          "short_points": 0
+        },
+        "order_block_proxy": {
+          "direction": "none",
+          "lower": null,
+          "upper": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "volume": {
+          "relative_volume": 0.9804511998949272,
+          "obv_trend": "bullish",
+          "cmf": 0.2099789680549618,
+          "long_points": 2,
+          "short_points": 0
+        },
+        "long_points": 4,
+        "short_points": 0
+      },
+      "tp1_hit": false
     }
   ],
   "closed": [
