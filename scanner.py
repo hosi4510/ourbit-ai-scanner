@@ -857,6 +857,54 @@ def long_reclaim_confirmation(current, ema_value, atr_value, bullish_close_stren
     )
 
 
+def long_validation_gate(entry, vwap_value, adx_value, rsi_value,
+                           dow_15m, dow_1h, dow_4h, sr_15m,
+                           long_reclaim, volume_ok, bullish_close_strength,
+                           structure="نامشخص", relative_volume=None,
+                           obv_trend=None, cmf=None):
+    """Validate LONG entries with explicit trigger, trend, VWAP and flow checks."""
+    breakout = str((sr_15m or {}).get("breakout", ""))
+    retest = str((sr_15m or {}).get("retest", ""))
+    confirmed_retest = (
+        "مقاومت" in breakout and "پولبک موفق" in retest
+        and number((sr_15m or {}).get("long_points"), 0) >= 10
+    )
+    confirmed_reclaim = bool(long_reclaim) and number(bullish_close_strength) >= 0.55
+    one_hour_bullish = str(dow_1h).startswith("صعودی")
+    four_hour_bullish = str(dow_4h).startswith("صعودی")
+    fifteen_bullish = str(dow_15m).startswith("صعودی")
+
+    if not (one_hour_bullish or four_hour_bullish):
+        return False, "LONG نیازمند تأیید روند صعودی حداقل در تایم‌فریم 1h یا 4h است"
+    if structure == "سقف و کف پایین‌تر" and not confirmed_retest:
+        return False, "LONG در ساختار LH/LL بدون شکست مقاومت و پولبک معتبر رد شد"
+    if not 40 <= number(rsi_value, -1) <= 70:
+        return False, "RSI برای ورود LONG خارج از محدوده تأییدی 40 تا 70 است"
+    if not math.isfinite(number(adx_value, float("nan"))) or number(adx_value) < 12:
+        return False, "قدرت روند برای LONG کافی نیست (ADX کمتر از 12)"
+    if entry <= 0 or not math.isfinite(number(vwap_value, float("nan"))):
+        return False, "داده قیمت یا VWAP برای LONG معتبر نیست"
+    if not volume_ok:
+        return False, "حجم کندل تأییدکننده برای LONG کافی نیست"
+
+    decisive_breakout = (
+        "مقاومت" in breakout and "شکست جعلی" not in breakout
+        and fifteen_bullish and number(bullish_close_strength) >= 0.65
+        and (relative_volume is None or number(relative_volume) >= 1.10)
+    )
+    if not (confirmed_retest or confirmed_reclaim or decisive_breakout):
+        return False, "LONG فاقد trigger کافی است؛ پولبک EMA20، reclaim یا شکست معتبر لازم است"
+    if entry < vwap_value and not (confirmed_retest or confirmed_reclaim):
+        return False, "LONG زیر VWAP بدون reclaim یا پولبک معتبر رد شد"
+
+    cmf_value = number(cmf, float("nan"))
+    if obv_trend == "bearish" and math.isfinite(cmf_value) and cmf_value < 0:
+        return False, "LONG با OBV نزولی و CMF منفی؛ جریان پول تأییدکننده نیست"
+    if math.isfinite(cmf_value) and cmf_value <= -0.15 and not confirmed_retest:
+        return False, "LONG با فشار فروش شدید CMF و بدون پولبک معتبر رد شد"
+    return True, "LONG از اعتبارسنجی روند، trigger، VWAP، RSI، ADX و جریان حجم عبور کرد"
+
+
 def short_validation_gate(entry, vwap_value, adx_value, rsi_value,
                             btc_bias, dow_15m, dow_1h, dow_4h,
                             sr_15m, short_reclaim, volume_ok,
@@ -1289,6 +1337,20 @@ def analyze(symbol, performance=None):
             symbol, entry_drift_atr, MAX_ENTRY_DRIFT_ATR
         )
         return record_analysis_rejection("entry_drift_exceeded")
+
+    if side == "LONG":
+        long_allowed, long_reason = long_validation_gate(
+            entry, current_vwap, current_adx, current_rsi,
+            dow_15m, dow_1h, dow_4h, sr_15m,
+            (long_reclaim or long_pullback), volume_ok, bullish_close_strength,
+            structure=structure,
+            relative_volume=advanced_context["volume"].get("relative_volume"),
+            obv_trend=advanced_context["volume"].get("obv_trend"),
+            cmf=advanced_context["volume"].get("cmf"),
+        )
+        if not long_allowed:
+            logging.info("%s LONG rejected by dedicated validation: %s", symbol, long_reason)
+            return record_analysis_rejection("long_validation_gate")
 
     if side == "SHORT":
         short_allowed, short_reason = short_validation_gate(
