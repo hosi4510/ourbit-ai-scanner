@@ -785,3 +785,32 @@ class SignalQualityFloorTests(unittest.TestCase):
     def test_quality_floor_can_be_configured(self):
         self.assertTrue(scanner.quality_score_is_sendable(50, minimum=50))
         self.assertFalse(scanner.quality_score_is_sendable(49, minimum=50))
+
+
+class StructureAwareStopSupportTests(unittest.TestCase):
+    def test_long_stop_is_below_clustered_support_and_clears_minimum_distance(self):
+        stop, basis = scanner.structure_aware_stop(
+            [], [], 100.0, "LONG", 0.01, 0.04,
+            {"support": 99.8}, {"support": None}
+        )
+        self.assertLess(stop, 99.8)
+        self.assertLessEqual(stop, 99.5)
+        self.assertIn("clustered support", basis)
+
+    def test_short_stop_is_above_clustered_resistance_and_clears_minimum_distance(self):
+        stop, basis = scanner.structure_aware_stop(
+            [], [], 100.0, "SHORT", 0.01, 0.04,
+            {"resistance": 100.2}, {"resistance": None}
+        )
+        self.assertGreater(stop, 100.2)
+        self.assertGreaterEqual(stop, 100.5)
+        self.assertIn("clustered resistance", basis)
+
+    def test_long_stop_falls_back_to_atr_floor_when_no_structure_exists(self):
+        stop, basis = scanner.structure_aware_stop(
+            [], [], 100.0, "LONG", 0.01, 0.04, {}, {}
+        )
+        self.assertAlmostEqual(stop, 99.5)
+        self.assertIn("ATR floor fallback", basis)
+
+
