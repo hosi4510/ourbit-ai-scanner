@@ -543,8 +543,9 @@ def support_resistance_analysis(candles, price, atr_value):
             "retest": retest, "long_points": long_points, "short_points": short_points}
 
 
-def structure_aware_stop(m15_candles, h1_candles, entry, side, atr_15m, atr_1h):
-    """Use confirmed 15m/1h pivots and a wider volatility floor for stop placement."""
+def structure_aware_stop(m15_candles, h1_candles, entry, side, atr_15m, atr_1h,
+                         sr_15m=None, sr_1h=None):
+    """Place stops beyond confirmed swing structure and clustered S/R zones."""
     if entry <= 0:
         return 0.0, "Invalid entry"
 
@@ -553,7 +554,6 @@ def structure_aware_stop(m15_candles, h1_candles, entry, side, atr_15m, atr_1h):
         return (entry * 0.985 if side == "LONG" else
                 entry * 1.015), "Fallback 1.5% (ATR unavailable)"
 
-    # Keep stops clear of ordinary 15m noise while respecting broader 1h volatility.
     minimum_distance = max(
         2.5 * (atr_15m if atr_15m > 0 else 0.0),
         0.75 * (atr_1h if atr_1h > 0 else 0.0),
@@ -561,13 +561,13 @@ def structure_aware_stop(m15_candles, h1_candles, entry, side, atr_15m, atr_1h):
     )
     buffer = max(
         0.35 * (atr_15m if atr_15m > 0 else 0.0),
-        0.12 * (atr_1h if atr_1h > 0 else 0.0)
+        0.12 * (atr_1h if atr_1h > 0 else 0.0),
+        entry * 0.0005
     )
 
     def confirmed_pivots(candles):
         sample = candles[-100:]
         highs, lows = [], []
-        # Five-candle pivots; the two newest candles are excluded from confirmation.
         for i in range(2, len(sample) - 2):
             neighbors = sample[i-2:i] + sample[i+1:i+3]
             if sample[i]["high"] > max(x["high"] for x in neighbors):
@@ -579,21 +579,33 @@ def structure_aware_stop(m15_candles, h1_candles, entry, side, atr_15m, atr_1h):
     candidates = []
     for timeframe, candles in (("15m", m15_candles), ("1h", h1_candles)):
         highs, lows = confirmed_pivots(candles)
-        levels = [x for x in (lows if side == "LONG" else highs)
-                  if (x < entry if side == "LONG" else x > entry)]
+        levels = lows if side == "LONG" else highs
         for level in levels:
-            stop = level - buffer if side == "LONG" else level + buffer
-            distance = abs(entry - stop)
-            if distance >= minimum_distance:
-                candidates.append((distance, stop, timeframe))
+            if side == "LONG" and level >= entry:
+                continue
+            if side == "SHORT" and level <= entry:
+                continue
+            raw_stop = level - buffer if side == "LONG" else level + buffer
+            # The stop must clear both the volatility floor and the structure itself.
+            stop = min(raw_stop, entry - minimum_distance) if side == "LONG" else max(raw_stop, entry + minimum_distance)
+            candidates.append((abs(entry - stop), stop, f"{timeframe} confirmed swing"))
+
+    # Include the nearest clustered support/resistance, not only isolated pivots.
+    for timeframe, sr in (("15m", sr_15m or {}), ("1h", sr_1h or {})):
+        level = sr.get("support") if side == "LONG" else sr.get("resistance")
+        if level is None:
+            continue
+        level = number(level, 0.0)
+        if level <= 0 or (side == "LONG" and level >= entry) or (side == "SHORT" and level <= entry):
+            continue
+        raw_stop = level - buffer if side == "LONG" else level + buffer
+        stop = min(raw_stop, entry - minimum_distance) if side == "LONG" else max(raw_stop, entry + minimum_distance)
+        candidates.append((abs(entry - stop), stop, f"{timeframe} clustered {'support' if side == 'LONG' else 'resistance'}"))
 
     if candidates:
-        # Select the nearest confirmed structure that still clears the volatility floor.
-        _, stop, timeframe = min(candidates, key=lambda item: item[0])
-        pivot_type = "swing low" if side == "LONG" else "swing high"
-        return stop, f"{timeframe} {pivot_type} + volatility buffer; min {minimum_distance:.8g}"
+        _, stop, basis = min(candidates, key=lambda item: item[0])
+        return stop, f"{basis} + volatility buffer; min {minimum_distance:.8g}"
 
-    # No confirmed pivot has enough clearance: use the wider ATR-derived floor.
     stop = entry - minimum_distance if side == "LONG" else entry + minimum_distance
     return stop, f"ATR floor fallback ({minimum_distance:.8g} distance)"
 
@@ -1321,7 +1333,7 @@ def analyze(symbol, performance=None):
             )
             return record_analysis_rejection("breakout_level_invalidated")
 
-    stop, stop_basis = structure_aware_stop(m15, h1, entry, side, current_atr, atr(h1))
+    stop, stop_basis = structure_aware_stop(m15, h1, entry, side, current_atr, atr(h1), sr_15m, sr_1h)
     risk = abs(entry - stop)
     if risk <= 0:
         return record_analysis_rejection("invalid_stop_risk")
