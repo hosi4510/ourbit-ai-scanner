@@ -1,100 +1,6 @@
 {
   "pending": [
     {
-      "symbol": "SPK_USDT",
-      "side": "LONG",
-      "entry": 0.01495,
-      "stop": 0.014511,
-      "tp1": 0.0156085,
-      "tp2": 0.0160475,
-      "candle_time": 1797774300,
-      "created_at": "2026-12-20T14:10:03.545080+00:00",
-      "quality_score": 70,
-      "raw_quality_score": 70,
-      "risk_budget": 0.3,
-      "rsi": 64.15006645571802,
-      "adx": 25.772985603157327,
-      "atr_pct": 0.007453416149068326,
-      "btc_bias": "خنثی",
-      "structure": "سقف و کف بالاتر",
-      "dow_15m": "صعودی (HH/HL)",
-      "dow_1h": "صعودی (HH/HL)",
-      "dow_4h": "ترکیبی/درحال‌تغییر",
-      "entry_drift_atr": 0.628205128205118,
-      "tp1_r": 1.500000000000002,
-      "tp2_r": 2.4999999999999982,
-      "stop_basis": "15m swing low + volatility buffer; min 0.00027857143",
-      "target_basis": "ATR/R fallback (no valid 15m/1h/4h structure)",
-      "reasons": [
-        "الگوهای کندلی: engulfing_bullish",
-        "عدم تعادل سه‌کندلی FVG: bullish",
-        "ناحیه کندلی شبیه Order Block (صرفاً proxy): bullish",
-        "حجم نسبی: 2.35x؛ OBV: bullish؛ CMF: -0.11729836352205561",
-        "شکست سطح در 15m: شکست مقاومت با تثبیت کندلی",
-        "شکست 15m بدون پولبک؛ جریمه تقویت‌شده برای ریسک شکست ناموفق",
-        "شکست سطح در 1h: شکست مقاومت با تثبیت کندلی",
-        "شکست سطح در 4h: شکست مقاومت با تثبیت کندلی",
-        "بازآزمایی موفق در 4h",
-        "داو 15m هم‌جهت",
-        "داو 1h هم‌جهت",
-        "هم‌جهت با VWAP",
-        "قدرت روند مناسب و دارای تأیید جهت",
-        "ساختار بازار 15m هم‌جهت",
-        "تارگت دوم/سطح ساختاری کامل نیست؛ امتیاز اندکی کاهش یافت",
-        "CMF مخالف جهت معامله؛ فشار جریان پول تأییدکننده نیست",
-        "سقف امتیاز 70 اعمال شد: شکست 15m هنوز پولبک تأییدشده ندارد",
-        "سقف امتیاز اعمال شد: چند داده بازار در دسترس نیست",
-        "یکی از تایم‌فریم‌های 1h یا 4h هم‌جهت نیست؛ سقف کیفیت 79",
-        "کالیبراسیون تاریخی هنوز فعال نشد: فقط 16 نتیجه در بازه امتیاز مشابه؛ حداقل 20 لازم است"
-      ],
-      "advanced_context": {
-        "regime": {
-          "regime": "trending",
-          "trend": "bullish",
-          "atr_pct": 0.007488479262672813
-        },
-        "patterns": {
-          "patterns": [
-            "engulfing_bullish"
-          ],
-          "long_points": 3,
-          "short_points": 0
-        },
-        "liquidity_sweep": {
-          "signal": "none",
-          "level": null,
-          "long_points": 0,
-          "short_points": 0
-        },
-        "fvg": {
-          "direction": "bullish",
-          "lower": 0.01466,
-          "upper": 0.01468,
-          "long_points": 2,
-          "short_points": 0
-        },
-        "order_block_proxy": {
-          "direction": "bullish",
-          "lower": 0.01472,
-          "upper": 0.01481,
-          "long_points": 2,
-          "short_points": 0
-        },
-        "volume": {
-          "relative_volume": 2.3482947423639815,
-          "obv_trend": "bullish",
-          "cmf": -0.11729836352205561,
-          "long_points": 1,
-          "short_points": 2
-        },
-        "long_points": 8,
-        "short_points": 2
-      },
-      "tp1_hit": true,
-      "tp1_hit_time": 1797791400,
-      "tp1_alerted": true
-    },
-    {
       "symbol": "W_USDT",
       "side": "SHORT",
       "entry": 0.006045,
@@ -8112,35 +8018,135 @@
       "tracking_type": "signal_path_only",
       "execution_status": "not_verified",
       "closed_at": "2026-12-21T06:40:01.753966+00:00"
+    },
+    {
+      "symbol": "SPK_USDT",
+      "side": "LONG",
+      "entry": 0.01495,
+      "stop": 0.014511,
+      "tp1": 0.0156085,
+      "tp2": 0.0160475,
+      "candle_time": 1797774300,
+      "created_at": "2026-12-20T14:10:03.545080+00:00",
+      "quality_score": 70,
+      "raw_quality_score": 70,
+      "risk_budget": 0.3,
+      "rsi": 64.15006645571802,
+      "adx": 25.772985603157327,
+      "atr_pct": 0.007453416149068326,
+      "btc_bias": "خنثی",
+      "structure": "سقف و کف بالاتر",
+      "dow_15m": "صعودی (HH/HL)",
+      "dow_1h": "صعودی (HH/HL)",
+      "dow_4h": "ترکیبی/درحال‌تغییر",
+      "entry_drift_atr": 0.628205128205118,
+      "tp1_r": 1.500000000000002,
+      "tp2_r": 2.4999999999999982,
+      "stop_basis": "15m swing low + volatility buffer; min 0.00027857143",
+      "target_basis": "ATR/R fallback (no valid 15m/1h/4h structure)",
+      "reasons": [
+        "الگوهای کندلی: engulfing_bullish",
+        "عدم تعادل سه‌کندلی FVG: bullish",
+        "ناحیه کندلی شبیه Order Block (صرفاً proxy): bullish",
+        "حجم نسبی: 2.35x؛ OBV: bullish؛ CMF: -0.11729836352205561",
+        "شکست سطح در 15m: شکست مقاومت با تثبیت کندلی",
+        "شکست 15m بدون پولبک؛ جریمه تقویت‌شده برای ریسک شکست ناموفق",
+        "شکست سطح در 1h: شکست مقاومت با تثبیت کندلی",
+        "شکست سطح در 4h: شکست مقاومت با تثبیت کندلی",
+        "بازآزمایی موفق در 4h",
+        "داو 15m هم‌جهت",
+        "داو 1h هم‌جهت",
+        "هم‌جهت با VWAP",
+        "قدرت روند مناسب و دارای تأیید جهت",
+        "ساختار بازار 15m هم‌جهت",
+        "تارگت دوم/سطح ساختاری کامل نیست؛ امتیاز اندکی کاهش یافت",
+        "CMF مخالف جهت معامله؛ فشار جریان پول تأییدکننده نیست",
+        "سقف امتیاز 70 اعمال شد: شکست 15m هنوز پولبک تأییدشده ندارد",
+        "سقف امتیاز اعمال شد: چند داده بازار در دسترس نیست",
+        "یکی از تایم‌فریم‌های 1h یا 4h هم‌جهت نیست؛ سقف کیفیت 79",
+        "کالیبراسیون تاریخی هنوز فعال نشد: فقط 16 نتیجه در بازه امتیاز مشابه؛ حداقل 20 لازم است"
+      ],
+      "advanced_context": {
+        "regime": {
+          "regime": "trending",
+          "trend": "bullish",
+          "atr_pct": 0.007488479262672813
+        },
+        "patterns": {
+          "patterns": [
+            "engulfing_bullish"
+          ],
+          "long_points": 3,
+          "short_points": 0
+        },
+        "liquidity_sweep": {
+          "signal": "none",
+          "level": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "fvg": {
+          "direction": "bullish",
+          "lower": 0.01466,
+          "upper": 0.01468,
+          "long_points": 2,
+          "short_points": 0
+        },
+        "order_block_proxy": {
+          "direction": "bullish",
+          "lower": 0.01472,
+          "upper": 0.01481,
+          "long_points": 2,
+          "short_points": 0
+        },
+        "volume": {
+          "relative_volume": 2.3482947423639815,
+          "obv_trend": "bullish",
+          "cmf": -0.11729836352205561,
+          "long_points": 1,
+          "short_points": 2
+        },
+        "long_points": 8,
+        "short_points": 2
+      },
+      "tp1_hit": true,
+      "tp1_hit_time": 1797791400,
+      "tp1_alerted": true,
+      "result": "TP1_THEN_SL",
+      "estimated_r": 0.1989,
+      "outcome_model": "50% TP1, 50% TP2/SL; estimated round-trip cost",
+      "tracking_type": "signal_path_only",
+      "execution_status": "not_verified",
+      "closed_at": "2026-12-21T11:32:47.480235+00:00"
     }
   ],
   "notification_outbox": [],
   "analytics": {
     "overall": {
-      "closed_records": 205,
-      "scored_records": 129,
+      "closed_records": 206,
+      "scored_records": 130,
       "unscored_records": 76,
-      "wins": 23,
+      "wins": 24,
       "losses": 106,
       "breakeven": 0,
-      "win_rate_pct": 17.83,
-      "average_r": -0.6446,
-      "net_r": -83.1489,
-      "profit_factor": 0.2528,
+      "win_rate_pct": 18.46,
+      "average_r": -0.6381,
+      "net_r": -82.95,
+      "profit_factor": 0.2546,
       "max_drawdown_r": 86.4681
     },
     "by_side": {
       "LONG": {
-        "closed_records": 42,
-        "scored_records": 33,
+        "closed_records": 43,
+        "scored_records": 34,
         "unscored_records": 9,
-        "wins": 11,
+        "wins": 12,
         "losses": 22,
         "breakeven": 0,
-        "win_rate_pct": 33.33,
-        "average_r": -0.2139,
-        "net_r": -7.06,
-        "profit_factor": 0.6944,
+        "win_rate_pct": 35.29,
+        "average_r": -0.2018,
+        "net_r": -6.8611,
+        "profit_factor": 0.703,
         "max_drawdown_r": 17.3944
       },
       "SHORT": {
