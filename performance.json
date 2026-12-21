@@ -93,6 +93,101 @@
       "tp1_hit": true,
       "tp1_hit_time": 1797791400,
       "tp1_alerted": true
+    },
+    {
+      "symbol": "W_USDT",
+      "side": "SHORT",
+      "entry": 0.006045,
+      "stop": 0.006175725,
+      "tp1": 0.0058489125,
+      "tp2": 0.0057181875,
+      "candle_time": 1797842700,
+      "created_at": "2026-12-21T09:08:49.808222+00:00",
+      "quality_score": 67,
+      "raw_quality_score": 70,
+      "risk_budget": 0.3,
+      "rsi": 37.94545795528929,
+      "adx": 15.843674150480766,
+      "atr_pct": 0.007904998227578857,
+      "btc_bias": "نزولی",
+      "structure": "سقف و کف پایین‌تر",
+      "dow_15m": "ترکیبی/درحال‌تغییر",
+      "dow_1h": "ترکیبی/درحال‌تغییر",
+      "dow_4h": "نزولی (LH/LL)",
+      "entry_drift_atr": 0.20926756352764514,
+      "tp1_r": 1.5,
+      "tp2_r": 2.5,
+      "stop_basis": "15m swing high + volatility buffer; min 0.00011946429",
+      "target_basis": "ATR/R fallback (no valid 15m/1h/4h structure)",
+      "reasons": [
+        "رژیم رنج؛ شکست‌ها نیازمند تأیید و تثبیت بیشترند",
+        "الگوهای کندلی: engulfing_bearish, outside_bar",
+        "عدم تعادل سه‌کندلی FVG: bearish",
+        "ناحیه کندلی شبیه Order Block (صرفاً proxy): bearish",
+        "حجم نسبی: 1.31x؛ OBV: bullish؛ CMF: 0.13550416480464972",
+        "شکست سطح در 15m: شکست حمایت با تثبیت کندلی",
+        "شکست 15m بدون پولبک؛ جریمه تقویت‌شده برای ریسک شکست ناموفق",
+        "شکست سطح در 1h: شکست حمایت با تثبیت کندلی",
+        "شکست سطح در 4h: شکست حمایت با تثبیت کندلی",
+        "داو 4h هم‌جهت",
+        "هم‌جهت با VWAP",
+        "ساختار بازار 15m هم‌جهت",
+        "جهت بیت‌کوین هم‌سو",
+        "تارگت دوم/سطح ساختاری کامل نیست؛ امتیاز اندکی کاهش یافت",
+        "رژیم رنج؛ کاهش محدود کیفیت و نیاز به تأیید شکست",
+        "OBV مخالف جهت معامله؛ تأیید جریان حجم وجود ندارد",
+        "CMF مخالف جهت معامله؛ فشار جریان پول تأییدکننده نیست",
+        "سقف امتیاز 74: سه یا چند شاهد مستقلِ مخالف جهت",
+        "سقف امتیاز 70 اعمال شد: شکست 15m هنوز پولبک تأییدشده ندارد",
+        "سقف امتیاز اعمال شد: چند داده بازار در دسترس نیست",
+        "یکی از تایم‌فریم‌های 1h یا 4h هم‌جهت نیست؛ سقف کیفیت 79",
+        "تعدیل تجربی امتیاز: -3.2 بر اساس 22 نتیجه مشابه؛ احتمال برد نیست"
+      ],
+      "advanced_context": {
+        "regime": {
+          "regime": "ranging",
+          "trend": "bearish",
+          "atr_pct": 0.007891942904329345
+        },
+        "patterns": {
+          "patterns": [
+            "engulfing_bearish",
+            "outside_bar"
+          ],
+          "long_points": 0,
+          "short_points": 3
+        },
+        "liquidity_sweep": {
+          "signal": "none",
+          "level": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "fvg": {
+          "direction": "bearish",
+          "lower": 0.00613,
+          "upper": 0.006138,
+          "long_points": 0,
+          "short_points": 2
+        },
+        "order_block_proxy": {
+          "direction": "bearish",
+          "lower": 0.006092,
+          "upper": 0.006116,
+          "long_points": 0,
+          "short_points": 2
+        },
+        "volume": {
+          "relative_volume": 1.3136602891831959,
+          "obv_trend": "bullish",
+          "cmf": 0.13550416480464972,
+          "long_points": 2,
+          "short_points": 0
+        },
+        "long_points": 2,
+        "short_points": 7
+      },
+      "tp1_hit": false
     }
   ],
   "closed": [
