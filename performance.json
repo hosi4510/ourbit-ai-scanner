@@ -82,7 +82,9 @@
         "long_points": 0,
         "short_points": 4
       },
-      "tp1_hit": false
+      "tp1_hit": true,
+      "tp1_hit_time": 1797824700,
+      "tp1_alerted": true
     },
     {
       "symbol": "SPK_USDT",
