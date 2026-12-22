@@ -457,6 +457,94 @@
         "short_points": 7
       },
       "tp1_hit": false
+    },
+    {
+      "symbol": "GRAM_USDT",
+      "side": "SHORT",
+      "entry": 0.716,
+      "stop": 0.7259475,
+      "tp1": 0.70107875,
+      "tp2": 0.69113125,
+      "candle_time": 1797897600,
+      "created_at": "2026-12-22T00:21:02.915545+00:00",
+      "quality_score": 67,
+      "raw_quality_score": 70,
+      "risk_budget": 0.3,
+      "rsi": 40.83298059996838,
+      "adx": 15.272192260450376,
+      "atr_pct": 0.004978052673583439,
+      "btc_bias": "نزولی",
+      "structure": "سقف و کف پایین‌تر",
+      "dow_15m": "ترکیبی/درحال‌تغییر",
+      "dow_1h": "ترکیبی/درحال‌تغییر",
+      "dow_4h": "نزولی (LH/LL)",
+      "entry_drift_atr": 0.22444889779559588,
+      "tp1_r": 1.5,
+      "tp2_r": 2.5,
+      "stop_basis": "15m swing high + volatility buffer; min 0.0089107143",
+      "target_basis": "TP1 جایگزین 1.5R پیش از مانع ساختاری 4h؛ TP2 ساختاری از 4h (با سقف 1.5R/2.5R)",
+      "reasons": [
+        "رژیم رنج؛ شکست‌ها نیازمند تأیید و تثبیت بیشترند",
+        "الگوهای کندلی: engulfing_bearish",
+        "حجم نسبی: 1.81x؛ OBV: bearish؛ CMF: -0.10237382363300097",
+        "شکست سطح در 15m: شکست حمایت با تثبیت کندلی",
+        "شکست 15m بدون پولبک؛ جریمه تقویت‌شده برای ریسک شکست ناموفق",
+        "شکست سطح در 4h: شکست حمایت با تثبیت کندلی",
+        "داو 4h هم‌جهت",
+        "هم‌جهت با VWAP",
+        "ساختار بازار 15m هم‌جهت",
+        "جهت بیت‌کوین هم‌سو",
+        "تارگت دوم/سطح ساختاری کامل نیست؛ امتیاز اندکی کاهش یافت",
+        "رژیم رنج؛ کاهش محدود کیفیت و نیاز به تأیید شکست",
+        "سقف امتیاز 70 اعمال شد: شکست 15m هنوز پولبک تأییدشده ندارد",
+        "سقف امتیاز اعمال شد: چند داده بازار در دسترس نیست",
+        "یکی از تایم‌فریم‌های 1h یا 4h هم‌جهت نیست؛ سقف کیفیت 79",
+        "تعدیل تجربی امتیاز: -3.3 بر اساس 23 نتیجه مشابه؛ احتمال برد نیست"
+      ],
+      "advanced_context": {
+        "regime": {
+          "regime": "ranging",
+          "trend": "bearish",
+          "atr_pct": 0.004972496811224528
+        },
+        "patterns": {
+          "patterns": [
+            "engulfing_bearish"
+          ],
+          "long_points": 0,
+          "short_points": 3
+        },
+        "liquidity_sweep": {
+          "signal": "none",
+          "level": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "fvg": {
+          "direction": "none",
+          "lower": null,
+          "upper": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "order_block_proxy": {
+          "direction": "none",
+          "lower": null,
+          "upper": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "volume": {
+          "relative_volume": 1.8100665114125085,
+          "obv_trend": "bearish",
+          "cmf": -0.10237382363300097,
+          "long_points": 0,
+          "short_points": 3
+        },
+        "long_points": 0,
+        "short_points": 6
+      },
+      "tp1_hit": false
     }
   ],
   "closed": [
