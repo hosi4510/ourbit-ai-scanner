@@ -48,6 +48,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 
 # Per-run diagnostics: counts why candidate setups are filtered before alerting.
 ANALYSIS_REJECTIONS = {}
+NO_SETUP_DIAGNOSTICS = {}
 
 
 def record_analysis_rejection(reason):
@@ -56,14 +57,28 @@ def record_analysis_rejection(reason):
     return None
 
 
+def record_no_setup_diagnostics(**flags):
+    """Count independent LONG/SHORT setup components when neither side qualifies."""
+    NO_SETUP_DIAGNOSTICS["total"] = NO_SETUP_DIAGNOSTICS.get("total", 0) + 1
+    for name, passed in flags.items():
+        if passed:
+            key = str(name)
+            NO_SETUP_DIAGNOSTICS[key] = NO_SETUP_DIAGNOSTICS.get(key, 0) + 1
+    return None
+
+
 def log_analysis_rejection_summary(limit=12):
     if not ANALYSIS_REJECTIONS:
         logging.info("Analysis rejection summary: no explicit filter rejections recorded.")
-        return
-    ranked = sorted(ANALYSIS_REJECTIONS.items(), key=lambda item: (-item[1], item[0]))
-    summary = ", ".join(f"{reason}={count}" for reason, count in ranked[:limit])
-    logging.info("Analysis rejection summary (top %d): %s; total=%d",
-                 min(limit, len(ranked)), summary, sum(ANALYSIS_REJECTIONS.values()))
+    else:
+        ranked = sorted(ANALYSIS_REJECTIONS.items(), key=lambda item: (-item[1], item[0]))
+        summary = ", ".join(f"{reason}={count}" for reason, count in ranked[:limit])
+        logging.info("Analysis rejection summary (top %d): %s; total=%d",
+                     min(limit, len(ranked)), summary, sum(ANALYSIS_REJECTIONS.values()))
+    if NO_SETUP_DIAGNOSTICS:
+        ranked = sorted(NO_SETUP_DIAGNOSTICS.items(), key=lambda item: (-item[1], item[0]))
+        details = ", ".join(f"{name}={count}" for name, count in ranked)
+        logging.info("No-setup component diagnostics: %s", details)
 
 session = requests.Session()
 session.headers.update({"User-Agent": "ourbit-ai-scanner/0.1"})
@@ -663,7 +678,7 @@ def structure_aware_targets(m15_candles, h1_candles, h4_candles, entry, side, ri
         return fallback1, fallback2, "ATR/R fallback (no valid 15m/1h/4h structure)"
 
     # A nearby opposing pivot is a real obstacle, not a level to ignore.
-    # Below 0.8R there is insufficient clear room for a sensible first target.
+    # Below MIN_TP1_R there is insufficient clear room for a sensible first target.
     nearest = unique[0]
     if nearest["distance"] < MIN_TP1_R * risk:
         return (
@@ -1171,6 +1186,18 @@ def analyze(symbol, performance=None):
             (short_breakout or short_reclaim) and volume_ok and not_overextended):
         side = "SHORT"
     if not side:
+        record_no_setup_diagnostics(
+            long_bias=bullish,
+            short_bias=bearish,
+            long_above_ema15=current["close"] > e15_20,
+            short_below_ema15=current["close"] < e15_20,
+            long_rsi_ok=42 <= current_rsi <= 75,
+            short_rsi_ok=25 <= current_rsi <= 58,
+            long_trigger=long_breakout or long_reclaim or long_pullback,
+            short_trigger=short_breakout or short_reclaim,
+            volume_ok=volume_ok,
+            not_overextended=not_overextended,
+        )
         logging.debug(
             "%s no setup: bull4h=%s bear4h=%s above_ema15=%s below_ema15=%s "
             "rsi=%.1f long_rsi_ok=%s short_rsi_ok=%s long_trigger=%s short_trigger=%s "
@@ -1328,8 +1355,8 @@ def analyze(symbol, performance=None):
     tp1, tp2, target_basis = structure_aware_targets(m15, h1, h4, entry, side, risk, current_atr, atr(h1), atr(h4))
     if "فضای آزاد تا مانع کمتر از " in target_basis:
         logging.info(
-            "%s %s rejected: opposing structure leaves less than 0.8R clear room before TP1 (%s)",
-            symbol, side, target_basis
+            "%s %s rejected: opposing structure leaves less than %.2fR clear room before TP1 (%s)",
+            symbol, side, MIN_TP1_R, target_basis
         )
         return record_analysis_rejection("insufficient_room_to_target")
 
