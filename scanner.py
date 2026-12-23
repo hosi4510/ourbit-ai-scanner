@@ -678,7 +678,7 @@ def structure_aware_targets(m15_candles, h1_candles, h4_candles, entry, side, ri
         return fallback1, fallback2, "ATR/R fallback (no valid 15m/1h/4h structure)"
 
     # A nearby opposing pivot is a real obstacle, not a level to ignore.
-    # Below 0.8R there is insufficient clear room for a sensible first target.
+    # Below MIN_TP1_R there is insufficient clear room for a sensible first target.
     nearest = unique[0]
     if nearest["distance"] < MIN_TP1_R * risk:
         return (
@@ -1355,8 +1355,8 @@ def analyze(symbol, performance=None):
     tp1, tp2, target_basis = structure_aware_targets(m15, h1, h4, entry, side, risk, current_atr, atr(h1), atr(h4))
     if "فضای آزاد تا مانع کمتر از " in target_basis:
         logging.info(
-            "%s %s rejected: opposing structure leaves less than 0.8R clear room before TP1 (%s)",
-            symbol, side, target_basis
+            "%s %s rejected: opposing structure leaves less than %.2fR clear room before TP1 (%s)",
+            symbol, side, MIN_TP1_R, target_basis
         )
         return record_analysis_rejection("insufficient_room_to_target")
 
