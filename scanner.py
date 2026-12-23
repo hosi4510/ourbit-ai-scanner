@@ -48,6 +48,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 
 # Per-run diagnostics: counts why candidate setups are filtered before alerting.
 ANALYSIS_REJECTIONS = {}
+NO_SETUP_DIAGNOSTICS = {}
 
 
 def record_analysis_rejection(reason):
@@ -56,14 +57,28 @@ def record_analysis_rejection(reason):
     return None
 
 
+def record_no_setup_diagnostics(**flags):
+    """Count independent LONG/SHORT setup components when neither side qualifies."""
+    NO_SETUP_DIAGNOSTICS["total"] = NO_SETUP_DIAGNOSTICS.get("total", 0) + 1
+    for name, passed in flags.items():
+        if passed:
+            key = str(name)
+            NO_SETUP_DIAGNOSTICS[key] = NO_SETUP_DIAGNOSTICS.get(key, 0) + 1
+    return None
+
+
 def log_analysis_rejection_summary(limit=12):
     if not ANALYSIS_REJECTIONS:
         logging.info("Analysis rejection summary: no explicit filter rejections recorded.")
-        return
-    ranked = sorted(ANALYSIS_REJECTIONS.items(), key=lambda item: (-item[1], item[0]))
-    summary = ", ".join(f"{reason}={count}" for reason, count in ranked[:limit])
-    logging.info("Analysis rejection summary (top %d): %s; total=%d",
-                 min(limit, len(ranked)), summary, sum(ANALYSIS_REJECTIONS.values()))
+    else:
+        ranked = sorted(ANALYSIS_REJECTIONS.items(), key=lambda item: (-item[1], item[0]))
+        summary = ", ".join(f"{reason}={count}" for reason, count in ranked[:limit])
+        logging.info("Analysis rejection summary (top %d): %s; total=%d",
+                     min(limit, len(ranked)), summary, sum(ANALYSIS_REJECTIONS.values()))
+    if NO_SETUP_DIAGNOSTICS:
+        ranked = sorted(NO_SETUP_DIAGNOSTICS.items(), key=lambda item: (-item[1], item[0]))
+        details = ", ".join(f"{name}={count}" for name, count in ranked)
+        logging.info("No-setup component diagnostics: %s", details)
 
 session = requests.Session()
 session.headers.update({"User-Agent": "ourbit-ai-scanner/0.1"})
@@ -1171,6 +1186,18 @@ def analyze(symbol, performance=None):
             (short_breakout or short_reclaim) and volume_ok and not_overextended):
         side = "SHORT"
     if not side:
+        record_no_setup_diagnostics(
+            long_bias=bullish,
+            short_bias=bearish,
+            long_above_ema15=current["close"] > e15_20,
+            short_below_ema15=current["close"] < e15_20,
+            long_rsi_ok=42 <= current_rsi <= 75,
+            short_rsi_ok=25 <= current_rsi <= 58,
+            long_trigger=long_breakout or long_reclaim or long_pullback,
+            short_trigger=short_breakout or short_reclaim,
+            volume_ok=volume_ok,
+            not_overextended=not_overextended,
+        )
         logging.debug(
             "%s no setup: bull4h=%s bear4h=%s above_ema15=%s below_ema15=%s "
             "rsi=%.1f long_rsi_ok=%s short_rsi_ok=%s long_trigger=%s short_trigger=%s "
