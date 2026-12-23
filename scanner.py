@@ -1107,6 +1107,52 @@ def apply_context_quality_adjustments(score, side, regime, fvg_direction,
 
     return max(0, min(100, int(round(score)))), reasons, conflicts
 
+
+def apply_side_specific_quality_adjustments(score, side, structure, regime, sr_15m, sr_1h, sr_4h):
+    """Apply small, non-blocking directional quality adjustments from observed outcomes.
+
+    These are experimental score nudges, not hard filters or win probabilities.
+    They deliberately preserve LONG opportunities without full HTF alignment.
+    """
+    side = str(side).upper()
+    reasons = []
+
+    def confirmed_break_retest(sr_data, level_word):
+        return (
+            level_word in str((sr_data or {}).get("breakout", ""))
+            and "شکست جعلی" not in str((sr_data or {}).get("breakout", ""))
+            and "پولبک موفق" in str((sr_data or {}).get("retest", ""))
+        )
+
+    if side == "SHORT":
+        retest_15m = confirmed_break_retest(sr_15m, "حمایت")
+        retest_1h = confirmed_break_retest(sr_1h, "حمایت")
+        if retest_15m and retest_1h:
+            score += 4
+            reasons.append("تقویت کیفیت SHORT: شکست حمایت و پولبک موفق در 15m و 1h")
+        if str(regime) == "ranging":
+            score -= 3
+            reasons.append("کاهش کیفیت SHORT در رژیم رنج؛ شکست‌ها مستعد برگشت‌اند")
+        elif str(structure) == "ترکیبی/رنج" and not retest_15m:
+            score -= 2
+            reasons.append("کاهش کیفیت SHORT: ساختار 15m ترکیبی و بدون پولبک معتبر")
+    elif side == "LONG":
+        retest_15m = confirmed_break_retest(sr_15m, "مقاومت")
+        aligned_higher_break = any(
+            "مقاومت" in str((sr_data or {}).get("breakout", ""))
+            and "شکست جعلی" not in str((sr_data or {}).get("breakout", ""))
+            for sr_data in (sr_1h, sr_4h)
+        )
+        if retest_15m:
+            score += 2
+            reasons.append("تقویت محدود کیفیت LONG: پولبک موفق پس از شکست مقاومت 15m")
+        if "مقاومت" in str((sr_15m or {}).get("breakout", "")) and aligned_higher_break:
+            score += 2
+            reasons.append("تقویت محدود کیفیت LONG: شکست مقاومت در 15m و حداقل یک تایم‌فریم بالاتر")
+
+    return max(0, min(100, int(round(score)))), reasons
+
+
 def analyze(symbol, performance=None):
     # Multi-timeframe trend + conservative 15m breakout confirmation.
     h4 = get_candles(symbol, "Hour4", 220)
@@ -1582,6 +1628,10 @@ def analyze(symbol, performance=None):
         volume_context, sr_1h=sr_1h, sr_4h=sr_4h
     )
     reasons.extend(context_reasons)
+    score, side_quality_reasons = apply_side_specific_quality_adjustments(
+        score, side, structure, regime, sr_15m, sr_1h, sr_4h
+    )
+    reasons.extend(side_quality_reasons)
 
     aligned_15m_break = (
         (side == "LONG" and "مقاومت" in sr_15m["breakout"])
