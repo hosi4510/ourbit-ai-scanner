@@ -574,13 +574,89 @@ class ShadowValidationTests(unittest.TestCase):
 
 
 
+class MinuteOutcomeTrackingTests(unittest.TestCase):
+    def make_item(self):
+        created = scanner.datetime.now(scanner.timezone.utc) - timedelta(minutes=4)
+        return {
+            "symbol": "TEST_USDT", "side": "LONG",
+            "entry": 100.0, "stop": 95.0, "tp1": 105.0, "tp2": 110.0,
+            "candle_time": 123456, "created_at": created.isoformat(),
+            "tp1_hit": False,
+        }
+
+    @patch.object(scanner, "get_candles_in_range")
+    def test_tp1_is_detected_from_one_minute_candle_without_waiting_for_15m(self, get_minutes):
+        item = self.make_item()
+        now_ms = int(scanner.time.time() * 1000)
+        minute_open = ((now_ms - 180_000) // 60_000) * 60_000
+        get_minutes.return_value = [{
+            "time": minute_open, "open": 100.0, "high": 106.0,
+            "low": 99.0, "close": 105.5, "volume": 10.0,
+        }]
+        performance = {"pending": [item], "closed": []}
+
+        scanner.update_signal_outcomes(performance)
+
+        self.assertEqual(len(performance["pending"]), 1)
+        self.assertTrue(item["tp1_hit"])
+        self.assertEqual(len(performance["notification_outbox"]), 1)
+        self.assertIn(":TP1", performance["notification_outbox"][0]["id"])
+        self.assertEqual(
+            performance["notification_outbox"][0]["event_candle_closed_at"],
+            scanner.datetime.fromtimestamp((minute_open + 60_000) / 1000,
+                                           tz=scanner.timezone.utc).isoformat(),
+        )
+
+    @patch.object(scanner, "get_candles_in_range")
+    def test_tp1_then_tp2_are_detected_in_minute_order(self, get_minutes):
+        item = self.make_item()
+        now_ms = int(scanner.time.time() * 1000)
+        first = ((now_ms - 180_000) // 60_000) * 60_000
+        get_minutes.return_value = [
+            {"time": first, "open": 100.0, "high": 106.0,
+             "low": 99.0, "close": 105.5, "volume": 10.0},
+            {"time": first + 60_000, "open": 105.5, "high": 111.0,
+             "low": 105.0, "close": 110.5, "volume": 10.0},
+        ]
+        performance = {"pending": [item], "closed": []}
+
+        scanner.update_signal_outcomes(performance)
+
+        self.assertEqual(performance["pending"], [])
+        self.assertEqual(performance["closed"][0]["result"], "TP2")
+        self.assertEqual(
+            [alert["id"].rsplit(":", 1)[-1] for alert in performance["notification_outbox"]],
+            ["TP1", "TP2"],
+        )
+
+    @patch.object(scanner, "get_candles_in_range")
+    def test_stop_and_tp_in_same_minute_are_marked_ambiguous(self, get_minutes):
+        item = self.make_item()
+        now_ms = int(scanner.time.time() * 1000)
+        minute_open = ((now_ms - 180_000) // 60_000) * 60_000
+        get_minutes.return_value = [{
+            "time": minute_open, "open": 100.0, "high": 106.0,
+            "low": 94.0, "close": 101.0, "volume": 10.0,
+        }]
+        performance = {"pending": [item], "closed": []}
+
+        scanner.update_signal_outcomes(performance)
+
+        self.assertEqual(performance["pending"], [])
+        self.assertEqual(performance["closed"][0]["result"],
+                         "AMBIGUOUS_SL_TP_SAME_1M_CANDLE")
+        self.assertEqual(performance["notification_outbox"][0]["id"].rsplit(":", 1)[-1],
+                         "AMBIGUOUS")
+
+
+
 class ShadowOutcomeClassificationTests(unittest.TestCase):
-    @patch.object(scanner, "get_candles")
-    def test_shadow_outcome_is_moved_to_shadow_history_not_live_history(self, get_candles):
+    @patch.object(scanner, "get_candles_in_range")
+    def test_shadow_outcome_is_moved_to_shadow_history_not_live_history(self, get_minutes):
         now = scanner.datetime.now(scanner.timezone.utc)
         created = now - timedelta(minutes=40)
-        candle_time = int((now - timedelta(minutes=20)).timestamp())
-        get_candles.return_value = [{
+        candle_time = (int(now.timestamp() * 1000) // 60_000 - 20) * 60_000
+        get_minutes.return_value = [{
             "time": candle_time, "open": 100.0, "high": 106.0,
             "low": 98.0, "close": 104.0, "volume": 1.0,
         }]
