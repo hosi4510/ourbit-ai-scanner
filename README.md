@@ -87,3 +87,12 @@ is still required before treating any new feature as validated.
 
 
 SHORT candidates continue to be analyzed with separate 15m trigger, higher-timeframe, VWAP, RSI, ADX and volume safeguards, but Telegram delivery is temporarily quarantined while they are evaluated in shadow mode. The live signal-path record is materially negative (86 scored SHORT outcomes, 11.63% win rate, average -0.8195R). LONG alerts remain enabled. SHORT can be restored automatically only after the stricter forward-shadow criteria above are met. Historical signal-path results are not verified account PnL.
+
+
+### AGT-style breakout entry quality safeguards (2026-12-24)
+
+- Trend quality and entry quality are calculated and reported separately. A strong directional trend can no longer hide a weak entry location.
+- A 15m resistance/support break without a successful retest receives an explicit entry-quality penalty; a failed/false break receives a larger penalty.
+- Relative volume below 0.90x and stretched RSI (LONG >=65 / SHORT <=35) are evaluated together. When they coincide with a breakout that has not retested, the combined entry score is reduced and the overall quality score is capped at 64 rather than hard-blocking the signal.
+- Weak breakout volume is graded in bands (<0.75x and <0.90x); strong volume (>=1.20x) can add entry-quality credit.
+- These are symmetric LONG/SHORT quality adjustments. They do not disable either direction and do not claim predictive certainty.
