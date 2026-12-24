@@ -1878,6 +1878,9 @@ def analyze(symbol, performance=None):
         score = min(score, 74)
     elif context_conflicts == 2:
         score = min(score, 82)
+    # Historical calibration must never lift a weak-entry ceiling.
+    if entry_assessment["weak_breakout_combo"] or entry_assessment["score"] <= 35:
+        score = min(score, 64)
     if calibrated:
         reasons.append(
             f"تعدیل تجربی امتیاز: {historical_adjustment:+.1f} بر اساس {calibration_samples} نتیجه مشابه؛ احتمال برد نیست"
