@@ -93,8 +93,8 @@
       "tp1_hit": true,
       "tp1_hit_time": 1798124400,
       "tp1_alerted": true,
-      "outcome_checked_through_ms": 1798153680000,
-      "outcome_last_checked_at": "2026-12-24T23:08:49.363694+00:00"
+      "outcome_checked_through_ms": 1798155900000,
+      "outcome_last_checked_at": "2026-12-24T23:45:31.429624+00:00"
     },
     {
       "symbol": "MEW_USDT",
@@ -185,8 +185,8 @@
         "short_points": 0
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798153680000,
-      "outcome_last_checked_at": "2026-12-24T23:08:49.605152+00:00"
+      "outcome_checked_through_ms": 1798155900000,
+      "outcome_last_checked_at": "2026-12-24T23:45:32.116051+00:00"
     },
     {
       "symbol": "EUL_USDT",
@@ -279,8 +279,8 @@
       "tp1_hit": true,
       "tp1_hit_time": 1798124400,
       "tp1_alerted": true,
-      "outcome_checked_through_ms": 1798153680000,
-      "outcome_last_checked_at": "2026-12-24T23:08:49.821554+00:00"
+      "outcome_checked_through_ms": 1798155900000,
+      "outcome_last_checked_at": "2026-12-24T23:45:32.465724+00:00"
     },
     {
       "symbol": "TRX_USDT",
@@ -375,8 +375,8 @@
         "short_points": 0
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798153680000,
-      "outcome_last_checked_at": "2026-12-24T23:08:50.052865+00:00"
+      "outcome_checked_through_ms": 1798155900000,
+      "outcome_last_checked_at": "2026-12-24T23:45:32.795526+00:00"
     },
     {
       "symbol": "BREV_USDT",
@@ -468,8 +468,8 @@
         "short_points": 0
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798153680000,
-      "outcome_last_checked_at": "2026-12-24T23:08:50.289013+00:00"
+      "outcome_checked_through_ms": 1798155900000,
+      "outcome_last_checked_at": "2026-12-24T23:45:33.149989+00:00"
     },
     {
       "symbol": "VET_USDT",
@@ -559,8 +559,8 @@
         "short_points": 0
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798153680000,
-      "outcome_last_checked_at": "2026-12-24T23:08:50.535840+00:00"
+      "outcome_checked_through_ms": 1798155900000,
+      "outcome_last_checked_at": "2026-12-24T23:45:33.479736+00:00"
     },
     {
       "symbol": "APR_USDT",
@@ -658,8 +658,8 @@
         "short_points": 0
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798153680000,
-      "outcome_last_checked_at": "2026-12-24T23:08:50.750193+00:00"
+      "outcome_checked_through_ms": 1798155900000,
+      "outcome_last_checked_at": "2026-12-24T23:45:33.800963+00:00"
     }
   ],
   "closed": [
