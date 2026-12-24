@@ -92,7 +92,9 @@
       },
       "tp1_hit": true,
       "tp1_hit_time": 1798124400,
-      "tp1_alerted": true
+      "tp1_alerted": true,
+      "outcome_checked_through_ms": 1798145160000,
+      "outcome_last_checked_at": "2026-12-24T20:46:39.432158+00:00"
     },
     {
       "symbol": "MEW_USDT",
@@ -182,7 +184,9 @@
         "long_points": 5,
         "short_points": 0
       },
-      "tp1_hit": false
+      "tp1_hit": false,
+      "outcome_checked_through_ms": 1798145160000,
+      "outcome_last_checked_at": "2026-12-24T20:46:39.658933+00:00"
     },
     {
       "symbol": "EUL_USDT",
@@ -274,7 +278,9 @@
       },
       "tp1_hit": true,
       "tp1_hit_time": 1798124400,
-      "tp1_alerted": true
+      "tp1_alerted": true,
+      "outcome_checked_through_ms": 1798145160000,
+      "outcome_last_checked_at": "2026-12-24T20:46:39.887863+00:00"
     },
     {
       "symbol": "TRX_USDT",
@@ -368,7 +374,9 @@
         "long_points": 4,
         "short_points": 0
       },
-      "tp1_hit": false
+      "tp1_hit": false,
+      "outcome_checked_through_ms": 1798145160000,
+      "outcome_last_checked_at": "2026-12-24T20:46:40.137238+00:00"
     }
   ],
   "closed": [
@@ -10771,5 +10779,6 @@
         "max_drawdown_r": 1.1067
       }
     }
-  }
+  },
+  "notification_log": []
 }
