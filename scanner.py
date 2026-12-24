@@ -2314,6 +2314,7 @@ def update_signal_outcomes(performance):
                             event_time_ms=minute_close_ms,
                         )
                         result = "TP2"
+                        result_event_time_ms = minute_close_ms
                         break
 
             if candles:
