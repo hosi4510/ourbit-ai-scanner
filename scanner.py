@@ -516,8 +516,17 @@ def support_resistance_analysis(candles, price, atr_value):
             if cross_index is None:
                 continue
             if kind == "R":
-                breakout = "شکست مقاومت با تثبیت کندلی"
                 break_level = level
+                # A breakout is not still valid if a later closed candle has
+                # decisively returned below the broken resistance. Keep this
+                # as a scored warning, not a hard rejection, so valid reversals
+                # and early continuation setups are not erased.
+                if recent[-1]["close"] < level - buffer:
+                    breakout = "شکست ناموفق مقاومت (بازگشت زیر سطح)"
+                    retest = "بازگشت به زیر سطح شکست"
+                    long_points = min(long_points, 0) - 8
+                    continue
+                breakout = "شکست مقاومت با تثبیت کندلی"
                 long_points = max(long_points, 8)
                 for candle in recent[cross_index+1:]:
                     if candle["low"] <= level + buffer and candle["close"] > level:
@@ -525,13 +534,19 @@ def support_resistance_analysis(candles, price, atr_value):
                         long_points = max(long_points, 12)
                         break
             else:
-                breakout = "شکست حمایت با تثبیت کندلی"
                 break_level = level
+                if recent[-1]["close"] > level + buffer:
+                    breakout = "شکست ناموفق حمایت (بازگشت بالای سطح)"
+                    retest = "بازگشت به بالای سطح شکست"
+                    short_points = min(short_points, 0) - 8
+                    continue
+                breakout = "شکست حمایت با تثبیت کندلی"
                 short_points = max(short_points, 8)
                 for candle in recent[cross_index+1:]:
                     if candle["high"] >= level - buffer and candle["close"] < level:
                         retest = "پولبک موفق به حمایت شکسته‌شده"
                         short_points = max(short_points, 12)
+                        break
                         break
     if breakout == "بدون شکست معتبر":
         # Wick-only penetration followed by a close back inside the old range is a failed break.
@@ -1153,6 +1168,54 @@ def apply_side_specific_quality_adjustments(score, side, structure, regime, sr_1
     return max(0, min(100, int(round(score)))), reasons
 
 
+def breakout_candle_quality(candle, side, sr_data, atr_value, relative_volume=None):
+    """Score the quality of the latest closed breakout candle without requiring a retest.
+
+    Weak closes, rejection wicks, and closes barely beyond the broken level are
+    warnings. A successful retest remains a separate positive confirmation.
+    """
+    breakout = str((sr_data or {}).get("breakout", ""))
+    level = number((sr_data or {}).get("break_level"), 0.0)
+    expected_word = "مقاومت" if side == "LONG" else "حمایت"
+    if expected_word not in breakout or "ناموفق" in breakout or level <= 0 or atr_value <= 0:
+        return 0, None
+
+    candle_range = max(number(candle.get("high")) - number(candle.get("low")), 1e-12)
+    if side == "LONG":
+        close_strength = (number(candle.get("close")) - number(candle.get("low"))) / candle_range
+        rejection_wick = (number(candle.get("high")) - max(
+            number(candle.get("open")), number(candle.get("close"))
+        )) / candle_range
+        clearance_atr = (number(candle.get("close")) - level) / atr_value
+    else:
+        close_strength = (number(candle.get("high")) - number(candle.get("close"))) / candle_range
+        rejection_wick = (min(number(candle.get("open")), number(candle.get("close")))
+                          - number(candle.get("low"))) / candle_range
+        clearance_atr = (level - number(candle.get("close"))) / atr_value
+
+    weak_close = close_strength < 0.52
+    rejected_wick = rejection_wick >= 0.42
+    marginal_clearance = clearance_atr < 0.05
+    if weak_close or rejected_wick or marginal_clearance:
+        penalty = -4
+        details = []
+        if weak_close:
+            details.append("بسته‌شدن ضعیف کندل شکست")
+        if rejected_wick:
+            details.append("سایه برگشتی بلند")
+        if marginal_clearance:
+            details.append("فاصله ناچیز تثبیت از سطح شکست")
+        if "پولبک موفق" not in str((sr_data or {}).get("retest", "")):
+            penalty -= 2
+            details.append("بدون پولبک تأییدشده")
+        return penalty, "کیفیت ضعیف کندل شکست: " + "؛ ".join(details)
+
+    strong_close = close_strength >= 0.70 and rejection_wick <= 0.25 and clearance_atr >= 0.12
+    if strong_close and number(relative_volume, 0.0) >= 1.20:
+        return 2, "کندل شکست با بسته‌شدن قوی، سایه مخالف کوتاه و حجم مناسب"
+    return 0, None
+
+
 def analyze(symbol, performance=None):
     # Multi-timeframe trend + conservative 15m breakout confirmation.
     h4 = get_candles(symbol, "Hour4", 220)
@@ -1467,6 +1530,12 @@ def analyze(symbol, performance=None):
     if advanced_context["order_block_proxy"]["direction"] != "none":
         reasons.append("ناحیه کندلی شبیه Order Block (صرفاً proxy): " + advanced_context["order_block_proxy"]["direction"])
     volume_context = advanced_context["volume"]
+    breakout_quality_points, breakout_quality_reason = breakout_candle_quality(
+        current, side, sr_15m, current_atr, volume_context.get("relative_volume")
+    )
+    score += breakout_quality_points
+    if breakout_quality_reason:
+        reasons.append(breakout_quality_reason)
     if volume_context["relative_volume"] is not None:
         reasons.append(f"حجم نسبی: {volume_context['relative_volume']:.2f}x؛ OBV: {volume_context['obv_trend']}؛ CMF: {volume_context['cmf']}")
     # VWAP and candle rejection are directional evidence, not neutral metadata.
@@ -1513,10 +1582,11 @@ def analyze(symbol, performance=None):
             elif timeframe == "15m":
                 score -= 8
                 reasons.append("شکست 15m بدون پولبک؛ جریمه تقویت‌شده برای ریسک شکست ناموفق")
-        elif "شکست جعلی" in sr_data["breakout"]:
-            fake_break_penalty = {"15m": 5, "1h": 5, "4h": 6}[timeframe]
+        elif ("شکست جعلی" in sr_data["breakout"]
+              or "شکست ناموفق" in sr_data["breakout"]):
+            fake_break_penalty = {"15m": 7, "1h": 6, "4h": 7}[timeframe]
             score -= fake_break_penalty
-            reasons.append(f"هشدار شکست جعلی در {timeframe}: {sr_data['breakout']}")
+            reasons.append(f"هشدار شکست ناموفق/جعلی در {timeframe}: {sr_data['breakout']}")
     score += sr_points
     dow_points, dow_reasons = dow_score(side, dow_15m, dow_1h, dow_4h)
     score += dow_points
