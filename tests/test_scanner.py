@@ -651,12 +651,12 @@ class MinuteOutcomeTrackingTests(unittest.TestCase):
 
 
 class ShadowOutcomeClassificationTests(unittest.TestCase):
-    @patch.object(scanner, "get_candles")
-    def test_shadow_outcome_is_moved_to_shadow_history_not_live_history(self, get_candles):
+    @patch.object(scanner, "get_candles_in_range")
+    def test_shadow_outcome_is_moved_to_shadow_history_not_live_history(self, get_minutes):
         now = scanner.datetime.now(scanner.timezone.utc)
         created = now - timedelta(minutes=40)
-        candle_time = int((now - timedelta(minutes=20)).timestamp())
-        get_candles.return_value = [{
+        candle_time = (int(now.timestamp() * 1000) // 60_000 - 20) * 60_000
+        get_minutes.return_value = [{
             "time": candle_time, "open": 100.0, "high": 106.0,
             "low": 98.0, "close": 104.0, "volume": 1.0,
         }]
