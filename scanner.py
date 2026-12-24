@@ -2116,6 +2116,12 @@ def load_performance():
     data.setdefault("closed", [])
     data.setdefault("shadow_pending", [])
     data.setdefault("shadow_closed", [])
+    data.setdefault("notification_outbox", [])
+    data.setdefault("notification_log", [])
+    if not isinstance(data["notification_outbox"], list):
+        data["notification_outbox"] = []
+    if not isinstance(data["notification_log"], list):
+        data["notification_log"] = []
     if not isinstance(data["pending"], list):
         data["pending"] = []
     if not isinstance(data["closed"], list):
@@ -2218,33 +2224,35 @@ def resolve_same_15m_candle(item, candle, performance):
 
 
 def update_signal_outcomes(performance):
-    """Track forward outcomes and queue Telegram alerts for reliable retry."""
+    """Track outcomes from closed 1m candles instead of waiting for 15m candles."""
     still_pending = []
     newly_closed = []
     performance.setdefault("notification_outbox", [])
+    performance.setdefault("notification_log", [])
 
     for item in performance["pending"]:
         try:
-            candles = get_candles(item["symbol"], "Min15", 100)
-            now_ms = int(time.time() * 1000)
-            # Evaluate only candles that begin at or after the signal was created.
-            # candle_time is the setup candle timestamp, not the actual alert/entry time.
-            # Using it as the tracking boundary can count price movement that happened
-            # before the Telegram alert existed, creating false TP/SL outcomes.
             created = datetime.fromisoformat(item["created_at"].replace("Z", "+00:00"))
-            signal_created_ms = int(created.timestamp() * 1000)
-            later = []
-            for candle in candles:
-                candle_time = int(candle["time"])
-                candle_time_ms = candle_time if candle_time > 100_000_000_000 else candle_time * 1000
-                candle_end_ms = candle_time_ms + 15 * 60_000
-                # Skip the in-progress candle containing the alert time. Only use
-                # a fully closed 15m candle whose open is not earlier than the alert.
-                if candle_time_ms >= signal_created_ms and candle_end_ms <= now_ms:
-                    later.append(candle)
-            result = None
+            if created.tzinfo is None:
+                created = created.replace(tzinfo=timezone.utc)
+            created_ms = int(created.timestamp() * 1000)
+            now_ms = int(time.time() * 1000)
 
-            for candle in later:
+            # Start at the first full minute after signal creation to avoid
+            # counting price movement that may have happened before the alert.
+            first_full_minute_ms = ((created_ms + 59_999) // 60_000) * 60_000
+            checked_through_ms = int(number(item.get("outcome_checked_through_ms", 0)))
+            start_ms = max(first_full_minute_ms, checked_through_ms)
+            candles = []
+            if start_ms < now_ms - 60_000:
+                candles = get_candles_in_range(
+                    item["symbol"], "Min1", start_ms, now_ms
+                )
+
+            result = None
+            for candle in candles:
+                minute_open_ms = int(candle["time"])
+                minute_close_ms = minute_open_ms + 60_000
                 if item["side"] == "LONG":
                     stop_hit = candle["low"] <= item["stop"]
                     tp1_hit = candle["high"] >= item["tp1"]
@@ -2254,47 +2262,39 @@ def update_signal_outcomes(performance):
                     tp1_hit = candle["low"] <= item["tp1"]
                     tp2_hit = candle["low"] <= item["tp2"]
 
+                # OHLC cannot establish the order when stop and target occur
+                # inside the same 1m candle. Keep that outcome explicitly ambiguous.
                 if not item.get("tp1_hit", False):
                     if stop_hit and (tp1_hit or tp2_hit):
-                        try:
-                            result = resolve_same_15m_candle(item, candle, performance)
-                        except Exception as exc:
-                            logging.warning("1m ambiguity resolution failed for %s: %s", item["symbol"], exc)
-                            result = None
-                        if result is None:
-                            result = "AMBIGUOUS_SL_TP_SAME_CANDLE"
+                        result = "AMBIGUOUS_SL_TP_SAME_1M_CANDLE"
                         break
                     if stop_hit:
                         result = "SL"
                         break
-                    if tp1_hit:
+                    if tp1_hit or tp2_hit:
                         enqueue_outcome_alert(
                             performance, item, "TP1",
                             f"✅ هدف اول فعال شد | {item['symbol']} #{item['side']}\n"
                             f"ورود مرجع: {item['entry']:.8g} | TP1: {item['tp1']:.8g}\n"
-                            "این پیام بر اساس کندل ۱۵ دقیقه‌ای است؛ زمان دقیق برخورد مشخص نیست."
+                            "بر اساس کندل یک‌دقیقه‌ای بسته‌شده تأیید شد.",
+                            event_time_ms=minute_close_ms,
                         )
                         item["tp1_hit"] = True
-                        item["tp1_hit_time"] = candle["time"]
+                        item["tp1_hit_time"] = minute_close_ms
                         item["tp1_alerted"] = True
                     if tp2_hit:
                         enqueue_outcome_alert(
                             performance, item, "TP2",
                             f"🎯 هدف دوم فعال شد | {item['symbol']} #{item['side']}\n"
                             f"TP2: {item['tp2']:.8g} | ورود مرجع: {item['entry']:.8g}\n"
-                            "این پیام بر اساس کندل ۱۵ دقیقه‌ای است؛ زمان دقیق برخورد مشخص نیست."
+                            "بر اساس کندل یک‌دقیقه‌ای بسته‌شده تأیید شد.",
+                            event_time_ms=minute_close_ms,
                         )
                         result = "TP2"
                         break
                 else:
                     if stop_hit and tp2_hit:
-                        try:
-                            result = resolve_same_15m_candle(item, candle, performance)
-                        except Exception as exc:
-                            logging.warning("1m TP2 ambiguity resolution failed for %s: %s", item["symbol"], exc)
-                            result = None
-                        if result is None:
-                            result = "TP1_THEN_AMBIGUOUS_SL_TP2_SAME_CANDLE"
+                        result = "AMBIGUOUS_SL_TP2_SAME_1M_CANDLE"
                         break
                     if stop_hit:
                         result = "TP1_THEN_SL"
@@ -2304,13 +2304,21 @@ def update_signal_outcomes(performance):
                             performance, item, "TP2",
                             f"🎯 هدف دوم فعال شد | {item['symbol']} #{item['side']}\n"
                             f"TP2: {item['tp2']:.8g} | ورود مرجع: {item['entry']:.8g}\n"
-                            "این پیام بر اساس کندل ۱۵ دقیقه‌ای است؛ زمان دقیق برخورد مشخص نیست."
+                            "بر اساس کندل یک‌دقیقه‌ای بسته‌شده تأیید شد.",
+                            event_time_ms=minute_close_ms,
                         )
                         result = "TP2"
                         break
 
-            created = datetime.fromisoformat(item["created_at"].replace("Z", "+00:00"))
-            if result is None and (datetime.now(timezone.utc) - created).total_seconds() >= 96 * 15 * 60:
+            if candles:
+                # The cursor is the end of the last fully processed minute.
+                # This prevents duplicate API work while ensuring no closed
+                # minute is skipped between scheduled workflow runs.
+                item["outcome_checked_through_ms"] = int(candles[-1]["time"]) + 60_000
+                item["outcome_last_checked_at"] = datetime.now(timezone.utc).isoformat()
+
+            created_age_seconds = (datetime.now(timezone.utc) - created).total_seconds()
+            if result is None and created_age_seconds >= 96 * 15 * 60:
                 result = "TP1_ONLY_EXPIRED" if item.get("tp1_hit") else "EXPIRED"
 
             if result:
@@ -2320,13 +2328,18 @@ def update_signal_outcomes(performance):
                         f"🛑 حد ضرر فعال شد | {item['symbol']} #{item['side']}\n"
                         f"ورود مرجع: {item['entry']:.8g} | حد ضرر: {item['stop']:.8g}\n"
                         + ("توجه: هدف اول قبلاً ثبت شده بود.\n" if item.get("tp1_hit") else "")
-                        + "این پیام بر اساس کندل ۱۵ دقیقه‌ای است؛ زمان دقیق برخورد مشخص نیست."
+                        + "بر اساس کندل یک‌دقیقه‌ای بسته‌شده تأیید شد.",
+                        event_time_ms=(int(candles[-1]["time"]) + 60_000) if candles else None,
                     )
-                elif result in ("AMBIGUOUS_SL_TP_SAME_CANDLE", "TP1_THEN_AMBIGUOUS_SL_TP2_SAME_CANDLE", "AMBIGUOUS_SL_TP_SAME_1M_CANDLE", "AMBIGUOUS_SL_TP2_SAME_1M_CANDLE"):
+                elif result in (
+                    "AMBIGUOUS_SL_TP_SAME_1M_CANDLE",
+                    "AMBIGUOUS_SL_TP2_SAME_1M_CANDLE",
+                ):
                     enqueue_outcome_alert(
                         performance, item, "AMBIGUOUS",
                         f"⚠️ نتیجه مبهم | {item['symbol']} #{item['side']}\n"
-                        "در یک کندل ۱۵ دقیقه‌ای هم حد سود و هم حد ضرر لمس شده‌اند؛ ترتیب برخورد قابل تشخیص نیست."
+                        "در یک کندل یک‌دقیقه‌ای هم حد سود و هم حد ضرر لمس شده‌اند؛ ترتیب برخورد قابل تشخیص نیست.",
+                        event_time_ms=(int(candles[-1]["time"]) + 60_000) if candles else None,
                     )
                 closed_item = dict(item)
                 closed_item["result"] = result
@@ -2417,34 +2430,73 @@ def track_shadow_outcomes(performance):
                      len(shadow_new), len(performance["shadow_closed"]))
 
 
-def enqueue_outcome_alert(performance, item, alert_type, message):
-    """Persist live outcome alerts; shadow outcomes are deliberately silent."""
+def enqueue_outcome_alert(performance, item, alert_type, message, event_time_ms=None):
+    """Persist live outcome alerts with event, detection and delivery timestamps."""
     if item.get("tracking_type") == "shadow":
         logging.info("Shadow outcome recorded without Telegram alert: %s %s", item.get("symbol"), alert_type)
         return
     alert_id = f"{item['symbol']}:{item['side']}:{item['candle_time']}:{alert_type}"
     outbox = performance.setdefault("notification_outbox", [])
-    if any(alert.get("id") == alert_id for alert in outbox):
+    sent_log = performance.setdefault("notification_log", [])
+    if (any(alert.get("id") == alert_id for alert in outbox)
+            or any(alert.get("id") == alert_id for alert in sent_log)):
         return
+    detected_at = datetime.now(timezone.utc)
+    event_closed_at = (
+        datetime.fromtimestamp(event_time_ms / 1000, tz=timezone.utc).isoformat()
+        if event_time_ms else None
+    )
     outbox.append({
         "id": alert_id,
         "text": message,
         "attempts": 0,
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "event_candle_closed_at": event_closed_at,
+        "detected_at": detected_at.isoformat(),
+        "queued_at": detected_at.isoformat(),
     })
-    logging.info("Outcome alert queued: %s", alert_id)
+    logging.info("Outcome alert queued: %s (event_candle_closed_at=%s detected_at=%s)",
+                 alert_id, event_closed_at, detected_at.isoformat())
 
 
 def flush_telegram_outbox(performance):
-    """Deliver queued outcome alerts; retain failures for retry on the next scheduled run."""
+    """Deliver queued alerts and retain a bounded audit trail of delivery latency."""
     outbox = performance.setdefault("notification_outbox", [])
+    sent_log = performance.setdefault("notification_log", [])
     remaining = []
     for alert in outbox:
         try:
+            send_started_at = datetime.now(timezone.utc)
             result = send_telegram(alert["text"], alert_id=alert["id"])
+            sent_at = datetime.now(timezone.utc)
+            event_at = alert.get("event_candle_closed_at")
+            detected_at = alert.get("detected_at")
+            detection_delay = None
+            delivery_delay = None
+            try:
+                if event_at and detected_at:
+                    detection_delay = round((
+                        datetime.fromisoformat(detected_at) -
+                        datetime.fromisoformat(event_at)
+                    ).total_seconds(), 2)
+                if detected_at:
+                    delivery_delay = round((
+                        sent_at - datetime.fromisoformat(detected_at)
+                    ).total_seconds(), 2)
+            except (TypeError, ValueError):
+                pass
+            sent_log.append({
+                "id": alert["id"],
+                "event_candle_closed_at": event_at,
+                "detected_at": detected_at,
+                "send_started_at": send_started_at.isoformat(),
+                "sent_at": sent_at.isoformat(),
+                "detection_delay_seconds": detection_delay,
+                "delivery_delay_seconds": delivery_delay,
+                "telegram_message_id": result.get("message_id"),
+            })
             logging.info(
-                "Outcome alert delivered: %s (telegram_message_id=%s)",
-                alert["id"], result.get("message_id")
+                "Outcome alert delivered: %s (telegram_message_id=%s detection_delay_s=%s delivery_delay_s=%s)",
+                alert["id"], result.get("message_id"), detection_delay, delivery_delay
             )
         except Exception as exc:
             alert["attempts"] = int(alert.get("attempts", 0)) + 1
@@ -2456,6 +2508,7 @@ def flush_telegram_outbox(performance):
                 alert.get("id", "unknown"), alert["attempts"], exc
             )
     performance["notification_outbox"] = remaining
+    performance["notification_log"] = sent_log[-500:]
     logging.info("Outcome notification outbox: delivered=%d remaining=%d",
                  len(outbox) - len(remaining), len(remaining))
 
