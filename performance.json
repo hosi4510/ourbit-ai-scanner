@@ -93,8 +93,8 @@
       "tp1_hit": true,
       "tp1_hit_time": 1798124400,
       "tp1_alerted": true,
-      "outcome_checked_through_ms": 1798146540000,
-      "outcome_last_checked_at": "2026-12-24T21:09:47.479232+00:00"
+      "outcome_checked_through_ms": 1798148820000,
+      "outcome_last_checked_at": "2026-12-24T21:47:27.264934+00:00"
     },
     {
       "symbol": "MEW_USDT",
@@ -185,8 +185,8 @@
         "short_points": 0
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798146540000,
-      "outcome_last_checked_at": "2026-12-24T21:09:47.721613+00:00"
+      "outcome_checked_through_ms": 1798148820000,
+      "outcome_last_checked_at": "2026-12-24T21:47:27.591914+00:00"
     },
     {
       "symbol": "EUL_USDT",
@@ -279,8 +279,8 @@
       "tp1_hit": true,
       "tp1_hit_time": 1798124400,
       "tp1_alerted": true,
-      "outcome_checked_through_ms": 1798146540000,
-      "outcome_last_checked_at": "2026-12-24T21:09:47.972819+00:00"
+      "outcome_checked_through_ms": 1798148820000,
+      "outcome_last_checked_at": "2026-12-24T21:47:27.823849+00:00"
     },
     {
       "symbol": "TRX_USDT",
@@ -375,8 +375,8 @@
         "short_points": 0
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798146540000,
-      "outcome_last_checked_at": "2026-12-24T21:09:48.216813+00:00"
+      "outcome_checked_through_ms": 1798148820000,
+      "outcome_last_checked_at": "2026-12-24T21:47:28.229953+00:00"
     },
     {
       "symbol": "BREV_USDT",
@@ -467,7 +467,9 @@
         "long_points": 2,
         "short_points": 0
       },
-      "tp1_hit": false
+      "tp1_hit": false,
+      "outcome_checked_through_ms": 1798148820000,
+      "outcome_last_checked_at": "2026-12-24T21:47:28.459970+00:00"
     },
     {
       "symbol": "VET_USDT",
@@ -556,7 +558,9 @@
         "long_points": 4,
         "short_points": 0
       },
-      "tp1_hit": false
+      "tp1_hit": false,
+      "outcome_checked_through_ms": 1798148820000,
+      "outcome_last_checked_at": "2026-12-24T21:47:28.694688+00:00"
     }
   ],
   "closed": [
