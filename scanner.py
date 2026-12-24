@@ -1216,6 +1216,121 @@ def breakout_candle_quality(candle, side, sr_data, atr_value, relative_volume=No
     return 0, None
 
 
+
+def trend_quality_score(side, structure, dow_15m, dow_1h, dow_4h, adx_value, regime):
+    """Separate directional trend strength from the quality/timing of the entry."""
+    aligned = "صعودی" if side == "LONG" else "نزولی"
+    opposing = "نزولی" if side == "LONG" else "صعودی"
+    score = 50
+    for trend, weight in ((dow_15m, 12), (dow_1h, 10), (dow_4h, 8)):
+        if str(trend).startswith(aligned):
+            score += weight
+        elif str(trend).startswith(opposing):
+            score -= weight
+    aligned_structure = (
+        (side == "LONG" and structure == "سقف و کف بالاتر")
+        or (side == "SHORT" and structure == "سقف و کف پایین‌تر")
+    )
+    opposed_structure = (
+        (side == "LONG" and structure == "سقف و کف پایین‌تر")
+        or (side == "SHORT" and structure == "سقف و کف بالاتر")
+    )
+    if aligned_structure:
+        score += 10
+    elif opposed_structure:
+        score -= 10
+    if math.isfinite(number(adx_value, float("nan"))):
+        if number(adx_value) >= 25:
+            score += 7
+        elif number(adx_value) < 15:
+            score -= 4
+    if regime == "trending":
+        score += 5
+    elif regime == "ranging":
+        score -= 3
+    elif regime == "transition":
+        score -= 2
+    return max(0, min(100, int(round(score))))
+
+
+def entry_quality_assessment(side, breakout, retest, relative_volume,
+                             rsi_value, close_strength, rejection_wick):
+    """Score entry timing independently; soft warnings do not suppress a setup."""
+    score = 60
+    reasons = []
+    breakout = str(breakout or "")
+    retest = str(retest or "")
+    expected = "مقاومت" if side == "LONG" else "حمایت"
+    aligned_break = expected in breakout
+    confirmed_retest = aligned_break and "پولبک موفق" in retest
+    failed_break = aligned_break and ("ناموفق" in breakout or "شکست جعلی" in breakout)
+
+    if failed_break:
+        score -= 22
+        reasons.append("شکست ناموفق/جعلی؛ کیفیت نقطه ورود به‌شدت کاهش یافت")
+    elif aligned_break and confirmed_retest:
+        score += 10
+        reasons.append("پولبک موفق؛ تأیید مثبت کیفیت نقطه ورود")
+    elif aligned_break:
+        score -= 12
+        reasons.append("شکست 15m بدون پولبک؛ ورود زودهنگام و پرریسک‌تر")
+
+    volume = number(relative_volume, float("nan"))
+    if math.isfinite(volume):
+        if volume < 0.75:
+            score -= 12
+            reasons.append(f"حجم شکست بسیار ضعیف ({volume:.2f}x)")
+        elif volume < 0.90:
+            score -= 7
+            reasons.append(f"حجم شکست کمتر از میانگین ({volume:.2f}x)")
+        elif volume >= 1.20:
+            score += 6
+            reasons.append("حجم مناسب برای تأیید حرکت")
+
+    rsi_num = number(rsi_value, float("nan"))
+    stretched = False
+    if math.isfinite(rsi_num):
+        if side == "LONG" and rsi_num >= 70:
+            score -= 10
+            stretched = True
+            reasons.append(f"RSI بالا ({rsi_num:.1f})؛ خطر تعقیب حرکت")
+        elif side == "LONG" and rsi_num >= 65:
+            score -= 6
+            stretched = True
+            reasons.append(f"RSI نزدیک اشباع خرید ({rsi_num:.1f})")
+        elif side == "SHORT" and rsi_num <= 30:
+            score -= 10
+            stretched = True
+            reasons.append(f"RSI پایین ({rsi_num:.1f})؛ خطر تعقیب ریزش")
+        elif side == "SHORT" and rsi_num <= 35:
+            score -= 6
+            stretched = True
+            reasons.append(f"RSI نزدیک اشباع فروش ({rsi_num:.1f})")
+
+    if number(close_strength, 1.0) < 0.52:
+        score -= 5
+        reasons.append("بسته‌شدن کندل در موقعیت ضعیف دامنه")
+    if number(rejection_wick, 0.0) >= 0.42:
+        score -= 5
+        reasons.append("سایه برگشتی بلند در کندل محرک")
+
+    weak_breakout_combo = (
+        aligned_break and not confirmed_retest and math.isfinite(volume)
+        and volume < 0.90 and stretched
+    )
+    score_adjustment = 0
+    if weak_breakout_combo:
+        score -= 8
+        score_adjustment = -6
+        reasons.append("ترکیب شکست بدون پولبک، حجم ضعیف و RSI کشیده؛ سقف امتیاز کل 64")
+
+    return {
+        "score": max(0, min(100, int(round(score)))),
+        "reasons": reasons,
+        "weak_breakout_combo": weak_breakout_combo,
+        "score_adjustment": score_adjustment,
+    }
+
 def analyze(symbol, performance=None):
     # Multi-timeframe trend + conservative 15m breakout confirmation.
     h4 = get_candles(symbol, "Hour4", 220)
@@ -1691,6 +1806,20 @@ def analyze(symbol, performance=None):
         score -= 4
         reasons.append("مانع بعدی نزدیک است؛ هدف دوم پیش از آن و با فاصله محدود تعیین شد")
 
+    entry_assessment = entry_quality_assessment(
+        side, sr_15m.get("breakout"), sr_15m.get("retest"),
+        volume_context.get("relative_volume"), current_rsi,
+        bullish_close_strength if side == "LONG" else bearish_close_strength,
+        ((current["high"] - max(current["open"], current["close"])) / max(current["high"] - current["low"], 1e-12))
+        if side == "LONG" else
+        ((min(current["open"], current["close"]) - current["low"]) / max(current["high"] - current["low"], 1e-12))
+    )
+    trend_quality = trend_quality_score(
+        side, structure, dow_15m, dow_1h, dow_4h, current_adx, regime
+    )
+    reasons.extend(entry_assessment["reasons"])
+    score += entry_assessment["score_adjustment"]
+
     # Explicitly price in opposing FVG, transition regime, weak volume and
     # failed higher-timeframe breaks. These are soft penalties, not hard gates.
     score, context_reasons, context_conflicts = apply_context_quality_adjustments(
@@ -1713,6 +1842,9 @@ def analyze(symbol, performance=None):
     if structure_opposed:
         score = min(score, 64)
         reasons.append("سقف امتیاز 64 اعمال شد: ساختار 15m با جهت سیگنال متناقض است")
+    if entry_assessment["weak_breakout_combo"] or entry_assessment["score"] <= 35:
+        score = min(score, 64)
+        reasons.append("کیفیت نقطه ورود ضعیف است؛ امتیاز کل حداکثر 64 شد")
 
     missing_flow_data = sum(
         value is None for value in (
@@ -1774,6 +1906,7 @@ def analyze(symbol, performance=None):
         "btc_bias": btc_bias, "atr_pct": atr_pct, "entry_drift_atr": entry_drift_atr,
         "advanced_context": advanced_context,
         "quality_score": score, "raw_quality_score": raw_quality_score,
+        "trend_quality": trend_quality, "entry_quality": entry_assessment["score"],
         "context_conflicts": context_conflicts,
         "historical_score_adjustment": historical_adjustment,
         "calibration_samples": calibration_samples, "reasons": reasons,
@@ -2358,6 +2491,7 @@ def format_signal(signal):
         f"ریسک هدف: {signal['risk_budget']:.2f} USDT | زیان با هزینه تخمینی: {signal['estimated_total_loss']:.2f} USDT\n"
         f"حد امن تخمینی اهرم: {signal['safe_max_leverage_est']}x\n"
         f"امتیاز کیفیت (شاخص داخلی، نه احتمال برد): {signal['quality_score']}/100\n"
+        f"کیفیت روند: {signal.get('trend_quality', 'ناموجود')}/100 | کیفیت نقطه ورود: {signal.get('entry_quality', 'ناموجود')}/100\n"
         f"ساختار بازار: {signal['structure']} | ADX: {signal['adx']:.1f}\n"
         f"داو تئوری: 15m {signal['dow_15m']} | 1h {signal['dow_1h']} | 4h {signal['dow_4h']}\n"
         f"حمایت/مقاومت 15m: {signal['sr_15m']['support'] if signal['sr_15m']['support'] is not None else 'نامشخص'} / {signal['sr_15m']['resistance'] if signal['sr_15m']['resistance'] is not None else 'نامشخص'}\n"
