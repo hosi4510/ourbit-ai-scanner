@@ -2250,6 +2250,7 @@ def update_signal_outcomes(performance):
                 )
 
             result = None
+            result_event_time_ms = None
             for candle in candles:
                 minute_open_ms = int(candle["time"])
                 minute_close_ms = minute_open_ms + 60_000
@@ -2267,9 +2268,11 @@ def update_signal_outcomes(performance):
                 if not item.get("tp1_hit", False):
                     if stop_hit and (tp1_hit or tp2_hit):
                         result = "AMBIGUOUS_SL_TP_SAME_1M_CANDLE"
+                        result_event_time_ms = minute_close_ms
                         break
                     if stop_hit:
                         result = "SL"
+                        result_event_time_ms = minute_close_ms
                         break
                     if tp1_hit or tp2_hit:
                         enqueue_outcome_alert(
@@ -2291,13 +2294,16 @@ def update_signal_outcomes(performance):
                             event_time_ms=minute_close_ms,
                         )
                         result = "TP2"
+                        result_event_time_ms = minute_close_ms
                         break
                 else:
                     if stop_hit and tp2_hit:
                         result = "AMBIGUOUS_SL_TP2_SAME_1M_CANDLE"
+                        result_event_time_ms = minute_close_ms
                         break
                     if stop_hit:
                         result = "TP1_THEN_SL"
+                        result_event_time_ms = minute_close_ms
                         break
                     if tp2_hit:
                         enqueue_outcome_alert(
@@ -2329,7 +2335,7 @@ def update_signal_outcomes(performance):
                         f"ورود مرجع: {item['entry']:.8g} | حد ضرر: {item['stop']:.8g}\n"
                         + ("توجه: هدف اول قبلاً ثبت شده بود.\n" if item.get("tp1_hit") else "")
                         + "بر اساس کندل یک‌دقیقه‌ای بسته‌شده تأیید شد.",
-                        event_time_ms=(int(candles[-1]["time"]) + 60_000) if candles else None,
+                        event_time_ms=result_event_time_ms,
                     )
                 elif result in (
                     "AMBIGUOUS_SL_TP_SAME_1M_CANDLE",
@@ -2339,7 +2345,7 @@ def update_signal_outcomes(performance):
                         performance, item, "AMBIGUOUS",
                         f"⚠️ نتیجه مبهم | {item['symbol']} #{item['side']}\n"
                         "در یک کندل یک‌دقیقه‌ای هم حد سود و هم حد ضرر لمس شده‌اند؛ ترتیب برخورد قابل تشخیص نیست.",
-                        event_time_ms=(int(candles[-1]["time"]) + 60_000) if candles else None,
+                        event_time_ms=result_event_time_ms,
                     )
                 closed_item = dict(item)
                 closed_item["result"] = result
