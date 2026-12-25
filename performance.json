@@ -88,8 +88,8 @@
         "short_points": 0
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798226880000,
-      "outcome_last_checked_at": "2026-12-25T19:28:09.405577+00:00"
+      "outcome_checked_through_ms": 1798228620000,
+      "outcome_last_checked_at": "2026-12-25T19:57:12.941467+00:00"
     },
     {
       "symbol": "BAND_USDT",
@@ -184,8 +184,8 @@
         "short_points": 0
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798226880000,
-      "outcome_last_checked_at": "2026-12-25T19:28:09.693522+00:00"
+      "outcome_checked_through_ms": 1798228620000,
+      "outcome_last_checked_at": "2026-12-25T19:57:13.274891+00:00"
     }
   ],
   "closed": [
@@ -12014,5 +12014,23 @@
       "delivery_delay_seconds": 0.46,
       "telegram_message_id": 632
     }
-  ]
+  ],
+  "research_analytics": {
+    "schema": "ourbit_research_outcomes_v1",
+    "minimum_sample_for_interpretation": 20,
+    "by_side": {
+      "LONG": {
+        "regime": {},
+        "trend_alignment": {},
+        "breakout_15m": {},
+        "relative_volume_bucket": {}
+      },
+      "SHORT": {
+        "regime": {},
+        "trend_alignment": {},
+        "breakout_15m": {},
+        "relative_volume_bucket": {}
+      }
+    }
+  }
 }
