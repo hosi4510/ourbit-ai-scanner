@@ -1,6 +1,6 @@
 import unittest
 
-from scanner import build_research_feature_snapshot
+from scanner import build_research_feature_snapshot, build_research_feature_analytics
 
 
 class ResearchFeatureSnapshotTests(unittest.TestCase):
@@ -66,6 +66,42 @@ class ResearchFeatureSnapshotTests(unittest.TestCase):
         self.assertIsNone(result["volume_participation"]["relative_volume"])
         self.assertEqual(result["ohlcv_pattern_proxies"]["fvg_direction"], "unknown")
         self.assertEqual(result["price_structure"]["breakout_states"]["15m"], "none_or_unaligned")
+
+
+
+class ResearchFeatureAnalyticsTests(unittest.TestCase):
+    def test_outcomes_are_stratified_by_side_and_features(self):
+        def record(side, result, regime, aligned, breakout, relative_volume):
+            return {
+                "side": side,
+                "estimated_r": result,
+                "research_features": {
+                    "schema": "ourbit_research_features_v1",
+                    "regime": regime,
+                    "trend": {"aligned_timeframes": aligned},
+                    "price_structure": {"breakout_states": {"15m": breakout}},
+                    "volume_participation": {"relative_volume": relative_volume},
+                },
+            }
+
+        records = [
+            record("LONG", 1.0, "trending", 3, "break_retest", 1.8),
+            record("LONG", -1.0, "trending", 3, "break_retest", 1.8),
+            record("SHORT", 0.5, "ranging", 1, "initial_break", 0.8),
+        ]
+        result = build_research_feature_analytics(records, min_reliable_samples=2)
+
+        long_group = result["by_side"]["LONG"]["regime"]["trending"]
+        self.assertEqual(long_group["sample_count"], 2)
+        self.assertEqual(long_group["win_rate_pct"], 50.0)
+        self.assertTrue(long_group["reliable_sample"])
+        self.assertNotIn("trending", result["by_side"]["SHORT"]["regime"])
+        self.assertEqual(
+            result["by_side"]["LONG"]["breakout_15m"]["break_retest"]["sample_count"], 2
+        )
+        short_volume = result["by_side"]["SHORT"]["relative_volume_bucket"]["0.75-1.00x"]
+        self.assertEqual(short_volume["sample_count"], 1)
+        self.assertFalse(short_volume["reliable_sample"])
 
 
 if __name__ == "__main__":
