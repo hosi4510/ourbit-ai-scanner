@@ -294,6 +294,39 @@ def normalize_candle(row):
     raise ValueError(f"Unknown candle row: {row}")
 
 
+def valid_ohlcv_candle(candle):
+    """Reject malformed OHLCV rows before they can distort indicators or outcomes."""
+    try:
+        timestamp = int(candle["time"])
+        open_price = float(candle["open"])
+        high = float(candle["high"])
+        low = float(candle["low"])
+        close = float(candle["close"])
+        volume = float(candle["volume"])
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return False
+    values = (open_price, high, low, close, volume)
+    if not all(math.isfinite(value) for value in values):
+        return False
+    return (
+        timestamp > 0
+        and min(open_price, high, low, close) > 0
+        and volume >= 0
+        and high >= max(open_price, close)
+        and low <= min(open_price, close)
+        and high >= low
+    )
+
+
+def clean_ohlcv_candles(candles):
+    """Validate, de-duplicate by candle timestamp, and return chronological OHLCV rows."""
+    by_timestamp = {}
+    for candle in candles:
+        if valid_ohlcv_candle(candle):
+            by_timestamp[int(candle["time"])] = candle
+    return [by_timestamp[timestamp] for timestamp in sorted(by_timestamp)]
+
+
 def get_candles(symbol, interval, count):
     interval_ms = {"Min1": 60_000, "Min15": 15 * 60_000, "Min60": 60 * 60_000, "Hour4": 4 * 60 * 60_000}[interval]
     end_ms = int(time.time() * 1000)
@@ -319,9 +352,7 @@ def get_candles(symbol, interval, count):
             break
     if not rows:
         raise ValueError(f"OURBIT returned no {interval} candles for {symbol}; response shape={last_shape or 'parallel arrays empty'}")
-    candles = [normalize_candle(row) for row in rows]
-    candles = [c for c in candles if c["time"] > 0 and c["close"] > 0 and c["high"] >= c["low"]]
-    candles.sort(key=lambda c: c["time"])
+    candles = clean_ohlcv_candles(normalize_candle(row) for row in rows)
     # Drop the newest candle because it may still be forming.
     if len(candles) > 1:
         candles = candles[:-1]
@@ -2412,19 +2443,16 @@ def get_candles_in_range(symbol, interval, start_ms, end_ms):
     for params in attempts:
         try:
             rows = as_rows(api_get(path, params))
-            candles = [normalize_candle(row) for row in rows]
+            candles = clean_ohlcv_candles(normalize_candle(row) for row in rows)
             now_ms = int(time.time() * 1000)
             selected = []
             for candle in candles:
                 stamp = int(candle["time"])
                 stamp_ms = stamp if stamp > 100_000_000_000 else stamp * 1000
                 if (start_ms <= stamp_ms < end_ms
-                        and stamp_ms + interval_ms <= now_ms
-                        and candle["close"] > 0
-                        and candle["high"] >= candle["low"]):
+                        and stamp_ms + interval_ms <= now_ms):
                     candle["time"] = stamp_ms
                     selected.append(candle)
-            selected.sort(key=lambda c: c["time"])
             if selected:
                 return selected
         except Exception as exc:
@@ -2706,7 +2734,6 @@ def record_shadow_candidate(performance, signal, shadow_profile=None):
         "target_basis": signal.get("target_basis"),
         "reasons": signal.get("reasons", []),
         "advanced_context": signal.get("advanced_context", {}),
-                    "research_features": signal.get("research_features", {}),
         "research_features": signal.get("research_features", {}),
         "tp1_hit": False,
         "tracking_type": "shadow",
