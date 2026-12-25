@@ -593,7 +593,6 @@ def support_resistance_analysis(candles, price, atr_value):
                 else:
                     breakout = "شکست حمایت با تثبیت کندلی"
                     short_points = max(short_points, 6)
-                        break
     if breakout == "بدون شکست معتبر":
         # Wick-only penetration followed by a close back inside the old range is a failed break.
         for level, _ in cluster(pivots["R"]):
