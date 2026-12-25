@@ -7,7 +7,7 @@
 - [x] Define research cards and a promotion process.
 - [ ] Reconcile README statements about LONG/SHORT alert status with the current workflow and observed runtime.
 - [ ] Audit current feature definitions for look-ahead, incomplete candles and duplicate/correlated evidence.
-- [ ] Snapshot current baseline performance by side, regime and liquidity bucket.
+- [ ] Snapshot current baseline performance by side, regime and liquidity bucket.\n- [x] Persist research features on live outcome records and calculate side-specific outcome cohorts by regime, trend alignment, 15m breakout state and relative-volume bucket (descriptive only; no live filter changes).
 
 ## Phase 2 — Market mechanics and data correctness
 
