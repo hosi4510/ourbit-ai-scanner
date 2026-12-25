@@ -2623,6 +2623,8 @@ def record_shadow_candidate(performance, signal, shadow_profile=None):
         "target_basis": signal.get("target_basis"),
         "reasons": signal.get("reasons", []),
         "advanced_context": signal.get("advanced_context", {}),
+                    "research_features": signal.get("research_features", {}),
+        "research_features": signal.get("research_features", {}),
         "tp1_hit": False,
         "tracking_type": "shadow",
         "execution_status": "not_executed",
