@@ -2218,6 +2218,89 @@ def build_performance_analytics(closed_records):
     return {"overall": summarize(records), "by_side": by_side}
 
 
+def build_research_feature_analytics(closed_records, min_reliable_samples=20):
+    """Describe matured outcomes by point-in-time research features; never changes live eligibility."""
+    dimensions = ("regime", "trend_alignment", "breakout_15m", "relative_volume_bucket")
+
+    def bucket_for(item, dimension):
+        features = item.get("research_features") or {}
+        if not isinstance(features, dict) or features.get("schema") != "ourbit_research_features_v1":
+            return None
+        if dimension == "regime":
+            return str(features.get("regime") or "unknown")
+        if dimension == "trend_alignment":
+            trend = features.get("trend") or {}
+            aligned = trend.get("aligned_timeframes")
+            if not isinstance(aligned, (int, float)):
+                return "unknown"
+            return "0-1 aligned" if aligned <= 1 else "2-3 aligned"
+        if dimension == "breakout_15m":
+            structure = features.get("price_structure") or {}
+            states = structure.get("breakout_states") or {}
+            return str(states.get("15m") or "unknown")
+        if dimension == "relative_volume_bucket":
+            volume = features.get("volume_participation") or {}
+            value = volume.get("relative_volume")
+            try:
+                value = float(value)
+            except (TypeError, ValueError):
+                return "unknown"
+            if not math.isfinite(value):
+                return "unknown"
+            if value < 0.75:
+                return "<0.75x"
+            if value < 1.0:
+                return "0.75-1.00x"
+            if value < 1.5:
+                return "1.00-1.50x"
+            return ">=1.50x"
+        return None
+
+    def summarize_group(records):
+        scored = []
+        for item in records:
+            try:
+                value = float(item.get("estimated_r"))
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(value):
+                scored.append(value)
+        wins = sum(value > 0 for value in scored)
+        gross_profit = sum(value for value in scored if value > 0)
+        gross_loss = -sum(value for value in scored if value < 0)
+        count = len(scored)
+        return {
+            "sample_count": count,
+            "reliable_sample": count >= min_reliable_samples,
+            "win_rate_pct": round(100.0 * wins / count, 2) if count else None,
+            "average_r": round(sum(scored) / count, 4) if count else None,
+            "net_r": round(sum(scored), 4),
+            "profit_factor": round(gross_profit / gross_loss, 4) if gross_loss > 0 else None,
+        }
+
+    result = {
+        "schema": "ourbit_research_outcomes_v1",
+        "minimum_sample_for_interpretation": int(min_reliable_samples),
+        "by_side": {},
+    }
+    records = list(closed_records or [])
+    for side in ("LONG", "SHORT"):
+        side_records = [item for item in records if str(item.get("side", "")).upper() == side]
+        side_result = {}
+        for dimension in dimensions:
+            groups = {}
+            for item in side_records:
+                key = bucket_for(item, dimension)
+                if key is not None:
+                    groups.setdefault(key, []).append(item)
+            side_result[dimension] = {
+                key: summarize_group(group)
+                for key, group in sorted(groups.items())
+            }
+        result["by_side"][side] = side_result
+    return result
+
+
 def shadow_side_release_decision(performance, side, min_samples=50,
                                  min_average_r=0.15, min_profit_factor=1.30,
                                  max_drawdown_r=6.0, min_win_rate_pct=40.0,
@@ -2944,6 +3027,7 @@ def main():
                     "target_basis": signal.get("target_basis"),
                     "reasons": signal.get("reasons", []),
                     "advanced_context": signal.get("advanced_context", {}),
+                    "research_features": signal.get("research_features", {}),
                     "tp1_hit": False
                 })
             else:
@@ -2955,9 +3039,11 @@ def main():
         time.sleep(0.12)
 
     log_analysis_rejection_summary()
-    performance["analytics"] = build_performance_analytics(
-        filter_closed_records_to_universe(performance["closed"], eligible_symbols)
+    eligible_closed_records = filter_closed_records_to_universe(
+        performance["closed"], eligible_symbols
     )
+    performance["analytics"] = build_performance_analytics(eligible_closed_records)
+    performance["research_analytics"] = build_research_feature_analytics(eligible_closed_records)
     performance["shadow_analytics"] = build_performance_analytics(
         filter_closed_records_to_universe(performance["shadow_closed"], eligible_symbols)
     )
