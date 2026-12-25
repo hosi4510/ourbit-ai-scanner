@@ -71,7 +71,13 @@ jobs:
           MIN_RELATIVE_VOLUME: "0.65"
           NO_SIGNAL_HEARTBEAT_HOURS: "24"
           MAX_ENTRY_DRIFT_ATR: "0.75"
+          ACCOUNT_EQUITY_USDT: "30"
           RISK_PERCENT: "1.0"
+          MIN_LEVERAGE: "10"
+          MAX_MARGIN_FRACTION: "0.20"
+          EST_ROUND_TRIP_COST: "0.0015"
+          EST_MAINTENANCE_MARGIN: "0.005"
+          LIQUIDATION_BUFFER_MULTIPLIER: "1.5"
           # Both LONG and SHORT alerts are enabled; directional validation remains in scanner.py.
         run: python scanner.py
 
