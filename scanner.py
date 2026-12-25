@@ -294,6 +294,39 @@ def normalize_candle(row):
     raise ValueError(f"Unknown candle row: {row}")
 
 
+def valid_ohlcv_candle(candle):
+    """Reject malformed OHLCV rows before they can distort indicators or outcomes."""
+    try:
+        timestamp = int(candle["time"])
+        open_price = float(candle["open"])
+        high = float(candle["high"])
+        low = float(candle["low"])
+        close = float(candle["close"])
+        volume = float(candle["volume"])
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return False
+    values = (open_price, high, low, close, volume)
+    if not all(math.isfinite(value) for value in values):
+        return False
+    return (
+        timestamp > 0
+        and min(open_price, high, low, close) > 0
+        and volume >= 0
+        and high >= max(open_price, close)
+        and low <= min(open_price, close)
+        and high >= low
+    )
+
+
+def clean_ohlcv_candles(candles):
+    """Validate, de-duplicate by candle timestamp, and return chronological OHLCV rows."""
+    by_timestamp = {}
+    for candle in candles:
+        if valid_ohlcv_candle(candle):
+            by_timestamp[int(candle["time"])] = candle
+    return [by_timestamp[timestamp] for timestamp in sorted(by_timestamp)]
+
+
 def get_candles(symbol, interval, count):
     interval_ms = {"Min1": 60_000, "Min15": 15 * 60_000, "Min60": 60 * 60_000, "Hour4": 4 * 60 * 60_000}[interval]
     end_ms = int(time.time() * 1000)
@@ -319,9 +352,7 @@ def get_candles(symbol, interval, count):
             break
     if not rows:
         raise ValueError(f"OURBIT returned no {interval} candles for {symbol}; response shape={last_shape or 'parallel arrays empty'}")
-    candles = [normalize_candle(row) for row in rows]
-    candles = [c for c in candles if c["time"] > 0 and c["close"] > 0 and c["high"] >= c["low"]]
-    candles.sort(key=lambda c: c["time"])
+    candles = clean_ohlcv_candles(normalize_candle(row) for row in rows)
     # Drop the newest candle because it may still be forming.
     if len(candles) > 1:
         candles = candles[:-1]
@@ -1098,6 +1129,102 @@ def historical_score_adjustment(raw_score, side, closed_records, min_bucket_samp
     adjustment = max(-8.0, min(8.0, 4.0 * posterior_mean_r))
     return int(round(max(0, min(100, raw_score + adjustment)))), adjustment, len(bucket_records), True
 
+
+
+def build_research_feature_snapshot(side, regime, structure, dow_15m, dow_1h, dow_4h,
+                                     sr_15m, sr_1h, sr_4h, volume_context,
+                                     advanced_context, rsi_value, adx_value, atr_pct,
+                                     vwap_aligned, entry_drift_atr, tp1_r, tp2_r,
+                                     target_basis):
+    """Persist point-in-time feature groups for later empirical testing.
+
+    This is observational only: it does not change eligibility or score.
+    """
+    side = str(side).upper()
+    aligned = "صعودی" if side == "LONG" else "نزولی"
+    opposite = "نزولی" if side == "LONG" else "صعودی"
+
+    def trend_state(value):
+        value = str(value or "")
+        return "aligned" if value.startswith(aligned) else (
+            "opposed" if value.startswith(opposite) else "mixed_or_unknown"
+        )
+
+    def breakout_state(data):
+        text = str((data or {}).get("breakout", ""))
+        retest = str((data or {}).get("retest", ""))
+        expected = "مقاومت" if side == "LONG" else "حمایت"
+        if "ناموفق" in text or "جعلی" in text:
+            return "failed"
+        if expected not in text:
+            return "none_or_unaligned"
+        if "پولبک موفق" in retest:
+            return "break_retest"
+        if "تثبیت دوکندلی" in text:
+            return "two_close_hold"
+        if "شکست اولیه" in text:
+            return "initial_break"
+        return "break_without_retest"
+
+    volume = volume_context or {}
+    advanced = advanced_context or {}
+    pattern = advanced.get("patterns", {}) or {}
+    sweep = advanced.get("liquidity_sweep", {}) or {}
+    fvg = advanced.get("fvg", {}) or {}
+    ob = advanced.get("order_block_proxy", {}) or {}
+    sr_states = {
+        "15m": breakout_state(sr_15m),
+        "1h": breakout_state(sr_1h),
+        "4h": breakout_state(sr_4h),
+    }
+    dow_states = {
+        "15m": trend_state(dow_15m),
+        "1h": trend_state(dow_1h),
+        "4h": trend_state(dow_4h),
+    }
+    structure_aligned = (
+        (side == "LONG" and structure == "سقف و کف بالاتر")
+        or (side == "SHORT" and structure == "سقف و کف پایین‌تر")
+    )
+    structure_opposed = (
+        (side == "LONG" and structure == "سقف و کف پایین‌تر")
+        or (side == "SHORT" and structure == "سقف و کف بالاتر")
+    )
+    return {
+        "schema": "ourbit_research_features_v1",
+        "side": side,
+        "regime": regime,
+        "price_structure": {
+            "market_structure": structure,
+            "aligned": bool(structure_aligned),
+            "opposed": bool(structure_opposed),
+            "breakout_states": sr_states,
+        },
+        "trend": {
+            "dow_states": dow_states,
+            "aligned_timeframes": sum(value == "aligned" for value in dow_states.values()),
+            "opposed_timeframes": sum(value == "opposed" for value in dow_states.values()),
+        },
+        "momentum_volatility": {
+            "rsi_15m": rsi_value, "adx_15m": adx_value, "atr_pct": atr_pct,
+        },
+        "volume_participation": {
+            "relative_volume": volume.get("relative_volume"),
+            "obv_trend": volume.get("obv_trend"),
+            "cmf": volume.get("cmf"),
+        },
+        "ohlcv_pattern_proxies": {
+            "patterns": list(pattern.get("patterns", [])),
+            "liquidity_sweep": sweep.get("signal", "unknown"),
+            "fvg_direction": fvg.get("direction", "unknown"),
+            "order_block_proxy_direction": ob.get("direction", "unknown"),
+        },
+        "entry_execution": {
+            "vwap_aligned": bool(vwap_aligned),
+            "entry_drift_atr": entry_drift_atr,
+            "tp1_r": tp1_r, "tp2_r": tp2_r, "target_basis": target_basis,
+        },
+    }
 
 
 def apply_context_quality_adjustments(score, side, regime, fvg_direction,
@@ -1974,6 +2101,15 @@ def analyze(symbol, performance=None):
         )
         return record_analysis_rejection("quality_score_below_minimum")
 
+    research_features = build_research_feature_snapshot(
+        side, regime, structure, dow_15m, dow_1h, dow_4h,
+        sr_15m, sr_1h, sr_4h, volume_context, advanced_context,
+        current_rsi, current_adx, atr_pct,
+        ((side == "LONG" and entry > current_vwap)
+         or (side == "SHORT" and entry < current_vwap)),
+        entry_drift_atr, abs(tp1 - entry) / risk,
+        abs(tp2 - entry) / risk, target_basis,
+    )
     return {
         "symbol": symbol, "side": side, "entry": entry, "stop": stop, "stop_basis": stop_basis,
         "tp1": tp1, "tp2": tp2, "tp1_r": abs(tp1 - entry) / risk, "tp2_r": abs(tp2 - entry) / risk, "target_basis": target_basis, "rsi": current_rsi,
@@ -1985,6 +2121,7 @@ def analyze(symbol, performance=None):
         "funding_rate": flow["funding_rate"],
         "btc_bias": btc_bias, "atr_pct": atr_pct, "entry_drift_atr": entry_drift_atr,
         "advanced_context": advanced_context,
+        "research_features": research_features,
         "quality_score": score, "raw_quality_score": raw_quality_score,
         "trend_quality": trend_quality, "entry_quality": entry_assessment["score"],
         "context_conflicts": context_conflicts,
@@ -2112,6 +2249,89 @@ def build_performance_analytics(closed_records):
     return {"overall": summarize(records), "by_side": by_side}
 
 
+def build_research_feature_analytics(closed_records, min_reliable_samples=20):
+    """Describe matured outcomes by point-in-time research features; never changes live eligibility."""
+    dimensions = ("regime", "trend_alignment", "breakout_15m", "relative_volume_bucket")
+
+    def bucket_for(item, dimension):
+        features = item.get("research_features") or {}
+        if not isinstance(features, dict) or features.get("schema") != "ourbit_research_features_v1":
+            return None
+        if dimension == "regime":
+            return str(features.get("regime") or "unknown")
+        if dimension == "trend_alignment":
+            trend = features.get("trend") or {}
+            aligned = trend.get("aligned_timeframes")
+            if not isinstance(aligned, (int, float)):
+                return "unknown"
+            return "0-1 aligned" if aligned <= 1 else "2-3 aligned"
+        if dimension == "breakout_15m":
+            structure = features.get("price_structure") or {}
+            states = structure.get("breakout_states") or {}
+            return str(states.get("15m") or "unknown")
+        if dimension == "relative_volume_bucket":
+            volume = features.get("volume_participation") or {}
+            value = volume.get("relative_volume")
+            try:
+                value = float(value)
+            except (TypeError, ValueError):
+                return "unknown"
+            if not math.isfinite(value):
+                return "unknown"
+            if value < 0.75:
+                return "<0.75x"
+            if value < 1.0:
+                return "0.75-1.00x"
+            if value < 1.5:
+                return "1.00-1.50x"
+            return ">=1.50x"
+        return None
+
+    def summarize_group(records):
+        scored = []
+        for item in records:
+            try:
+                value = float(item.get("estimated_r"))
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(value):
+                scored.append(value)
+        wins = sum(value > 0 for value in scored)
+        gross_profit = sum(value for value in scored if value > 0)
+        gross_loss = -sum(value for value in scored if value < 0)
+        count = len(scored)
+        return {
+            "sample_count": count,
+            "reliable_sample": count >= min_reliable_samples,
+            "win_rate_pct": round(100.0 * wins / count, 2) if count else None,
+            "average_r": round(sum(scored) / count, 4) if count else None,
+            "net_r": round(sum(scored), 4),
+            "profit_factor": round(gross_profit / gross_loss, 4) if gross_loss > 0 else None,
+        }
+
+    result = {
+        "schema": "ourbit_research_outcomes_v1",
+        "minimum_sample_for_interpretation": int(min_reliable_samples),
+        "by_side": {},
+    }
+    records = list(closed_records or [])
+    for side in ("LONG", "SHORT"):
+        side_records = [item for item in records if str(item.get("side", "")).upper() == side]
+        side_result = {}
+        for dimension in dimensions:
+            groups = {}
+            for item in side_records:
+                key = bucket_for(item, dimension)
+                if key is not None:
+                    groups.setdefault(key, []).append(item)
+            side_result[dimension] = {
+                key: summarize_group(group)
+                for key, group in sorted(groups.items())
+            }
+        result["by_side"][side] = side_result
+    return result
+
+
 def shadow_side_release_decision(performance, side, min_samples=50,
                                  min_average_r=0.15, min_profit_factor=1.30,
                                  max_drawdown_r=6.0, min_win_rate_pct=40.0,
@@ -2223,19 +2443,16 @@ def get_candles_in_range(symbol, interval, start_ms, end_ms):
     for params in attempts:
         try:
             rows = as_rows(api_get(path, params))
-            candles = [normalize_candle(row) for row in rows]
+            candles = clean_ohlcv_candles(normalize_candle(row) for row in rows)
             now_ms = int(time.time() * 1000)
             selected = []
             for candle in candles:
                 stamp = int(candle["time"])
                 stamp_ms = stamp if stamp > 100_000_000_000 else stamp * 1000
                 if (start_ms <= stamp_ms < end_ms
-                        and stamp_ms + interval_ms <= now_ms
-                        and candle["close"] > 0
-                        and candle["high"] >= candle["low"]):
+                        and stamp_ms + interval_ms <= now_ms):
                     candle["time"] = stamp_ms
                     selected.append(candle)
-            selected.sort(key=lambda c: c["time"])
             if selected:
                 return selected
         except Exception as exc:
@@ -2517,6 +2734,7 @@ def record_shadow_candidate(performance, signal, shadow_profile=None):
         "target_basis": signal.get("target_basis"),
         "reasons": signal.get("reasons", []),
         "advanced_context": signal.get("advanced_context", {}),
+        "research_features": signal.get("research_features", {}),
         "tp1_hit": False,
         "tracking_type": "shadow",
         "execution_status": "not_executed",
@@ -2836,6 +3054,7 @@ def main():
                     "target_basis": signal.get("target_basis"),
                     "reasons": signal.get("reasons", []),
                     "advanced_context": signal.get("advanced_context", {}),
+                    "research_features": signal.get("research_features", {}),
                     "tp1_hit": False
                 })
             else:
@@ -2847,9 +3066,11 @@ def main():
         time.sleep(0.12)
 
     log_analysis_rejection_summary()
-    performance["analytics"] = build_performance_analytics(
-        filter_closed_records_to_universe(performance["closed"], eligible_symbols)
+    eligible_closed_records = filter_closed_records_to_universe(
+        performance["closed"], eligible_symbols
     )
+    performance["analytics"] = build_performance_analytics(eligible_closed_records)
+    performance["research_analytics"] = build_research_feature_analytics(eligible_closed_records)
     performance["shadow_analytics"] = build_performance_analytics(
         filter_closed_records_to_universe(performance["shadow_closed"], eligible_symbols)
     )
