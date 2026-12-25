@@ -861,3 +861,35 @@ class SignalQualityFloorTests(unittest.TestCase):
     def test_quality_floor_can_be_configured(self):
         self.assertTrue(scanner.quality_score_is_sendable(50, minimum=50))
         self.assertFalse(scanner.quality_score_is_sendable(49, minimum=50))
+
+
+class BreakoutFollowThroughTests(unittest.TestCase):
+    def setUp(self):
+        self.base_candles = [
+            {"time": i, "open": 100.0, "high": 101.0, "low": 99.0,
+             "close": 100.0, "volume": 100.0}
+            for i in range(40)
+        ]
+
+    def test_first_closed_candle_above_resistance_is_pending_not_confirmed(self):
+        rows = [dict(c) for c in self.base_candles]
+        rows[-1].update({"open": 100.8, "high": 102.0, "low": 100.7,
+                         "close": 101.8, "volume": 300.0})
+        result = scanner.support_resistance_analysis(rows, 101.8, 1.0)
+        self.assertIn("در انتظار کندل تأیید", result["breakout"])
+
+    def test_two_consecutive_closes_above_resistance_confirm_follow_through(self):
+        rows = [dict(c) for c in self.base_candles]
+        rows[-2].update({"open": 100.8, "high": 102.0, "low": 100.7,
+                         "close": 101.8, "volume": 300.0})
+        rows[-1].update({"open": 101.5, "high": 102.2, "low": 101.4,
+                         "close": 102.0, "volume": 180.0})
+        result = scanner.support_resistance_analysis(rows, 102.0, 1.0)
+        self.assertIn("تثبیت دوکندلی", result["breakout"])
+
+    def test_first_closed_candle_below_support_is_pending_not_confirmed(self):
+        rows = [dict(c) for c in self.base_candles]
+        rows[-1].update({"open": 99.2, "high": 99.3, "low": 98.0,
+                         "close": 98.2, "volume": 300.0})
+        result = scanner.support_resistance_analysis(rows, 98.2, 1.0)
+        self.assertIn("در انتظار کندل تأیید", result["breakout"])
