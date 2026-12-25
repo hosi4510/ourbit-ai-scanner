@@ -866,10 +866,12 @@ class SignalQualityFloorTests(unittest.TestCase):
 class BreakoutFollowThroughTests(unittest.TestCase):
     def setUp(self):
         self.base_candles = [
-            {"time": i, "open": 100.0, "high": 101.0, "low": 99.0,
+            {"time": i, "open": 100.0, "high": 100.5, "low": 99.5,
              "close": 100.0, "volume": 100.0}
             for i in range(40)
         ]
+        # A confirmed prior swing resistance at 101.0.
+        self.base_candles[30].update({"high": 101.0, "close": 100.2})
 
     def test_first_closed_candle_above_resistance_is_pending_not_confirmed(self):
         rows = [dict(c) for c in self.base_candles]
@@ -889,6 +891,7 @@ class BreakoutFollowThroughTests(unittest.TestCase):
 
     def test_first_closed_candle_below_support_is_pending_not_confirmed(self):
         rows = [dict(c) for c in self.base_candles]
+        rows[30].update({"low": 99.0, "close": 99.8})
         rows[-1].update({"open": 99.2, "high": 99.3, "low": 98.0,
                          "close": 98.2, "volume": 300.0})
         result = scanner.support_resistance_analysis(rows, 98.2, 1.0)
