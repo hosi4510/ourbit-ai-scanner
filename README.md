@@ -40,7 +40,7 @@ This is an experimental rule-based scanner, not an AI model and not a profitabil
 ### New market-context safeguards
 
 - A contradictory 15m market structure receives a 10-point penalty and caps the signal score at 64.
-- An aligned 15m breakout without a successful retest receives an 8-point penalty and caps the score at 70.
+- A fresh 15m S/R break is treated as provisional on its first closed candle; breakout-driven confirmation requires a successful retest or two consecutive closes beyond the level. The entry-quality score separately penalizes unconfirmed breaks.
 - When BTC 4h bias is bearish, LONG candidates require either a confirmed 15m resistance retest or a strong EMA20 reclaim with aligned 15m structure and 15m/1h Dow trends.
 - Historical score adjustment activates only after at least 20 matured outcomes in the same side and 10-point raw-score bucket. It shrinks bucket results toward the side-wide average estimated R and is capped at +/-8 points. It is not a win probability; until the sample threshold is met, the raw score is retained.
 
@@ -85,8 +85,6 @@ structure, S/R, BTC context and risk checks. Missing exchange data must remain m
 than being fabricated. A historical, no-lookahead walk-forward backtest with fees and slippage
 is still required before treating any new feature as validated.
 
-
-SHORT candidates continue to be analyzed with separate 15m trigger, higher-timeframe, VWAP, RSI, ADX and volume safeguards, but Telegram delivery is temporarily quarantined while they are evaluated in shadow mode. The live signal-path record is materially negative (86 scored SHORT outcomes, 11.63% win rate, average -0.8195R). LONG alerts remain enabled. SHORT can be restored automatically only after the stricter forward-shadow criteria above are met. Historical signal-path results are not verified account PnL.
 
 
 ### AGT-style breakout entry quality safeguards (2026-12-24)
