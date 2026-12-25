@@ -38,9 +38,6 @@ class NoSetupDiagnosticsTests(unittest.TestCase):
         self.assertTrue(any("No-setup component diagnostics" in line for line in captured.output))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class ShortShadowNearMissTests(unittest.TestCase):
     def test_records_rsi_edge_candidate_without_live_alert(self):
@@ -70,3 +67,7 @@ class ShortShadowNearMissTests(unittest.TestCase):
         self.assertIsNone(scanner.short_shadow_near_miss_reason(
             True, 1.01, 1.00, 62, True, 1.10, True, 0.65
         ))
+
+
+if __name__ == "__main__":
+    unittest.main()
