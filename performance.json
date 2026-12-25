@@ -91,8 +91,8 @@
       "tp1_hit": true,
       "tp1_hit_time": 1798124400,
       "tp1_alerted": true,
-      "outcome_checked_through_ms": 1798202700000,
-      "outcome_last_checked_at": "2026-12-25T12:45:21.059400+00:00"
+      "outcome_checked_through_ms": 1798204320000,
+      "outcome_last_checked_at": "2026-12-25T13:12:23.780253+00:00"
     },
     {
       "symbol": "TRX_USDT",
@@ -187,8 +187,8 @@
         "short_points": 0
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798202700000,
-      "outcome_last_checked_at": "2026-12-25T12:45:21.414889+00:00"
+      "outcome_checked_through_ms": 1798204320000,
+      "outcome_last_checked_at": "2026-12-25T13:12:24.148929+00:00"
     },
     {
       "symbol": "VET_USDT",
@@ -278,8 +278,8 @@
         "short_points": 0
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798202700000,
-      "outcome_last_checked_at": "2026-12-25T12:45:21.793447+00:00"
+      "outcome_checked_through_ms": 1798204320000,
+      "outcome_last_checked_at": "2026-12-25T13:12:24.492037+00:00"
     },
     {
       "symbol": "1000000MOG_USDT",
@@ -374,8 +374,8 @@
         "short_points": 4
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798202700000,
-      "outcome_last_checked_at": "2026-12-25T12:45:22.147334+00:00"
+      "outcome_checked_through_ms": 1798204320000,
+      "outcome_last_checked_at": "2026-12-25T13:12:24.871166+00:00"
     },
     {
       "symbol": "AUCTION_USDT",
@@ -472,8 +472,8 @@
         "short_points": 6
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798202700000,
-      "outcome_last_checked_at": "2026-12-25T12:45:22.515705+00:00"
+      "outcome_checked_through_ms": 1798204320000,
+      "outcome_last_checked_at": "2026-12-25T13:12:25.234303+00:00"
     },
     {
       "symbol": "NOT_USDT",
@@ -559,8 +559,8 @@
         "short_points": 0
       },
       "tp1_hit": true,
-      "outcome_checked_through_ms": 1798202700000,
-      "outcome_last_checked_at": "2026-12-25T12:45:23.240505+00:00",
+      "outcome_checked_through_ms": 1798204320000,
+      "outcome_last_checked_at": "2026-12-25T13:12:25.605600+00:00",
       "tp1_hit_time": 1798192320000,
       "tp1_alerted": true
     },
@@ -650,8 +650,8 @@
         "short_points": 0
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798202700000,
-      "outcome_last_checked_at": "2026-12-25T12:45:23.586963+00:00"
+      "outcome_checked_through_ms": 1798204320000,
+      "outcome_last_checked_at": "2026-12-25T13:12:25.972308+00:00"
     }
   ],
   "closed": [
