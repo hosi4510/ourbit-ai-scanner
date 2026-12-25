@@ -537,22 +537,34 @@ def support_resistance_analysis(candles, price, atr_value):
                 continue
             if kind == "R":
                 break_level = level
-                # A breakout is not still valid if a later closed candle has
-                # decisively returned below the broken resistance. Keep this
-                # as a scored warning, not a hard rejection, so valid reversals
-                # and early continuation setups are not erased.
                 if recent[-1]["close"] < level - buffer:
                     breakout = "شکست ناموفق مقاومت (بازگشت زیر سطح)"
                     retest = "بازگشت به زیر سطح شکست"
                     long_points = min(long_points, 0) - 8
                     continue
-                breakout = "شکست مقاومت با تثبیت کندلی"
-                long_points = max(long_points, 8)
-                for candle in recent[cross_index+1:]:
+                post_cross = recent[cross_index:]
+                confirmed_retest = False
+                for candle in post_cross[1:]:
                     if candle["low"] <= level + buffer and candle["close"] > level:
                         retest = "پولبک موفق به مقاومت شکسته‌شده"
                         long_points = max(long_points, 12)
+                        confirmed_retest = True
                         break
+                if confirmed_retest:
+                    breakout = "شکست مقاومت با تثبیت کندلی"
+                elif len(post_cross) >= 2 and all(
+                    candle["close"] > level + buffer for candle in post_cross[-2:]
+                ):
+                    breakout = "شکست مقاومت با تثبیت دوکندلی"
+                    long_points = max(long_points, 10)
+                elif len(post_cross) == 1:
+                    # Do not publish a signal on the first breakout close.
+                    # Wait for a second completed 15m candle or a successful retest.
+                    breakout = "شکست اولیه مقاومت؛ در انتظار کندل تأیید"
+                    long_points = max(long_points, 2)
+                else:
+                    breakout = "شکست مقاومت با تثبیت کندلی"
+                    long_points = max(long_points, 6)
             else:
                 break_level = level
                 if recent[-1]["close"] > level + buffer:
@@ -560,13 +572,27 @@ def support_resistance_analysis(candles, price, atr_value):
                     retest = "بازگشت به بالای سطح شکست"
                     short_points = min(short_points, 0) - 8
                     continue
-                breakout = "شکست حمایت با تثبیت کندلی"
-                short_points = max(short_points, 8)
-                for candle in recent[cross_index+1:]:
+                post_cross = recent[cross_index:]
+                confirmed_retest = False
+                for candle in post_cross[1:]:
                     if candle["high"] >= level - buffer and candle["close"] < level:
                         retest = "پولبک موفق به حمایت شکسته‌شده"
                         short_points = max(short_points, 12)
+                        confirmed_retest = True
                         break
+                if confirmed_retest:
+                    breakout = "شکست حمایت با تثبیت کندلی"
+                elif len(post_cross) >= 2 and all(
+                    candle["close"] < level - buffer for candle in post_cross[-2:]
+                ):
+                    breakout = "شکست حمایت با تثبیت دوکندلی"
+                    short_points = max(short_points, 10)
+                elif len(post_cross) == 1:
+                    breakout = "شکست اولیه حمایت؛ در انتظار کندل تأیید"
+                    short_points = max(short_points, 2)
+                else:
+                    breakout = "شکست حمایت با تثبیت کندلی"
+                    short_points = max(short_points, 6)
                         break
     if breakout == "بدون شکست معتبر":
         # Wick-only penetration followed by a close back inside the old range is a failed break.
@@ -1283,6 +1309,7 @@ def entry_quality_assessment(side, breakout, retest, relative_volume,
     expected = "مقاومت" if side == "LONG" else "حمایت"
     aligned_break = expected in breakout
     confirmed_retest = aligned_break and "پولبک موفق" in retest
+    confirmed_hold = aligned_break and "تثبیت دوکندلی" in breakout
     failed_break = aligned_break and ("ناموفق" in breakout or "شکست جعلی" in breakout)
 
     if failed_break:
@@ -1291,9 +1318,12 @@ def entry_quality_assessment(side, breakout, retest, relative_volume,
     elif aligned_break and confirmed_retest:
         score += 10
         reasons.append("پولبک موفق؛ تأیید مثبت کیفیت نقطه ورود")
+    elif confirmed_hold:
+        score += 5
+        reasons.append("دو کندل 15m بالای/پایین سطح شکست بسته شدند؛ تثبیت اولیه تأیید شد")
     elif aligned_break:
         score -= 12
-        reasons.append("شکست 15m بدون پولبک؛ ورود زودهنگام و پرریسک‌تر")
+        reasons.append("شکست 15m بدون پولبک یا تثبیت دوکندلی؛ ورود زودهنگام و پرریسک‌تر")
 
     volume = number(relative_volume, float("nan"))
     if math.isfinite(volume):
@@ -1335,8 +1365,8 @@ def entry_quality_assessment(side, breakout, retest, relative_volume,
         reasons.append("سایه برگشتی بلند در کندل محرک")
 
     weak_breakout_combo = (
-        aligned_break and not confirmed_retest and math.isfinite(volume)
-        and volume < 0.90 and stretched
+        aligned_break and not confirmed_retest and not confirmed_hold
+        and math.isfinite(volume) and volume < 0.90 and stretched
     )
     score_adjustment = 0
     if weak_breakout_combo:
@@ -1395,8 +1425,14 @@ def analyze(symbol, performance=None):
     # Accept either a prior-candle breakout or a genuine EMA20 pullback/reclaim.
     # Require a closer probe to EMA20 and a directional close to avoid weak drift setups.
     volume_ok = current["volume"] >= avg_volume * MIN_RELATIVE_VOLUME
-    long_breakout = current["close"] > previous["high"]
-    short_breakout = current["close"] < previous["low"]
+    long_breakout = (
+        current["close"] > previous["high"]
+        or "تثبیت دوکندلی" in str(sr_15m.get("breakout", ""))
+    )
+    short_breakout = (
+        current["close"] < previous["low"]
+        or "تثبیت دوکندلی" in str(sr_15m.get("breakout", ""))
+    )
     candle_range = max(current["high"] - current["low"], 1e-12)
     bullish_close_strength = (current["close"] - current["low"]) / candle_range
     bearish_close_strength = (current["high"] - current["close"]) / candle_range
@@ -1873,9 +1909,14 @@ def analyze(symbol, performance=None):
         (side == "LONG" and "مقاومت" in sr_15m["breakout"])
         or (side == "SHORT" and "حمایت" in sr_15m["breakout"])
     )
-    if aligned_15m_break and "پولبک موفق" not in sr_15m["retest"]:
-        score = min(score, 70)
-        reasons.append("سقف امتیاز 70 اعمال شد: شکست 15m هنوز پولبک تأییدشده ندارد")
+    confirmed_15m_hold = (
+        aligned_15m_break
+        and "تثبیت دوکندلی" in str(sr_15m.get("breakout", ""))
+    )
+    if (aligned_15m_break and "پولبک موفق" not in sr_15m["retest"]
+            and not confirmed_15m_hold):
+        score = min(score, 64)
+        reasons.append("سقف امتیاز 64 اعمال شد: شکست 15m هنوز پولبک یا تثبیت دوکندلی ندارد")
     if structure_opposed:
         score = min(score, 64)
         reasons.append("سقف امتیاز 64 اعمال شد: ساختار 15m با جهت سیگنال متناقض است")
