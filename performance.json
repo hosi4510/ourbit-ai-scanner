@@ -91,8 +91,8 @@
       "tp1_hit": true,
       "tp1_hit_time": 1798124400,
       "tp1_alerted": true,
-      "outcome_checked_through_ms": 1798204320000,
-      "outcome_last_checked_at": "2026-12-25T13:12:23.780253+00:00"
+      "outcome_checked_through_ms": 1798205940000,
+      "outcome_last_checked_at": "2026-12-25T13:39:38.873521+00:00"
     },
     {
       "symbol": "TRX_USDT",
@@ -187,8 +187,8 @@
         "short_points": 0
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798204320000,
-      "outcome_last_checked_at": "2026-12-25T13:12:24.148929+00:00"
+      "outcome_checked_through_ms": 1798205940000,
+      "outcome_last_checked_at": "2026-12-25T13:39:39.190364+00:00"
     },
     {
       "symbol": "VET_USDT",
@@ -278,8 +278,8 @@
         "short_points": 0
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798204320000,
-      "outcome_last_checked_at": "2026-12-25T13:12:24.492037+00:00"
+      "outcome_checked_through_ms": 1798205940000,
+      "outcome_last_checked_at": "2026-12-25T13:39:39.505415+00:00"
     },
     {
       "symbol": "1000000MOG_USDT",
@@ -374,8 +374,8 @@
         "short_points": 4
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798204320000,
-      "outcome_last_checked_at": "2026-12-25T13:12:24.871166+00:00"
+      "outcome_checked_through_ms": 1798205940000,
+      "outcome_last_checked_at": "2026-12-25T13:39:39.821752+00:00"
     },
     {
       "symbol": "AUCTION_USDT",
@@ -472,8 +472,8 @@
         "short_points": 6
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798204320000,
-      "outcome_last_checked_at": "2026-12-25T13:12:25.234303+00:00"
+      "outcome_checked_through_ms": 1798205940000,
+      "outcome_last_checked_at": "2026-12-25T13:39:40.128857+00:00"
     },
     {
       "symbol": "NOT_USDT",
@@ -559,99 +559,10 @@
         "short_points": 0
       },
       "tp1_hit": true,
-      "outcome_checked_through_ms": 1798204320000,
-      "outcome_last_checked_at": "2026-12-25T13:12:25.605600+00:00",
+      "outcome_checked_through_ms": 1798205940000,
+      "outcome_last_checked_at": "2026-12-25T13:39:40.756323+00:00",
       "tp1_hit_time": 1798192320000,
       "tp1_alerted": true
-    },
-    {
-      "symbol": "STX_USDT",
-      "side": "LONG",
-      "entry": 0.1903,
-      "stop": 0.186005,
-      "tp1": 0.19624392857142858,
-      "tp2": 0.2007439285714286,
-      "candle_time": 1798191900,
-      "created_at": "2026-12-25T10:01:11.844631+00:00",
-      "quality_score": 70,
-      "raw_quality_score": 70,
-      "risk_budget": 0.3,
-      "rsi": 64.0930501583515,
-      "adx": 29.206131531562736,
-      "atr_pct": 0.005930485699271819,
-      "btc_bias": "خنثی",
-      "structure": "سقف و کف بالاتر",
-      "dow_15m": "ترکیبی/درحال‌تغییر",
-      "dow_1h": "صعودی (HH/HL)",
-      "dow_4h": "ترکیبی/درحال‌تغییر",
-      "entry_drift_atr": 0.2658227848101222,
-      "tp1_r": 1.38391817728256,
-      "tp2_r": 2.431648095792458,
-      "stop_basis": "15m swing low + volatility buffer; min 0.0028214286",
-      "target_basis": "TP1 ساختاری از 4h؛ TP2 ساختاری از 4h (با سقف 1.5R/2.5R)",
-      "reasons": [
-        "عدم تعادل سه‌کندلی FVG: bullish",
-        "حجم نسبی: 1.47x؛ OBV: bullish؛ CMF: 0.06003323275456045",
-        "شکست سطح در 15m: شکست مقاومت با تثبیت کندلی",
-        "شکست 15m بدون پولبک؛ جریمه تقویت‌شده برای ریسک شکست ناموفق",
-        "شکست سطح در 1h: شکست مقاومت با تثبیت کندلی",
-        "بازآزمایی موفق در 1h",
-        "داو 1h هم‌جهت",
-        "هم‌جهت با VWAP",
-        "قدرت روند مناسب و دارای تأیید جهت",
-        "ساختار بازار 15m هم‌جهت",
-        "شکست 15m بدون پولبک؛ ورود زودهنگام و پرریسک‌تر",
-        "حجم مناسب برای تأیید حرکت",
-        "تقویت محدود کیفیت LONG: شکست مقاومت در 15m و حداقل یک تایم‌فریم بالاتر",
-        "سقف امتیاز 70 اعمال شد: شکست 15m هنوز پولبک تأییدشده ندارد",
-        "سقف امتیاز اعمال شد: چند داده بازار در دسترس نیست",
-        "یکی از تایم‌فریم‌های 1h یا 4h هم‌جهت نیست؛ سقف کیفیت 79",
-        "تعدیل تجربی امتیاز: -0.1 بر اساس 27 نتیجه مشابه؛ احتمال برد نیست"
-      ],
-      "advanced_context": {
-        "regime": {
-          "regime": "trending",
-          "trend": "bullish",
-          "atr_pct": 0.005939849624060143
-        },
-        "patterns": {
-          "patterns": [],
-          "long_points": 0,
-          "short_points": 0
-        },
-        "liquidity_sweep": {
-          "signal": "none",
-          "level": null,
-          "long_points": 0,
-          "short_points": 0
-        },
-        "fvg": {
-          "direction": "bullish",
-          "lower": 0.189,
-          "upper": 0.1893,
-          "long_points": 2,
-          "short_points": 0
-        },
-        "order_block_proxy": {
-          "direction": "none",
-          "lower": null,
-          "upper": null,
-          "long_points": 0,
-          "short_points": 0
-        },
-        "volume": {
-          "relative_volume": 1.4665008099221666,
-          "obv_trend": "bullish",
-          "cmf": 0.06003323275456045,
-          "long_points": 0,
-          "short_points": 0
-        },
-        "long_points": 2,
-        "short_points": 0
-      },
-      "tp1_hit": false,
-      "outcome_checked_through_ms": 1798204320000,
-      "outcome_last_checked_at": "2026-12-25T13:12:25.972308+00:00"
     }
   ],
   "closed": [
@@ -11374,35 +11285,130 @@
       "tracking_type": "signal_path_only",
       "execution_status": "not_verified",
       "closed_at": "2026-12-25T12:45:22.878532+00:00"
+    },
+    {
+      "symbol": "STX_USDT",
+      "side": "LONG",
+      "entry": 0.1903,
+      "stop": 0.186005,
+      "tp1": 0.19624392857142858,
+      "tp2": 0.2007439285714286,
+      "candle_time": 1798191900,
+      "created_at": "2026-12-25T10:01:11.844631+00:00",
+      "quality_score": 70,
+      "raw_quality_score": 70,
+      "risk_budget": 0.3,
+      "rsi": 64.0930501583515,
+      "adx": 29.206131531562736,
+      "atr_pct": 0.005930485699271819,
+      "btc_bias": "خنثی",
+      "structure": "سقف و کف بالاتر",
+      "dow_15m": "ترکیبی/درحال‌تغییر",
+      "dow_1h": "صعودی (HH/HL)",
+      "dow_4h": "ترکیبی/درحال‌تغییر",
+      "entry_drift_atr": 0.2658227848101222,
+      "tp1_r": 1.38391817728256,
+      "tp2_r": 2.431648095792458,
+      "stop_basis": "15m swing low + volatility buffer; min 0.0028214286",
+      "target_basis": "TP1 ساختاری از 4h؛ TP2 ساختاری از 4h (با سقف 1.5R/2.5R)",
+      "reasons": [
+        "عدم تعادل سه‌کندلی FVG: bullish",
+        "حجم نسبی: 1.47x؛ OBV: bullish؛ CMF: 0.06003323275456045",
+        "شکست سطح در 15m: شکست مقاومت با تثبیت کندلی",
+        "شکست 15m بدون پولبک؛ جریمه تقویت‌شده برای ریسک شکست ناموفق",
+        "شکست سطح در 1h: شکست مقاومت با تثبیت کندلی",
+        "بازآزمایی موفق در 1h",
+        "داو 1h هم‌جهت",
+        "هم‌جهت با VWAP",
+        "قدرت روند مناسب و دارای تأیید جهت",
+        "ساختار بازار 15m هم‌جهت",
+        "شکست 15m بدون پولبک؛ ورود زودهنگام و پرریسک‌تر",
+        "حجم مناسب برای تأیید حرکت",
+        "تقویت محدود کیفیت LONG: شکست مقاومت در 15m و حداقل یک تایم‌فریم بالاتر",
+        "سقف امتیاز 70 اعمال شد: شکست 15m هنوز پولبک تأییدشده ندارد",
+        "سقف امتیاز اعمال شد: چند داده بازار در دسترس نیست",
+        "یکی از تایم‌فریم‌های 1h یا 4h هم‌جهت نیست؛ سقف کیفیت 79",
+        "تعدیل تجربی امتیاز: -0.1 بر اساس 27 نتیجه مشابه؛ احتمال برد نیست"
+      ],
+      "advanced_context": {
+        "regime": {
+          "regime": "trending",
+          "trend": "bullish",
+          "atr_pct": 0.005939849624060143
+        },
+        "patterns": {
+          "patterns": [],
+          "long_points": 0,
+          "short_points": 0
+        },
+        "liquidity_sweep": {
+          "signal": "none",
+          "level": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "fvg": {
+          "direction": "bullish",
+          "lower": 0.189,
+          "upper": 0.1893,
+          "long_points": 2,
+          "short_points": 0
+        },
+        "order_block_proxy": {
+          "direction": "none",
+          "lower": null,
+          "upper": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "volume": {
+          "relative_volume": 1.4665008099221666,
+          "obv_trend": "bullish",
+          "cmf": 0.06003323275456045,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "long_points": 2,
+        "short_points": 0
+      },
+      "tp1_hit": false,
+      "outcome_checked_through_ms": 1798205940000,
+      "outcome_last_checked_at": "2026-12-25T13:39:41.075692+00:00",
+      "result": "SL",
+      "estimated_r": -1.0665,
+      "outcome_model": "50% TP1, 50% TP2/SL; estimated round-trip cost",
+      "tracking_type": "signal_path_only",
+      "execution_status": "not_verified",
+      "closed_at": "2026-12-25T13:39:41.075887+00:00"
     }
   ],
   "notification_outbox": [],
   "analytics": {
     "overall": {
-      "closed_records": 232,
-      "scored_records": 151,
+      "closed_records": 233,
+      "scored_records": 152,
       "unscored_records": 81,
       "wins": 33,
-      "losses": 118,
+      "losses": 119,
       "breakeven": 0,
-      "win_rate_pct": 21.85,
-      "average_r": -0.5278,
-      "net_r": -79.7013,
-      "profit_factor": 0.3592,
+      "win_rate_pct": 21.71,
+      "average_r": -0.5314,
+      "net_r": -80.7678,
+      "profit_factor": 0.3561,
       "max_drawdown_r": 89.9577
     },
     "by_side": {
       "LONG": {
-        "closed_records": 61,
-        "scored_records": 49,
+        "closed_records": 62,
+        "scored_records": 50,
         "unscored_records": 12,
         "wins": 20,
-        "losses": 29,
+        "losses": 30,
         "breakeven": 0,
-        "win_rate_pct": 40.82,
-        "average_r": 0.0027,
-        "net_r": 0.1347,
-        "profit_factor": 1.0044,
+        "win_rate_pct": 40.0,
+        "average_r": -0.0186,
+        "net_r": -0.9318,
+        "profit_factor": 0.9706,
         "max_drawdown_r": 17.3944
       },
       "SHORT": {
@@ -11730,6 +11736,16 @@
       "detection_delay_seconds": 2542.88,
       "delivery_delay_seconds": 1.06,
       "telegram_message_id": 623
+    },
+    {
+      "id": "STX_USDT:LONG:1798191900:SL",
+      "event_candle_closed_at": "2026-12-25T13:27:00+00:00",
+      "detected_at": "2026-12-25T13:39:41.075738+00:00",
+      "send_started_at": "2026-12-25T13:39:41.076027+00:00",
+      "sent_at": "2026-12-25T13:39:41.437837+00:00",
+      "detection_delay_seconds": 761.08,
+      "delivery_delay_seconds": 0.36,
+      "telegram_message_id": 624
     }
   ]
 }
