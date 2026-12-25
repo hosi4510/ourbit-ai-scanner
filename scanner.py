@@ -67,6 +67,26 @@ def record_no_setup_diagnostics(**flags):
     return None
 
 
+def short_shadow_near_miss_reason(bearish_bias, close, ema20, rsi_value,
+                                  short_trigger, relative_volume, not_overextended,
+                                  min_relative_volume=None):
+    """Identify SHORT setups that miss only the RSI/volume edge; shadow only."""
+    minimum = MIN_RELATIVE_VOLUME if min_relative_volume is None else float(min_relative_volume)
+    if (not bearish_bias or number(close) >= number(ema20)
+            or not (25 <= number(rsi_value) <= 65)
+            or not short_trigger or not not_overextended):
+        return None
+    relative = number(relative_volume, 0.0)
+    if relative < max(0.50, minimum * 0.80):
+        return None
+    relaxed = []
+    if number(rsi_value) > 58:
+        relaxed.append("RSI 58-65")
+    if relative < minimum:
+        relaxed.append(f"relative volume {relative:.2f}x below {minimum:.2f}x")
+    return "; ".join(relaxed) if relaxed else None
+
+
 def log_analysis_rejection_summary(limit=12):
     if not ANALYSIS_REJECTIONS:
         logging.info("Analysis rejection summary: no explicit filter rejections recorded.")
@@ -1399,6 +1419,12 @@ def analyze(symbol, performance=None):
                      bearish_close_strength >= 0.60)
     # Permit normal volatility around the 15m mean; reject only extended moves.
     not_overextended = abs(current["close"] - e15_20) <= 2.0 * current_atr
+    relative_volume_ratio = current["volume"] / avg_volume if avg_volume > 0 else 0.0
+    short_shadow_reason = short_shadow_near_miss_reason(
+        bearish, current["close"], e15_20, current_rsi,
+        short_breakout or short_reclaim, relative_volume_ratio,
+        not_overextended
+    )
 
     side = None
     if (bullish and current["close"] > e15_20 and
@@ -1409,6 +1435,17 @@ def analyze(symbol, performance=None):
             25 <= current_rsi <= 58 and
             (short_breakout or short_reclaim) and volume_ok and not_overextended):
         side = "SHORT"
+    if side != "SHORT" and short_shadow_reason:
+        recorded = record_short_near_miss_shadow_candidate(
+            performance, symbol, current, m15, h1, h4, current_atr,
+            short_shadow_reason
+        )
+        if recorded:
+            logging.info(
+                "%s SHORT near-miss recorded for shadow-only validation: %s",
+                symbol, short_shadow_reason
+            )
+
     if not side:
         record_no_setup_diagnostics(
             long_bias=bullish,
@@ -2373,8 +2410,43 @@ def update_signal_outcomes(performance):
                      len(newly_closed), counts)
 
 
-def record_shadow_candidate(performance, signal):
-    """Persist a disabled-side candidate for silent forward paper validation."""
+def record_short_near_miss_shadow_candidate(performance, symbol, candle,
+                                            m15_candles, h1_candles, h4_candles,
+                                            atr_15m, shadow_reason):
+    """Track a narrowly relaxed SHORT near-miss at the closed-candle price; never alert."""
+    if performance is None or not shadow_reason:
+        return False
+    entry = number(candle.get("close"))
+    if entry <= 0 or atr_15m <= 0:
+        return False
+    stop, stop_basis = structure_aware_stop(
+        m15_candles, h1_candles, entry, "SHORT", atr_15m, atr(h1_candles)
+    )
+    risk = stop - entry
+    if risk <= 0:
+        return False
+    tp1, tp2, target_basis = structure_aware_targets(
+        m15_candles, h1_candles, h4_candles, entry, "SHORT",
+        risk, atr_15m, atr(h1_candles), atr(h4_candles)
+    )
+    if "فضای آزاد تا مانع کمتر از " in target_basis:
+        return False
+    signal = {
+        "symbol": symbol, "side": "SHORT", "entry": entry, "stop": stop,
+        "tp1": tp1, "tp2": tp2, "candle_time": int(candle.get("time", 0)),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "quality_score": None, "raw_quality_score": None, "risk_budget": 0.0,
+        "stop_basis": stop_basis, "target_basis": target_basis,
+        "reasons": ["SHORT shadow near-miss: " + shadow_reason],
+        "shadow_reason": shadow_reason,
+    }
+    return record_shadow_candidate(
+        performance, signal, shadow_profile="short_near_miss"
+    )
+
+
+def record_shadow_candidate(performance, signal, shadow_profile=None):
+    """Persist a candidate for silent forward paper validation."""
     performance.setdefault("shadow_pending", [])
     performance.setdefault("shadow_closed", [])
     symbol = str(signal["symbol"]).upper()
@@ -2408,6 +2480,8 @@ def record_shadow_candidate(performance, signal):
         "tp1_hit": False,
         "tracking_type": "shadow",
         "execution_status": "not_executed",
+        "shadow_profile": shadow_profile or signal.get("shadow_profile", "direction_quarantine"),
+        "shadow_reason": signal.get("shadow_reason"),
     }
     performance["shadow_pending"].append(item)
     logging.info("Shadow candidate recorded: %s %s score=%s", symbol, side, item["quality_score"])

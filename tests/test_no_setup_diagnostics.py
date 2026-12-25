@@ -38,5 +38,36 @@ class NoSetupDiagnosticsTests(unittest.TestCase):
         self.assertTrue(any("No-setup component diagnostics" in line for line in captured.output))
 
 
+
+class ShortShadowNearMissTests(unittest.TestCase):
+    def test_records_rsi_edge_candidate_without_live_alert(self):
+        reason = scanner.short_shadow_near_miss_reason(
+            True, 0.99, 1.00, 62, True, 1.10, True, 0.65
+        )
+        self.assertEqual(reason, "RSI 58-65")
+
+    def test_records_marginal_volume_candidate(self):
+        reason = scanner.short_shadow_near_miss_reason(
+            True, 0.99, 1.00, 55, True, 0.55, True, 0.65
+        )
+        self.assertIn("relative volume", reason)
+
+    def test_rejects_candidates_with_opposing_bias_or_no_trigger(self):
+        self.assertIsNone(scanner.short_shadow_near_miss_reason(
+            False, 0.99, 1.00, 62, True, 1.10, True, 0.65
+        ))
+        self.assertIsNone(scanner.short_shadow_near_miss_reason(
+            True, 0.99, 1.00, 62, False, 1.10, True, 0.65
+        ))
+
+    def test_does_not_relax_multiple_core_conditions(self):
+        self.assertIsNone(scanner.short_shadow_near_miss_reason(
+            True, 0.99, 1.00, 62, True, 0.40, True, 0.65
+        ))
+        self.assertIsNone(scanner.short_shadow_near_miss_reason(
+            True, 1.01, 1.00, 62, True, 1.10, True, 0.65
+        ))
+
+
 if __name__ == "__main__":
     unittest.main()
