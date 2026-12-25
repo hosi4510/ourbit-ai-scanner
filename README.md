@@ -96,3 +96,8 @@ SHORT candidates continue to be analyzed with separate 15m trigger, higher-timef
 - Relative volume below 0.90x and stretched RSI (LONG >=65 / SHORT <=35) are evaluated together. When they coincide with a breakout that has not retested, the combined entry score is reduced and the overall quality score is capped at 64 rather than hard-blocking the signal.
 - Weak breakout volume is graded in bands (<0.75x and <0.90x); strong volume (>=1.20x) can add entry-quality credit.
 - These are symmetric LONG/SHORT quality adjustments. They do not disable either direction and do not claim predictive certainty.
+
+
+## Trading knowledge and research governance
+
+The curated trading knowledge foundation, source register, research-to-production protocol and staged roadmap are documented in [docs/trading_knowledge/README.md](docs/trading_knowledge/README.md). This is a research library and engineering process, not model fine-tuning or a claim that the scanner has read entire books. Concepts must be operationally defined, tested out of sample with realistic costs, and reviewed before production use.
