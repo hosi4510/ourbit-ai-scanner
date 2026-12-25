@@ -63,6 +63,7 @@ Each concept must have:
 - [Source register](sources.md): books, academic research and official OURBIT references.
 - [Research protocol](research_protocol.md): how an idea moves from reading to production.
 - [Implementation roadmap](roadmap.md): staged work and acceptance gates.
+- [Technical audit findings](audit_findings.md): verified data-quality, entry, outcome-tracking and scheduling findings.
 
 ## Current baseline observations
 
