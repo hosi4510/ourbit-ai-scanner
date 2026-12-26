@@ -1087,3 +1087,65 @@ class HigherTimeframeRetestConfluenceBonusTests(unittest.TestCase):
             ),
             0,
         )
+
+
+
+class LowEntryQualityConfirmationGateTests(unittest.TestCase):
+    def setUp(self):
+        self.sr_1h_long = {
+            "breakout": "شکست مقاومت با تثبیت کندلی",
+            "retest": "پولبک موفق به مقاومت شکسته‌شده",
+        }
+        self.sr_1h_short = {
+            "breakout": "شکست حمایت با تثبیت دوکندلی",
+            "retest": "بدون بازآزمایی",
+        }
+
+    def test_very_weak_entry_is_blocked_without_higher_timeframe_confirmation(self):
+        ok, reason = scanner.low_entry_quality_confirmation_gate(
+            "LONG", 41, {"breakout": "بدون شکست معتبر", "retest": "بدون بازآزمایی"},
+            "صعودی (HH/HL)", True
+        )
+        self.assertFalse(ok)
+        self.assertIn("شکست/پولبک تأییدشده 1h", reason)
+
+    def test_very_weak_entry_passes_with_1h_retest_4h_dow_and_vwap(self):
+        ok, reason = scanner.low_entry_quality_confirmation_gate(
+            "LONG", 41, self.sr_1h_long, "صعودی (HH/HL)", True
+        )
+        self.assertTrue(ok)
+        self.assertIn("تأیید مستقل", reason)
+
+    def test_opposing_vwap_blocks_very_weak_entry(self):
+        ok, _ = scanner.low_entry_quality_confirmation_gate(
+            "LONG", 40, self.sr_1h_long, "صعودی (HH/HL)", False
+        )
+        self.assertFalse(ok)
+
+    def test_opposing_four_hour_dow_blocks_very_weak_entry(self):
+        ok, _ = scanner.low_entry_quality_confirmation_gate(
+            "SHORT", 40, self.sr_1h_short, "صعودی (HH/HL)", True
+        )
+        self.assertFalse(ok)
+
+    def test_medium_entry_quality_remains_eligible_without_extra_gate(self):
+        ok, reason = scanner.low_entry_quality_confirmation_gate(
+            "LONG", 52, {"breakout": "بدون شکست معتبر"}, "نزولی (LH/LL)", False
+        )
+        self.assertTrue(ok)
+        self.assertIsNone(reason)
+
+    def test_high_entry_quality_remains_eligible(self):
+        ok, reason = scanner.low_entry_quality_confirmation_gate(
+            "SHORT", 71, {}, "صعودی (HH/HL)", False
+        )
+        self.assertTrue(ok)
+        self.assertIsNone(reason)
+
+    def test_short_gate_is_symmetric(self):
+        ok, _ = scanner.low_entry_quality_confirmation_gate(
+            "SHORT", 42, self.sr_1h_short, "نزولی (LH/LL)", True
+        )
+        self.assertTrue(ok)
+
+
