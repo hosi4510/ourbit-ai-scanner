@@ -970,3 +970,45 @@ class UnconfirmedBreakoutQualityCapTests(unittest.TestCase):
             ),
             74,
         )
+
+
+class RecallBreakoutRegressionTests(unittest.TestCase):
+    def test_entry_score_caps_prevent_trend_from_masking_weak_entry(self):
+        self.assertEqual(scanner.entry_quality_score_cap(61), 80)
+        self.assertEqual(scanner.entry_quality_score_cap(50), 72)
+        self.assertEqual(scanner.entry_quality_score_cap(35), 64)
+        self.assertEqual(scanner.entry_quality_score_cap(78), 100)
+
+    def test_high_volume_bearish_displacement_flags_long_invalidation(self):
+        candle = {"open": 1.0, "high": 1.01, "low": 0.90, "close": 0.91}
+        flagged, reason = scanner.bearish_impulse_conflict(
+            candle, atr_value=0.10, relative_volume=1.8
+        )
+        self.assertTrue(flagged)
+        self.assertIn("کندل نزولی ضربه‌ای", reason)
+
+    def test_ordinary_bearish_candle_does_not_veto_long(self):
+        candle = {"open": 1.0, "high": 1.02, "low": 0.98, "close": 0.99}
+        flagged, reason = scanner.bearish_impulse_conflict(
+            candle, atr_value=0.10, relative_volume=1.2
+        )
+        self.assertFalse(flagged)
+        self.assertIsNone(reason)
+
+    def test_live_long_price_at_or_below_stop_is_rejected(self):
+        signal = {"side": "LONG", "entry": 100.0, "stop": 95.0, "atr_15m": 2.0}
+        self.assertFalse(scanner.validate_signal_live_price(signal, 94.9)[0])
+        self.assertFalse(scanner.validate_signal_live_price(signal, 95.0)[0])
+        self.assertTrue(scanner.validate_signal_live_price(signal, 99.0)[0])
+
+    def test_live_short_price_at_or_above_stop_is_rejected(self):
+        signal = {"side": "SHORT", "entry": 100.0, "stop": 105.0, "atr_15m": 2.0}
+        self.assertFalse(scanner.validate_signal_live_price(signal, 105.1)[0])
+        self.assertFalse(scanner.validate_signal_live_price(signal, 105.0)[0])
+        self.assertTrue(scanner.validate_signal_live_price(signal, 101.0)[0])
+
+    def test_live_price_drift_beyond_limit_is_rejected(self):
+        signal = {"side": "LONG", "entry": 100.0, "stop": 95.0, "atr_15m": 2.0}
+        allowed, reason = scanner.validate_signal_live_price(signal, 102.0, max_drift_atr=0.75)
+        self.assertFalse(allowed)
+        self.assertIn("ATR", reason)
