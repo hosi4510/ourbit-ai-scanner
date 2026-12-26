@@ -139,8 +139,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798264200000,
-      "outcome_last_checked_at": "2026-12-26T05:50:45.067812+00:00"
+      "outcome_checked_through_ms": 1798266300000,
+      "outcome_last_checked_at": "2026-12-26T06:25:34.144079+00:00"
     },
     {
       "symbol": "STEEM_USDT",
@@ -279,9 +279,11 @@
           "target_basis": "TP1 جایگزین 1.5R پیش از مانع ساختاری 4h؛ TP2 جایگزین 2.5R"
         }
       },
-      "tp1_hit": false,
-      "outcome_checked_through_ms": 1798264200000,
-      "outcome_last_checked_at": "2026-12-26T05:50:45.440082+00:00"
+      "tp1_hit": true,
+      "outcome_checked_through_ms": 1798266300000,
+      "outcome_last_checked_at": "2026-12-26T06:25:34.381527+00:00",
+      "tp1_hit_time": 1798265220000,
+      "tp1_alerted": true
     },
     {
       "symbol": "TUT_USDT",
@@ -416,8 +418,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798264200000,
-      "outcome_last_checked_at": "2026-12-26T05:50:45.816605+00:00"
+      "outcome_checked_through_ms": 1798266300000,
+      "outcome_last_checked_at": "2026-12-26T06:25:34.615450+00:00"
     }
   ],
   "closed": [
@@ -12613,6 +12615,16 @@
       "detection_delay_seconds": 1796.41,
       "delivery_delay_seconds": 0.76,
       "telegram_message_id": 638
+    },
+    {
+      "id": "STEEM_USDT:LONG:1798246800:TP1",
+      "event_candle_closed_at": "2026-12-26T06:07:00+00:00",
+      "detected_at": "2026-12-26T06:25:34.381416+00:00",
+      "send_started_at": "2026-12-26T06:25:34.615482+00:00",
+      "sent_at": "2026-12-26T06:25:35.144929+00:00",
+      "detection_delay_seconds": 1114.38,
+      "delivery_delay_seconds": 0.76,
+      "telegram_message_id": 639
     }
   ],
   "research_analytics": {
