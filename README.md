@@ -100,3 +100,11 @@ is still required before treating any new feature as validated.
 ## Trading knowledge and research governance
 
 The curated trading knowledge foundation, source register, research-to-production protocol and staged roadmap are documented in [docs/trading_knowledge/README.md](docs/trading_knowledge/README.md). This is a research library and engineering process, not model fine-tuning or a claim that the scanner has read entire books. Concepts must be operationally defined, tested out of sample with realistic costs, and reviewed before production use.
+
+
+### Breakout entry integrity safeguards (2026-12-26)
+
+- Final quality is capped by the independently calculated entry-quality score: entry scores up to 35 cap the total at 64, up to 50 at 72, and up to 65 at 80. Historical calibration cannot bypass this cap. This prevents multi-timeframe trend alignment from masking poor execution timing.
+- A LONG setup is rejected when its latest closed 15m candle is a forceful bearish displacement (body at least 0.90 ATR, relative volume at least 1.50x, and close in the bottom 30% of its range). Ordinary bearish candles do not trigger this veto; SHORT logic is unchanged.
+- Immediately before a Telegram alert, the scanner refreshes the live OURBIT ticker. It suppresses the alert if price has touched/crossed the stop or drifted more than the configured entry-drift ATR limit from the reference entry. A failed price refresh also suppresses the alert rather than sending stale data.
+- These safeguards do not place orders and do not guarantee execution. Both directions remain enabled; all thresholds require forward paper validation.
