@@ -139,8 +139,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798250940000,
-      "outcome_last_checked_at": "2026-12-26T02:09:42.290092+00:00"
+      "outcome_checked_through_ms": 1798253640000,
+      "outcome_last_checked_at": "2026-12-26T02:54:36.160001+00:00"
     },
     {
       "symbol": "STEEM_USDT",
@@ -280,8 +280,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798250940000,
-      "outcome_last_checked_at": "2026-12-26T02:09:42.639568+00:00"
+      "outcome_checked_through_ms": 1798253640000,
+      "outcome_last_checked_at": "2026-12-26T02:54:36.694124+00:00"
     },
     {
       "symbol": "KITE_USDT",
@@ -422,7 +422,9 @@
           "target_basis": "TP1 ساختاری از 4h؛ TP2 ساختاری از 4h (با سقف 1.5R/2.5R)"
         }
       },
-      "tp1_hit": false
+      "tp1_hit": false,
+      "outcome_checked_through_ms": 1798253640000,
+      "outcome_last_checked_at": "2026-12-26T02:54:36.923847+00:00"
     }
   ],
   "closed": [
