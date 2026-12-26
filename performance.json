@@ -139,8 +139,8 @@
         }
       },
       "tp1_hit": true,
-      "outcome_checked_through_ms": 1798313940000,
-      "outcome_last_checked_at": "2026-12-26T19:39:35.121604+00:00",
+      "outcome_checked_through_ms": 1798315800000,
+      "outcome_last_checked_at": "2026-12-26T20:10:09.429626+00:00",
       "tp1_hit_time": 1798281120000,
       "tp1_alerted": true
     },
@@ -282,8 +282,8 @@
         }
       },
       "tp1_hit": true,
-      "outcome_checked_through_ms": 1798313940000,
-      "outcome_last_checked_at": "2026-12-26T19:39:35.351211+00:00",
+      "outcome_checked_through_ms": 1798315800000,
+      "outcome_last_checked_at": "2026-12-26T20:10:09.773702+00:00",
       "tp1_hit_time": 1798265220000,
       "tp1_alerted": true
     },
@@ -433,8 +433,8 @@
         }
       },
       "tp1_hit": true,
-      "outcome_checked_through_ms": 1798313940000,
-      "outcome_last_checked_at": "2026-12-26T19:39:35.574968+00:00",
+      "outcome_checked_through_ms": 1798315800000,
+      "outcome_last_checked_at": "2026-12-26T20:10:10.121650+00:00",
       "tp1_hit_time": 1798305060000,
       "tp1_alerted": true
     },
@@ -575,8 +575,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798313940000,
-      "outcome_last_checked_at": "2026-12-26T19:39:35.804985+00:00"
+      "outcome_checked_through_ms": 1798315800000,
+      "outcome_last_checked_at": "2026-12-26T20:10:10.470106+00:00"
     },
     {
       "symbol": "BANANAS31_USDT",
@@ -714,8 +714,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798313940000,
-      "outcome_last_checked_at": "2026-12-26T19:39:36.035202+00:00"
+      "outcome_checked_through_ms": 1798315800000,
+      "outcome_last_checked_at": "2026-12-26T20:10:10.836058+00:00"
     },
     {
       "symbol": "POWR_USDT",
@@ -861,8 +861,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798313940000,
-      "outcome_last_checked_at": "2026-12-26T19:39:36.252443+00:00"
+      "outcome_checked_through_ms": 1798315800000,
+      "outcome_last_checked_at": "2026-12-26T20:10:11.208554+00:00"
     }
   ],
   "closed": [
