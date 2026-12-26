@@ -980,7 +980,7 @@ class RecallBreakoutRegressionTests(unittest.TestCase):
         self.assertEqual(scanner.entry_quality_score_cap(78), 100)
 
     def test_high_volume_bearish_displacement_flags_long_invalidation(self):
-        candle = {"open": 1.0, "high": 1.01, "low": 0.90, "close": 0.91}
+        candle = {"open": 1.0, "high": 1.01, "low": 0.89, "close": 0.90}
         flagged, reason = scanner.bearish_impulse_conflict(
             candle, atr_value=0.10, relative_volume=1.8
         )
