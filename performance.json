@@ -139,8 +139,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798256100000,
-      "outcome_last_checked_at": "2026-12-26T03:35:26.987778+00:00"
+      "outcome_checked_through_ms": 1798258980000,
+      "outcome_last_checked_at": "2026-12-26T04:23:58.440584+00:00"
     },
     {
       "symbol": "STEEM_USDT",
@@ -280,8 +280,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798256100000,
-      "outcome_last_checked_at": "2026-12-26T03:35:27.339051+00:00"
+      "outcome_checked_through_ms": 1798258980000,
+      "outcome_last_checked_at": "2026-12-26T04:23:58.798179+00:00"
     },
     {
       "symbol": "KITE_USDT",
@@ -423,8 +423,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798256100000,
-      "outcome_last_checked_at": "2026-12-26T03:35:27.690199+00:00"
+      "outcome_checked_through_ms": 1798258980000,
+      "outcome_last_checked_at": "2026-12-26T04:23:59.152123+00:00"
     },
     {
       "symbol": "TUT_USDT",
@@ -558,7 +558,9 @@
           "target_basis": "TP1 جایگزین 1.5R پیش از مانع ساختاری 4h؛ TP2 جایگزین 2.5R"
         }
       },
-      "tp1_hit": false
+      "tp1_hit": false,
+      "outcome_checked_through_ms": 1798258980000,
+      "outcome_last_checked_at": "2026-12-26T04:23:59.507598+00:00"
     }
   ],
   "closed": [
