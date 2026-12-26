@@ -139,8 +139,8 @@
         }
       },
       "tp1_hit": true,
-      "outcome_checked_through_ms": 1798297320000,
-      "outcome_last_checked_at": "2026-12-26T15:02:15.893333+00:00",
+      "outcome_checked_through_ms": 1798299360000,
+      "outcome_last_checked_at": "2026-12-26T15:36:08.040358+00:00",
       "tp1_hit_time": 1798281120000,
       "tp1_alerted": true
     },
@@ -282,8 +282,8 @@
         }
       },
       "tp1_hit": true,
-      "outcome_checked_through_ms": 1798297320000,
-      "outcome_last_checked_at": "2026-12-26T15:02:16.122768+00:00",
+      "outcome_checked_through_ms": 1798299360000,
+      "outcome_last_checked_at": "2026-12-26T15:36:08.398237+00:00",
       "tp1_hit_time": 1798265220000,
       "tp1_alerted": true
     },
@@ -433,8 +433,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798297320000,
-      "outcome_last_checked_at": "2026-12-26T15:02:16.352744+00:00"
+      "outcome_checked_through_ms": 1798299360000,
+      "outcome_last_checked_at": "2026-12-26T15:36:08.746937+00:00"
     },
     {
       "symbol": "VTHO_USDT",
@@ -570,7 +570,9 @@
           "target_basis": "TP1 جایگزین 1.5R پیش از مانع ساختاری 1h؛ TP2 ساختاری از 4h (با سقف 1.5R/2.5R)"
         }
       },
-      "tp1_hit": false
+      "tp1_hit": false,
+      "outcome_checked_through_ms": 1798299360000,
+      "outcome_last_checked_at": "2026-12-26T15:36:09.103962+00:00"
     }
   ],
   "closed": [
