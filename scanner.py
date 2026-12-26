@@ -272,6 +272,30 @@ def get_live_price(symbol):
     raise ValueError(f"Could not retrieve a valid live OURBIT price for {symbol}")
 
 
+def validate_signal_live_price(signal, live_price, max_drift_atr=None):
+    """Reject an alert if the market has invalidated its stop or moved too far before delivery."""
+    side = str(signal.get("side", "")).upper()
+    entry = number(signal.get("entry"))
+    stop = number(signal.get("stop"))
+    price = number(live_price)
+    atr_value = number(signal.get("atr_15m"))
+    if atr_value <= 0 and entry > 0:
+        atr_value = number(signal.get("atr_pct")) * entry
+    if side not in ("LONG", "SHORT") or min(entry, stop, price) <= 0:
+        return False, "قیمت/جهت/حد ضرر نامعتبر است"
+    if side == "LONG" and price <= stop:
+        return False, f"قیمت زنده {price:.8g} به حد ضرر LONG ({stop:.8g}) رسیده یا از آن عبور کرده"
+    if side == "SHORT" and price >= stop:
+        return False, f"قیمت زنده {price:.8g} به حد ضرر SHORT ({stop:.8g}) رسیده یا از آن عبور کرده"
+    limit = MAX_ENTRY_DRIFT_ATR if max_drift_atr is None else max(0.0, float(max_drift_atr))
+    if atr_value > 0 and abs(price - entry) / atr_value > limit:
+        return False, (
+            f"قیمت پیش از ارسال {abs(price - entry) / atr_value:.2f} ATR از ورود مرجع فاصله گرفته "
+            f"(حد مجاز {limit:.2f} ATR)"
+        )
+    return True, None
+
+
 def normalize_candle(row):
     if isinstance(row, list) and len(row) >= 6:
         return {
@@ -1389,6 +1413,39 @@ def breakout_candle_quality(candle, side, sr_data, atr_value, relative_volume=No
 
 
 
+def bearish_impulse_conflict(candle, atr_value, relative_volume,
+                             min_body_atr=0.90, min_relative_volume=1.50,
+                             max_close_strength=0.30):
+    """Flag an unusually forceful bearish displacement that invalidates a fresh LONG trigger."""
+    span = max(number(candle.get("high")) - number(candle.get("low")), 1e-12)
+    body = number(candle.get("open")) - number(candle.get("close"))
+    close_strength = (number(candle.get("close")) - number(candle.get("low"))) / span
+    body_atr = body / atr_value if atr_value > 0 else 0.0
+    volume = number(relative_volume, 0.0)
+    flagged = (
+        body > 0 and body_atr >= min_body_atr
+        and volume >= min_relative_volume
+        and close_strength <= max_close_strength
+    )
+    details = (
+        f"کندل نزولی ضربه‌ای: بدنه {body_atr:.2f} ATR، "
+        f"حجم {volume:.2f}x و بسته‌شدن در {close_strength:.0%} دامنه"
+    ) if flagged else None
+    return flagged, details
+
+
+def entry_quality_score_cap(entry_score):
+    """Prevent strong trend alignment from masking weak entry timing."""
+    value = max(0, min(100, int(round(number(entry_score)))))
+    if value <= 35:
+        return 64
+    if value <= 50:
+        return 72
+    if value <= 65:
+        return 80
+    return 100
+
+
 def trend_quality_score(side, structure, dow_15m, dow_1h, dow_4h, adx_value, regime):
     """Separate directional trend strength from the quality/timing of the entry."""
     aligned = "صعودی" if side == "LONG" else "نزولی"
@@ -1641,6 +1698,9 @@ def analyze(symbol, performance=None):
     # Permit normal volatility around the 15m mean; reject only extended moves.
     not_overextended = abs(current["close"] - e15_20) <= 2.0 * current_atr
     relative_volume_ratio = current["volume"] / avg_volume if avg_volume > 0 else 0.0
+    bearish_impulse, bearish_impulse_reason = bearish_impulse_conflict(
+        current, current_atr, relative_volume_ratio
+    )
     short_shadow_reason = short_shadow_near_miss_reason(
         bearish, current["close"], e15_20, current_rsi,
         short_breakout or short_reclaim, relative_volume_ratio,
@@ -1666,6 +1726,10 @@ def analyze(symbol, performance=None):
                 "%s SHORT near-miss recorded for shadow-only validation: %s",
                 symbol, short_shadow_reason
             )
+
+    if side == "LONG" and bearish_impulse:
+        logging.info("%s LONG rejected: %s", symbol, bearish_impulse_reason)
+        return record_analysis_rejection("long_bearish_volume_impulse")
 
     if not side:
         record_no_setup_diagnostics(
@@ -2142,6 +2206,14 @@ def analyze(symbol, performance=None):
         if htf_gate_reason:
             reasons.append(htf_gate_reason)
 
+    entry_score_cap = entry_quality_score_cap(entry_assessment["score"])
+    if entry_score_cap < 100:
+        score = min(score, entry_score_cap)
+        reasons.append(
+            f"سقف امتیاز {entry_score_cap} اعمال شد: کیفیت نقطه ورود "
+            f"{entry_assessment['score']}/100 اجازه امتیاز بالاتر نمی‌دهد"
+        )
+
     raw_quality_score = max(0, min(100, score))
     calibrated_score, historical_adjustment, calibration_samples, calibrated = historical_score_adjustment(
         raw_quality_score, side, (performance or {}).get("closed", [])
@@ -2158,6 +2230,7 @@ def analyze(symbol, performance=None):
     score = min(score, unconfirmed_breakout_cap)
     if entry_assessment["weak_breakout_combo"] or entry_assessment["score"] <= 35:
         score = min(score, 64)
+    score = min(score, entry_score_cap)
     if calibrated:
         reasons.append(
             f"تعدیل تجربی امتیاز: {historical_adjustment:+.1f} بر اساس {calibration_samples} نتیجه مشابه؛ احتمال برد نیست"
@@ -2192,7 +2265,8 @@ def analyze(symbol, performance=None):
         "depth_imbalance": flow["depth_imbalance"],
         "trade_imbalance": flow["trade_imbalance"],
         "funding_rate": flow["funding_rate"],
-        "btc_bias": btc_bias, "atr_pct": atr_pct, "entry_drift_atr": entry_drift_atr,
+        "btc_bias": btc_bias, "atr_pct": atr_pct, "atr_15m": current_atr,
+        "entry_drift_atr": entry_drift_atr,
         "advanced_context": advanced_context,
         "research_features": research_features,
         "quality_score": score, "raw_quality_score": raw_quality_score,
@@ -3097,6 +3171,21 @@ def main():
             key = f"{symbol}:{signal['side']}"
             if state.get(key) == signal["candle_time"]:
                 continue
+            if ENABLE_SIGNALS:
+                try:
+                    latest_price = get_live_price(symbol)
+                except Exception as exc:
+                    logging.warning("%s %s not sent: final live-price check failed: %s",
+                                    symbol, signal["side"], exc)
+                    record_analysis_rejection("final_live_price_unavailable")
+                    continue
+                still_valid, invalidation_reason = validate_signal_live_price(
+                    signal, latest_price
+                )
+                if not still_valid:
+                    logging.info("%s %s not sent: %s", symbol, signal["side"], invalidation_reason)
+                    record_analysis_rejection("signal_invalidated_before_send")
+                    continue
             found += 1
             logging.info("Candidate: %s %s", symbol, signal["side"])
             # Pending records are outcome trackers only, never a gate on new alerts.
