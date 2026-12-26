@@ -1560,6 +1560,30 @@ def entry_quality_assessment(side, breakout, retest, relative_volume,
         "score_adjustment": score_adjustment,
     }
 
+def higher_timeframe_retest_confluence_bonus(side, sr_1h, dow_4h, vwap_aligned):
+    """Reward a confirmed 1h break/retest when 4h Dow and VWAP agree.
+
+    This is a small, symmetric confirmation bonus. It does not erase weak
+    15m timing, poor volume, opposing OBV/CMF, or existing quality ceilings.
+    """
+    side = str(side).upper()
+    if side not in ("LONG", "SHORT") or not vwap_aligned:
+        return 0
+    level_word = "مقاومت" if side == "LONG" else "حمایت"
+    aligned_dow = "صعودی" if side == "LONG" else "نزولی"
+    breakout = str((sr_1h or {}).get("breakout", ""))
+    retest = str((sr_1h or {}).get("retest", ""))
+    confirmed_1h_retest = (
+        level_word in breakout
+        and "شکست جعلی" not in breakout
+        and "شکست ناموفق" not in breakout
+        and "پولبک موفق" in retest
+    )
+    if confirmed_1h_retest and str(dow_4h).startswith(aligned_dow):
+        return 4
+    return 0
+
+
 def unconfirmed_breakout_quality_cap(side, sr_15m, sr_1h, sr_4h,
                                       dow_1h, dow_4h, relative_volume,
                                       obv_trend, cmf):
@@ -2128,6 +2152,19 @@ def analyze(symbol, performance=None):
     trend_quality = trend_quality_score(
         side, structure, dow_15m, dow_1h, dow_4h, current_adx, regime
     )
+    htf_vwap_aligned = (
+        (side == "LONG" and entry > current_vwap)
+        or (side == "SHORT" and entry < current_vwap)
+    )
+    htf_retest_bonus = higher_timeframe_retest_confluence_bonus(
+        side, sr_1h, dow_4h, htf_vwap_aligned
+    )
+    if htf_retest_bonus:
+        score += htf_retest_bonus
+        trend_quality = min(100, trend_quality + htf_retest_bonus)
+        reasons.append(
+            f"تقویت +{htf_retest_bonus}: پولبک موفق 1h، داو 4h و VWAP هم‌جهت"
+        )
     reasons.extend(entry_assessment["reasons"])
     score += entry_assessment["score_adjustment"]
 
