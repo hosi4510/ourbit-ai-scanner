@@ -1,5 +1,146 @@
 {
-  "pending": [],
+  "pending": [
+    {
+      "symbol": "CC_USDT",
+      "side": "LONG",
+      "entry": 0.08838,
+      "stop": 0.0859355,
+      "tp1": 0.09204675000000001,
+      "tp2": 0.09449125,
+      "candle_time": 1798243200,
+      "created_at": "2026-12-26T00:21:00.581699+00:00",
+      "quality_score": 69,
+      "raw_quality_score": 69,
+      "risk_budget": 0.3,
+      "rsi": 66.95447377855137,
+      "adx": 52.37456226084536,
+      "atr_pct": 0.008227459347622286,
+      "btc_bias": "خنثی",
+      "structure": "سقف و کف بالاتر",
+      "dow_15m": "صعودی (HH/HL)",
+      "dow_1h": "ترکیبی/درحال‌تغییر",
+      "dow_4h": "ترکیبی/درحال‌تغییر",
+      "entry_drift_atr": 0.09626719056974536,
+      "tp1_r": 1.5000000000000029,
+      "tp2_r": 2.4999999999999973,
+      "stop_basis": "15m swing low + volatility buffer; min 0.0018178571",
+      "target_basis": "ATR/R fallback (no valid 15m/1h/4h structure)",
+      "reasons": [
+        "وضعیت نقدینگی: buy_side_liquidity_sweep",
+        "عدم تعادل سه‌کندلی FVG: bullish",
+        "کیفیت ضعیف کندل شکست: بسته‌شدن ضعیف کندل شکست؛ بدون پولبک تأییدشده",
+        "حجم نسبی: 1.68x؛ OBV: bullish؛ CMF: -0.15801575052819436",
+        "شکست سطح در 15m: شکست مقاومت با تثبیت دوکندلی",
+        "شکست 15m بدون پولبک؛ جریمه تقویت‌شده برای ریسک شکست ناموفق",
+        "شکست سطح در 1h: شکست مقاومت با تثبیت کندلی",
+        "بازآزمایی موفق در 1h",
+        "شکست سطح در 4h: شکست اولیه مقاومت؛ در انتظار کندل تأیید",
+        "داو 15m هم‌جهت",
+        "هم‌جهت با VWAP",
+        "قدرت روند مناسب و دارای تأیید جهت",
+        "ساختار بازار 15m هم‌جهت",
+        "تارگت دوم/سطح ساختاری کامل نیست؛ امتیاز اندکی کاهش یافت",
+        "دو کندل 15m بالای/پایین سطح شکست بسته شدند؛ تثبیت اولیه تأیید شد",
+        "حجم مناسب برای تأیید حرکت",
+        "RSI نزدیک اشباع خرید (67.0)",
+        "بسته‌شدن کندل در موقعیت ضعیف دامنه",
+        "CMF مخالف جهت معامله؛ فشار جریان پول تأییدکننده نیست",
+        "تقویت محدود کیفیت LONG: شکست مقاومت در 15m و حداقل یک تایم‌فریم بالاتر",
+        "سقف امتیاز اعمال شد: چند داده بازار در دسترس نیست",
+        "ساختار 1h و 4h هم‌جهت نیست؛ سقف کیفیت 69",
+        "کالیبراسیون تاریخی هنوز فعال نشد: فقط 9 نتیجه در بازه امتیاز مشابه؛ حداقل 20 لازم است"
+      ],
+      "advanced_context": {
+        "regime": {
+          "regime": "trending",
+          "trend": "bullish",
+          "atr_pct": 0.008220948073972388
+        },
+        "patterns": {
+          "patterns": [],
+          "long_points": 0,
+          "short_points": 0
+        },
+        "liquidity_sweep": {
+          "signal": "buy_side_liquidity_sweep",
+          "level": 0.08879,
+          "long_points": 0,
+          "short_points": 4
+        },
+        "fvg": {
+          "direction": "bullish",
+          "lower": 0.08796,
+          "upper": 0.08821,
+          "long_points": 2,
+          "short_points": 0
+        },
+        "order_block_proxy": {
+          "direction": "none",
+          "lower": null,
+          "upper": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "volume": {
+          "relative_volume": 1.6822976755763697,
+          "obv_trend": "bullish",
+          "cmf": -0.15801575052819436,
+          "long_points": 1,
+          "short_points": 2
+        },
+        "long_points": 3,
+        "short_points": 6
+      },
+      "research_features": {
+        "schema": "ourbit_research_features_v1",
+        "side": "LONG",
+        "regime": "trending",
+        "price_structure": {
+          "market_structure": "سقف و کف بالاتر",
+          "aligned": true,
+          "opposed": false,
+          "breakout_states": {
+            "15m": "two_close_hold",
+            "1h": "break_retest",
+            "4h": "initial_break"
+          }
+        },
+        "trend": {
+          "dow_states": {
+            "15m": "aligned",
+            "1h": "mixed_or_unknown",
+            "4h": "mixed_or_unknown"
+          },
+          "aligned_timeframes": 1,
+          "opposed_timeframes": 0
+        },
+        "momentum_volatility": {
+          "rsi_15m": 66.95447377855137,
+          "adx_15m": 52.37456226084536,
+          "atr_pct": 0.008227459347622286
+        },
+        "volume_participation": {
+          "relative_volume": 1.6822976755763697,
+          "obv_trend": "bullish",
+          "cmf": -0.15801575052819436
+        },
+        "ohlcv_pattern_proxies": {
+          "patterns": [],
+          "liquidity_sweep": "buy_side_liquidity_sweep",
+          "fvg_direction": "bullish",
+          "order_block_proxy_direction": "none"
+        },
+        "entry_execution": {
+          "vwap_aligned": true,
+          "entry_drift_atr": 0.09626719056974536,
+          "tp1_r": 1.5000000000000029,
+          "tp2_r": 2.4999999999999973,
+          "target_basis": "ATR/R fallback (no valid 15m/1h/4h structure)"
+        }
+      },
+      "tp1_hit": false
+    }
+  ],
   "closed": [
     {
       "symbol": "PIEVERSE_USDT",
