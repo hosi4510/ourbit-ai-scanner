@@ -139,8 +139,8 @@
         }
       },
       "tp1_hit": true,
-      "outcome_checked_through_ms": 1798290960000,
-      "outcome_last_checked_at": "2026-12-26T13:16:15.727766+00:00",
+      "outcome_checked_through_ms": 1798293420000,
+      "outcome_last_checked_at": "2026-12-26T13:57:04.674479+00:00",
       "tp1_hit_time": 1798281120000,
       "tp1_alerted": true
     },
@@ -282,8 +282,8 @@
         }
       },
       "tp1_hit": true,
-      "outcome_checked_through_ms": 1798290960000,
-      "outcome_last_checked_at": "2026-12-26T13:16:16.086592+00:00",
+      "outcome_checked_through_ms": 1798293420000,
+      "outcome_last_checked_at": "2026-12-26T13:57:05.004449+00:00",
       "tp1_hit_time": 1798265220000,
       "tp1_alerted": true
     },
@@ -433,8 +433,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798290960000,
-      "outcome_last_checked_at": "2026-12-26T13:16:16.448555+00:00"
+      "outcome_checked_through_ms": 1798293420000,
+      "outcome_last_checked_at": "2026-12-26T13:57:05.662319+00:00"
     },
     {
       "symbol": "RECALL_USDT",
@@ -579,7 +579,9 @@
           "target_basis": "TP1 ساختاری از 4h؛ TP2 ساختاری از 4h (با سقف 1.5R/2.5R)؛ مانع نزدیک، TP1 زیر 1.2R"
         }
       },
-      "tp1_hit": false
+      "tp1_hit": false,
+      "outcome_checked_through_ms": 1798293420000,
+      "outcome_last_checked_at": "2026-12-26T13:57:05.991451+00:00"
     }
   ],
   "closed": [
