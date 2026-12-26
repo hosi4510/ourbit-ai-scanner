@@ -139,8 +139,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798270260000,
-      "outcome_last_checked_at": "2026-12-26T07:31:31.708788+00:00"
+      "outcome_checked_through_ms": 1798273020000,
+      "outcome_last_checked_at": "2026-12-26T08:17:01.012379+00:00"
     },
     {
       "symbol": "STEEM_USDT",
@@ -280,8 +280,8 @@
         }
       },
       "tp1_hit": true,
-      "outcome_checked_through_ms": 1798270260000,
-      "outcome_last_checked_at": "2026-12-26T07:31:31.944052+00:00",
+      "outcome_checked_through_ms": 1798273020000,
+      "outcome_last_checked_at": "2026-12-26T08:17:01.270481+00:00",
       "tp1_hit_time": 1798265220000,
       "tp1_alerted": true
     },
@@ -418,8 +418,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798270260000,
-      "outcome_last_checked_at": "2026-12-26T07:31:32.167692+00:00"
+      "outcome_checked_through_ms": 1798273020000,
+      "outcome_last_checked_at": "2026-12-26T08:17:01.515893+00:00"
     }
   ],
   "closed": [
