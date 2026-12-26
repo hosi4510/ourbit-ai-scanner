@@ -139,8 +139,8 @@
         }
       },
       "tp1_hit": true,
-      "outcome_checked_through_ms": 1798301400000,
-      "outcome_last_checked_at": "2026-12-26T16:10:48.573140+00:00",
+      "outcome_checked_through_ms": 1798303560000,
+      "outcome_last_checked_at": "2026-12-26T16:46:44.690893+00:00",
       "tp1_hit_time": 1798281120000,
       "tp1_alerted": true
     },
@@ -282,8 +282,8 @@
         }
       },
       "tp1_hit": true,
-      "outcome_checked_through_ms": 1798301400000,
-      "outcome_last_checked_at": "2026-12-26T16:10:48.934128+00:00",
+      "outcome_checked_through_ms": 1798303560000,
+      "outcome_last_checked_at": "2026-12-26T16:46:45.026775+00:00",
       "tp1_hit_time": 1798265220000,
       "tp1_alerted": true
     },
@@ -433,8 +433,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798301400000,
-      "outcome_last_checked_at": "2026-12-26T16:10:49.274469+00:00"
+      "outcome_checked_through_ms": 1798303560000,
+      "outcome_last_checked_at": "2026-12-26T16:46:45.370696+00:00"
     },
     {
       "symbol": "VTHO_USDT",
@@ -571,8 +571,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798301400000,
-      "outcome_last_checked_at": "2026-12-26T16:10:49.663246+00:00"
+      "outcome_checked_through_ms": 1798303560000,
+      "outcome_last_checked_at": "2026-12-26T16:46:45.755824+00:00"
     },
     {
       "symbol": "EDGEX_USDT",
@@ -710,7 +710,9 @@
           "target_basis": "TP1 ساختاری از 4h؛ TP2 جایگزین 2.5R (سطح بعدی معتبر پیدا نشد)"
         }
       },
-      "tp1_hit": false
+      "tp1_hit": false,
+      "outcome_checked_through_ms": 1798303560000,
+      "outcome_last_checked_at": "2026-12-26T16:46:46.101549+00:00"
     },
     {
       "symbol": "SAGA_USDT",
@@ -845,7 +847,9 @@
           "target_basis": "ATR/R fallback (no valid 15m/1h/4h structure)"
         }
       },
-      "tp1_hit": false
+      "tp1_hit": false,
+      "outcome_checked_through_ms": 1798303560000,
+      "outcome_last_checked_at": "2026-12-26T16:46:46.746778+00:00"
     }
   ],
   "closed": [
