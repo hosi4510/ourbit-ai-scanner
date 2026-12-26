@@ -139,8 +139,8 @@
         }
       },
       "tp1_hit": true,
-      "outcome_checked_through_ms": 1798321920000,
-      "outcome_last_checked_at": "2026-12-26T21:52:44.886161+00:00",
+      "outcome_checked_through_ms": 1798323660000,
+      "outcome_last_checked_at": "2026-12-26T22:21:48.244515+00:00",
       "tp1_hit_time": 1798281120000,
       "tp1_alerted": true
     },
@@ -282,8 +282,8 @@
         }
       },
       "tp1_hit": true,
-      "outcome_checked_through_ms": 1798321920000,
-      "outcome_last_checked_at": "2026-12-26T21:52:45.272089+00:00",
+      "outcome_checked_through_ms": 1798323660000,
+      "outcome_last_checked_at": "2026-12-26T22:21:48.570205+00:00",
       "tp1_hit_time": 1798265220000,
       "tp1_alerted": true
     },
@@ -433,8 +433,8 @@
         }
       },
       "tp1_hit": true,
-      "outcome_checked_through_ms": 1798321920000,
-      "outcome_last_checked_at": "2026-12-26T21:52:45.680902+00:00",
+      "outcome_checked_through_ms": 1798323660000,
+      "outcome_last_checked_at": "2026-12-26T22:21:48.893444+00:00",
       "tp1_hit_time": 1798305060000,
       "tp1_alerted": true
     },
@@ -575,8 +575,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798321920000,
-      "outcome_last_checked_at": "2026-12-26T21:52:46.042813+00:00"
+      "outcome_checked_through_ms": 1798323660000,
+      "outcome_last_checked_at": "2026-12-26T22:21:49.223149+00:00"
     },
     {
       "symbol": "POWR_USDT",
@@ -722,8 +722,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798321920000,
-      "outcome_last_checked_at": "2026-12-26T21:52:46.789347+00:00"
+      "outcome_checked_through_ms": 1798323660000,
+      "outcome_last_checked_at": "2026-12-26T22:21:49.548887+00:00"
     }
   ],
   "closed": [
