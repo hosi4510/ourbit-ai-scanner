@@ -42,6 +42,7 @@ This is an experimental rule-based scanner, not an AI model and not a profitabil
 - A contradictory 15m market structure receives a 10-point penalty and caps the signal score at 64.
 - A fresh 15m S/R break is treated as provisional on its first closed candle; breakout-driven confirmation requires a successful retest or two consecutive closes beyond the level. The entry-quality score separately penalizes unconfirmed breaks.
 - When BTC 4h bias is bearish, LONG candidates require either a confirmed 15m resistance retest or a strong EMA20 reclaim with aligned 15m structure and 15m/1h Dow trends.
+- A provisional 15m break normally has a 64-point quality ceiling. The ceiling may rise to 74 only when both 1h and 4h show confirmed aligned breaks, both higher-timeframe Dow trends agree, relative volume is at least 1.20x, OBV agrees, and CMF is not materially opposed. This is a score-ceiling exception, not a hard entry bypass; weak-entry and higher-timeframe safety caps still apply.
 - Historical score adjustment activates only after at least 20 matured outcomes in the same side and 10-point raw-score bucket. It shrinks bucket results toward the side-wide average estimated R and is capped at +/-8 points. It is not a win probability; until the sample threshold is met, the raw score is retained.
 
 
