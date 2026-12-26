@@ -896,3 +896,77 @@ class BreakoutFollowThroughTests(unittest.TestCase):
                          "close": 98.2, "volume": 300.0})
         result = scanner.support_resistance_analysis(rows, 98.2, 1.0)
         self.assertIn("در انتظار کندل تأیید", result["breakout"])
+
+
+class UnconfirmedBreakoutQualityCapTests(unittest.TestCase):
+    def setUp(self):
+        self.sr_15m = {
+            "breakout": "شکست اولیه مقاومت؛ در انتظار کندل تأیید",
+            "retest": "بدون بازآزمایی",
+        }
+        self.sr_1h = {
+            "breakout": "شکست مقاومت با تثبیت دوکندلی",
+            "retest": "بدون بازآزمایی",
+        }
+        self.sr_4h = {
+            "breakout": "شکست مقاومت با تثبیت دوکندلی",
+            "retest": "بدون بازآزمایی",
+        }
+
+    def cap(self, **overrides):
+        args = {
+            "side": "LONG",
+            "sr_15m": self.sr_15m,
+            "sr_1h": self.sr_1h,
+            "sr_4h": self.sr_4h,
+            "dow_1h": "صعودی (HH/HL)",
+            "dow_4h": "صعودی (HH/HL)",
+            "relative_volume": 1.5,
+            "obv_trend": "bullish",
+            "cmf": 0.12,
+        }
+        args.update(overrides)
+        return scanner.unconfirmed_breakout_quality_cap(**args)
+
+    def test_strong_dual_higher_timeframe_confirmation_raises_ceiling_to_74(self):
+        self.assertEqual(self.cap(), 74)
+
+    def test_weak_volume_and_opposing_obv_keep_ceiling_at_64(self):
+        self.assertEqual(self.cap(relative_volume=0.81, obv_trend="bearish"), 64)
+
+    def test_opposing_one_hour_dow_keeps_ceiling_at_64(self):
+        self.assertEqual(self.cap(dow_1h="نزولی (LH/LL)"), 64)
+
+    def test_both_higher_timeframe_breaks_must_be_confirmed(self):
+        weak_1h = dict(self.sr_1h, breakout="بدون شکست معتبر")
+        self.assertEqual(self.cap(sr_1h=weak_1h), 64)
+
+    def test_confirmed_15m_retest_removes_this_specific_ceiling(self):
+        confirmed_15m = dict(
+            self.sr_15m,
+            breakout="شکست مقاومت با تثبیت کندلی",
+            retest="پولبک موفق به مقاومت شکسته‌شده",
+        )
+        self.assertEqual(self.cap(sr_15m=confirmed_15m), 100)
+
+    def test_short_logic_is_mirrored(self):
+        sr_15m = {
+            "breakout": "شکست اولیه حمایت؛ در انتظار کندل تأیید",
+            "retest": "بدون بازآزمایی",
+        }
+        sr_1h = {
+            "breakout": "شکست حمایت با تثبیت دوکندلی",
+            "retest": "بدون بازآزمایی",
+        }
+        sr_4h = {
+            "breakout": "شکست حمایت با تثبیت دوکندلی",
+            "retest": "بدون بازآزمایی",
+        }
+        self.assertEqual(
+            scanner.unconfirmed_breakout_quality_cap(
+                "SHORT", sr_15m, sr_1h, sr_4h,
+                "نزولی (LH/LL)", "نزولی (LH/LL)",
+                1.5, "bearish", -0.12
+            ),
+            74,
+        )
