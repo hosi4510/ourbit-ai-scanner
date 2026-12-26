@@ -138,9 +138,11 @@
           "target_basis": "ATR/R fallback (no valid 15m/1h/4h structure)"
         }
       },
-      "tp1_hit": false,
-      "outcome_checked_through_ms": 1798279920000,
-      "outcome_last_checked_at": "2026-12-26T10:12:50.848599+00:00"
+      "tp1_hit": true,
+      "outcome_checked_through_ms": 1798282020000,
+      "outcome_last_checked_at": "2026-12-26T10:47:36.025283+00:00",
+      "tp1_hit_time": 1798281120000,
+      "tp1_alerted": true
     },
     {
       "symbol": "STEEM_USDT",
@@ -280,10 +282,157 @@
         }
       },
       "tp1_hit": true,
-      "outcome_checked_through_ms": 1798279920000,
-      "outcome_last_checked_at": "2026-12-26T10:12:51.193456+00:00",
+      "outcome_checked_through_ms": 1798282020000,
+      "outcome_last_checked_at": "2026-12-26T10:47:36.283944+00:00",
       "tp1_hit_time": 1798265220000,
       "tp1_alerted": true
+    },
+    {
+      "symbol": "BREV_USDT",
+      "side": "LONG",
+      "entry": 0.06442,
+      "stop": 0.06329575,
+      "tp1": 0.06610637500000002,
+      "tp2": 0.06723062500000002,
+      "candle_time": 1798281000,
+      "created_at": "2026-12-26T10:55:03.566191+00:00",
+      "quality_score": 58,
+      "raw_quality_score": 58,
+      "risk_budget": 0.3,
+      "rsi": 67.0222523315354,
+      "adx": 17.157482644784057,
+      "atr_pct": 0.005067192974675159,
+      "btc_bias": "خنثی",
+      "structure": "سقف و کف بالاتر",
+      "dow_15m": "ترکیبی/درحال‌تغییر",
+      "dow_1h": "نزولی (LH/LL)",
+      "dow_4h": "صعودی (HH/HL)",
+      "entry_drift_atr": 0.5207877461706852,
+      "tp1_r": 1.5000000000000062,
+      "tp2_r": 2.499999999999994,
+      "stop_basis": "15m swing low + volatility buffer; min 0.00081607143",
+      "target_basis": "TP1 جایگزین 1.5R پیش از مانع ساختاری 4h؛ TP2 ساختاری از 1h (با سقف 1.5R/2.5R)",
+      "reasons": [
+        "رژیم رنج؛ شکست‌ها نیازمند تأیید و تثبیت بیشترند",
+        "الگوهای کندلی: outside_bar",
+        "عدم تعادل سه‌کندلی FVG: bullish",
+        "ناحیه کندلی شبیه Order Block (صرفاً proxy): bullish",
+        "حجم نسبی: 0.66x؛ OBV: bearish؛ CMF: -0.009540350523540176",
+        "شکست سطح در 1h: شکست مقاومت با تثبیت کندلی",
+        "بازآزمایی موفق در 1h",
+        "داو 1h مخالف",
+        "داو 4h هم‌جهت",
+        "هم‌جهت با VWAP",
+        "ساختار بازار 15m هم‌جهت",
+        "تارگت دوم/سطح ساختاری کامل نیست؛ امتیاز اندکی کاهش یافت",
+        "شکست 15m بدون پولبک یا تثبیت دوکندلی؛ ورود زودهنگام و پرریسک‌تر",
+        "حجم شکست بسیار ضعیف (0.66x)",
+        "RSI نزدیک اشباع خرید (67.0)",
+        "ترکیب شکست بدون پولبک، حجم ضعیف و RSI کشیده؛ سقف امتیاز کل 64",
+        "رژیم رنج؛ کاهش محدود کیفیت و نیاز به تأیید شکست",
+        "حجم نسبی بسیار ضعیف (0.66x)؛ کاهش کیفیت شکست",
+        "OBV مخالف جهت معامله؛ تأیید جریان حجم وجود ندارد",
+        "سقف امتیاز 74: سه یا چند شاهد مستقلِ مخالف جهت",
+        "تقویت محدود کیفیت LONG: شکست مقاومت در 15m و حداقل یک تایم‌فریم بالاتر",
+        "سقف امتیاز 64 اعمال شد: شکست 15m بدون پولبک/تثبیت و تأیید کامل هم‌زمان 1h و 4h وجود ندارد",
+        "کیفیت نقطه ورود ضعیف است؛ امتیاز کل حداکثر 64 شد",
+        "سقف امتیاز اعمال شد: چند داده بازار در دسترس نیست",
+        "یکی از تایم‌فریم‌های 1h یا 4h هم‌جهت نیست؛ سقف کیفیت 79",
+        "کالیبراسیون تاریخی هنوز فعال نشد: فقط 1 نتیجه در بازه امتیاز مشابه؛ حداقل 20 لازم است"
+      ],
+      "advanced_context": {
+        "regime": {
+          "regime": "ranging",
+          "trend": "bullish",
+          "atr_pct": 0.005080600333518657
+        },
+        "patterns": {
+          "patterns": [
+            "outside_bar"
+          ],
+          "long_points": 0,
+          "short_points": 0
+        },
+        "liquidity_sweep": {
+          "signal": "none",
+          "level": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "fvg": {
+          "direction": "bullish",
+          "lower": 0.06348,
+          "upper": 0.06351,
+          "long_points": 2,
+          "short_points": 0
+        },
+        "order_block_proxy": {
+          "direction": "bullish",
+          "lower": 0.06351,
+          "upper": 0.06372,
+          "long_points": 2,
+          "short_points": 0
+        },
+        "volume": {
+          "relative_volume": 0.6624425306179548,
+          "obv_trend": "bearish",
+          "cmf": -0.009540350523540176,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "long_points": 4,
+        "short_points": 0
+      },
+      "research_features": {
+        "schema": "ourbit_research_features_v1",
+        "side": "LONG",
+        "regime": "ranging",
+        "price_structure": {
+          "market_structure": "سقف و کف بالاتر",
+          "aligned": true,
+          "opposed": false,
+          "breakout_states": {
+            "15m": "initial_break",
+            "1h": "break_retest",
+            "4h": "none_or_unaligned"
+          }
+        },
+        "trend": {
+          "dow_states": {
+            "15m": "mixed_or_unknown",
+            "1h": "opposed",
+            "4h": "aligned"
+          },
+          "aligned_timeframes": 1,
+          "opposed_timeframes": 1
+        },
+        "momentum_volatility": {
+          "rsi_15m": 67.0222523315354,
+          "adx_15m": 17.157482644784057,
+          "atr_pct": 0.005067192974675159
+        },
+        "volume_participation": {
+          "relative_volume": 0.6624425306179548,
+          "obv_trend": "bearish",
+          "cmf": -0.009540350523540176
+        },
+        "ohlcv_pattern_proxies": {
+          "patterns": [
+            "outside_bar"
+          ],
+          "liquidity_sweep": "none",
+          "fvg_direction": "bullish",
+          "order_block_proxy_direction": "bullish"
+        },
+        "entry_execution": {
+          "vwap_aligned": true,
+          "entry_drift_atr": 0.5207877461706852,
+          "tp1_r": 1.5000000000000062,
+          "tp2_r": 2.499999999999994,
+          "target_basis": "TP1 جایگزین 1.5R پیش از مانع ساختاری 4h؛ TP2 ساختاری از 1h (با سقف 1.5R/2.5R)"
+        }
+      },
+      "tp1_hit": false
     }
   ],
   "closed": [
@@ -12813,6 +12962,16 @@
       "detection_delay_seconds": 348.95,
       "delivery_delay_seconds": 1.11,
       "telegram_message_id": 643
+    },
+    {
+      "id": "CC_USDT:LONG:1798243200:TP1",
+      "event_candle_closed_at": "2026-12-26T10:32:00+00:00",
+      "detected_at": "2026-12-26T10:47:36.025169+00:00",
+      "send_started_at": "2026-12-26T10:47:36.283986+00:00",
+      "sent_at": "2026-12-26T10:47:36.814403+00:00",
+      "detection_delay_seconds": 936.03,
+      "delivery_delay_seconds": 0.79,
+      "telegram_message_id": 644
     }
   ],
   "research_analytics": {
