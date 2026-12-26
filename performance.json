@@ -139,8 +139,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798277700000,
-      "outcome_last_checked_at": "2026-12-26T09:35:48.266687+00:00"
+      "outcome_checked_through_ms": 1798279920000,
+      "outcome_last_checked_at": "2026-12-26T10:12:50.848599+00:00"
     },
     {
       "symbol": "STEEM_USDT",
@@ -280,8 +280,8 @@
         }
       },
       "tp1_hit": true,
-      "outcome_checked_through_ms": 1798277700000,
-      "outcome_last_checked_at": "2026-12-26T09:35:48.490612+00:00",
+      "outcome_checked_through_ms": 1798279920000,
+      "outcome_last_checked_at": "2026-12-26T10:12:51.193456+00:00",
       "tp1_hit_time": 1798265220000,
       "tp1_alerted": true
     }
