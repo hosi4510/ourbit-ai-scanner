@@ -139,8 +139,8 @@
         }
       },
       "tp1_hit": true,
-      "outcome_checked_through_ms": 1798305360000,
-      "outcome_last_checked_at": "2026-12-26T17:16:25.808998+00:00",
+      "outcome_checked_through_ms": 1798308180000,
+      "outcome_last_checked_at": "2026-12-26T18:03:20.212344+00:00",
       "tp1_hit_time": 1798281120000,
       "tp1_alerted": true
     },
@@ -282,8 +282,8 @@
         }
       },
       "tp1_hit": true,
-      "outcome_checked_through_ms": 1798305360000,
-      "outcome_last_checked_at": "2026-12-26T17:16:26.194960+00:00",
+      "outcome_checked_through_ms": 1798308180000,
+      "outcome_last_checked_at": "2026-12-26T18:03:20.474701+00:00",
       "tp1_hit_time": 1798265220000,
       "tp1_alerted": true
     },
@@ -433,8 +433,8 @@
         }
       },
       "tp1_hit": true,
-      "outcome_checked_through_ms": 1798305360000,
-      "outcome_last_checked_at": "2026-12-26T17:16:26.462422+00:00",
+      "outcome_checked_through_ms": 1798308180000,
+      "outcome_last_checked_at": "2026-12-26T18:03:20.735255+00:00",
       "tp1_hit_time": 1798305060000,
       "tp1_alerted": true
     },
@@ -575,8 +575,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798305360000,
-      "outcome_last_checked_at": "2026-12-26T17:16:26.985346+00:00"
+      "outcome_checked_through_ms": 1798308180000,
+      "outcome_last_checked_at": "2026-12-26T18:03:21.024944+00:00"
     }
   ],
   "closed": [
