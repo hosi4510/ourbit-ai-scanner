@@ -1033,3 +1033,57 @@ class RangingBreakoutQualityCapTests(unittest.TestCase):
             "LONG", "ranging", 17.5, sr_15m, sr_1h, True
         )
         self.assertEqual(cap, 68)
+
+
+
+class HigherTimeframeRetestConfluenceBonusTests(unittest.TestCase):
+    def setUp(self):
+        self.sr_1h_long = {
+            "breakout": "شکست مقاومت با تثبیت کندلی",
+            "retest": "پولبک موفق به مقاومت شکسته‌شده",
+        }
+        self.sr_1h_short = {
+            "breakout": "شکست حمایت با تثبیت کندلی",
+            "retest": "پولبک موفق به حمایت شکسته‌شده",
+        }
+
+    def test_long_gets_small_bonus_when_1h_retest_4h_dow_and_vwap_align(self):
+        self.assertEqual(
+            scanner.higher_timeframe_retest_confluence_bonus(
+                "LONG", self.sr_1h_long, "صعودی (HH/HL)", True
+            ),
+            4,
+        )
+
+    def test_short_logic_is_symmetric(self):
+        self.assertEqual(
+            scanner.higher_timeframe_retest_confluence_bonus(
+                "SHORT", self.sr_1h_short, "نزولی (LH/LL)", True
+            ),
+            4,
+        )
+
+    def test_no_bonus_without_successful_retest(self):
+        pending = dict(self.sr_1h_long, retest="بدون بازآزمایی")
+        self.assertEqual(
+            scanner.higher_timeframe_retest_confluence_bonus(
+                "LONG", pending, "صعودی (HH/HL)", True
+            ),
+            0,
+        )
+
+    def test_no_bonus_when_four_hour_dow_opposes(self):
+        self.assertEqual(
+            scanner.higher_timeframe_retest_confluence_bonus(
+                "LONG", self.sr_1h_long, "نزولی (LH/LL)", True
+            ),
+            0,
+        )
+
+    def test_no_bonus_when_vwap_opposes(self):
+        self.assertEqual(
+            scanner.higher_timeframe_retest_confluence_bonus(
+                "LONG", self.sr_1h_long, "صعودی (HH/HL)", False
+            ),
+            0,
+        )
