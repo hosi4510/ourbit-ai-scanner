@@ -1507,6 +1507,65 @@ def entry_quality_assessment(side, breakout, retest, relative_volume,
         "score_adjustment": score_adjustment,
     }
 
+def unconfirmed_breakout_quality_cap(side, sr_15m, sr_1h, sr_4h,
+                                      dow_1h, dow_4h, relative_volume,
+                                      obv_trend, cmf):
+    """Allow a higher score ceiling only when both higher timeframes independently confirm.
+
+    A provisional 15m break remains capped at 64 by default. The ceiling may
+    rise to 74 only when 1h and 4h both confirm the same directional break,
+    both Dow trends align, and volume/OBV/CMF do not contradict the setup.
+    This is a quality ceiling, not a signal gate or a win-probability estimate.
+    """
+    side = str(side).upper()
+    level_word = "مقاومت" if side == "LONG" else "حمایت"
+    aligned = "صعودی" if side == "LONG" else "نزولی"
+    opposing_cmf = (
+        (side == "LONG" and number(cmf, float("nan")) <= -0.10)
+        or (side == "SHORT" and number(cmf, float("nan")) >= 0.10)
+    )
+
+    breakout_15m = str((sr_15m or {}).get("breakout", ""))
+    retest_15m = str((sr_15m or {}).get("retest", ""))
+    provisional_15m = (
+        level_word in breakout_15m
+        and "شکست جعلی" not in breakout_15m
+        and "شکست ناموفق" not in breakout_15m
+        and "پولبک موفق" not in retest_15m
+        and "تثبیت دوکندلی" not in breakout_15m
+    )
+    if not provisional_15m:
+        return 100
+
+    def higher_timeframe_confirmed(data):
+        breakout = str((data or {}).get("breakout", ""))
+        retest = str((data or {}).get("retest", ""))
+        valid = (
+            level_word in breakout
+            and "شکست جعلی" not in breakout
+            and "شکست ناموفق" not in breakout
+        )
+        return valid and (
+            "پولبک موفق" in retest
+            or "تثبیت دوکندلی" in breakout
+            or "تثبیت کندلی" in breakout
+        )
+
+    strong_volume_confirmation = (
+        number(relative_volume, 0.0) >= 1.20
+        and str(obv_trend) == ("bullish" if side == "LONG" else "bearish")
+        and math.isfinite(number(cmf, float("nan")))
+        and not opposing_cmf
+    )
+    higher_timeframes_aligned = (
+        str(dow_1h).startswith(aligned)
+        and str(dow_4h).startswith(aligned)
+        and higher_timeframe_confirmed(sr_1h)
+        and higher_timeframe_confirmed(sr_4h)
+    )
+    return 74 if higher_timeframes_aligned and strong_volume_confirmation else 64
+
+
 def analyze(symbol, performance=None):
     # Multi-timeframe trend + conservative 15m breakout confirmation.
     h4 = get_candles(symbol, "Hour4", 220)
@@ -2039,10 +2098,23 @@ def analyze(symbol, performance=None):
         aligned_15m_break
         and "تثبیت دوکندلی" in str(sr_15m.get("breakout", ""))
     )
-    if (aligned_15m_break and "پولبک موفق" not in sr_15m["retest"]
-            and not confirmed_15m_hold):
-        score = min(score, 64)
-        reasons.append("سقف امتیاز 64 اعمال شد: شکست 15m هنوز پولبک یا تثبیت دوکندلی ندارد")
+    unconfirmed_breakout_cap = unconfirmed_breakout_quality_cap(
+        side, sr_15m, sr_1h, sr_4h, dow_1h, dow_4h,
+        volume_context.get("relative_volume"),
+        volume_context.get("obv_trend"), volume_context.get("cmf")
+    )
+    if unconfirmed_breakout_cap < 100:
+        score = min(score, unconfirmed_breakout_cap)
+        if unconfirmed_breakout_cap == 74:
+            reasons.append(
+                "سقف امتیاز 74: شکست 15m هنوز تأیید نشده، اما شکست 1h و 4h، "
+                "داو و جریان حجم هم‌جهت‌اند"
+            )
+        else:
+            reasons.append(
+                "سقف امتیاز 64 اعمال شد: شکست 15m بدون پولبک/تثبیت و "
+                "تأیید کامل هم‌زمان 1h و 4h وجود ندارد"
+            )
     if structure_opposed:
         score = min(score, 64)
         reasons.append("سقف امتیاز 64 اعمال شد: ساختار 15m با جهت سیگنال متناقض است")
@@ -2082,7 +2154,8 @@ def analyze(symbol, performance=None):
         score = min(score, 74)
     elif context_conflicts == 2:
         score = min(score, 82)
-    # Historical calibration must never lift a weak-entry ceiling.
+    # Historical calibration must never lift structural or weak-entry ceilings.
+    score = min(score, unconfirmed_breakout_cap)
     if entry_assessment["weak_breakout_combo"] or entry_assessment["score"] <= 35:
         score = min(score, 64)
     if calibrated:
