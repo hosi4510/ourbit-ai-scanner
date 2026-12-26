@@ -970,3 +970,66 @@ class UnconfirmedBreakoutQualityCapTests(unittest.TestCase):
             ),
             74,
         )
+
+
+
+class RangingBreakoutQualityCapTests(unittest.TestCase):
+    def setUp(self):
+        self.sr_15m_short = {
+            "breakout": "شکست اولیه حمایت؛ در انتظار کندل تأیید",
+            "retest": "بدون بازآزمایی",
+        }
+        self.sr_1h_short = {
+            "breakout": "شکست اولیه حمایت؛ در انتظار کندل تأیید",
+            "retest": "بدون بازآزمایی",
+        }
+        self.sr_1h_confirmed_short = {
+            "breakout": "شکست حمایت با تثبیت دوکندلی",
+            "retest": "بدون بازآزمایی",
+        }
+
+    def test_saga_like_short_in_range_with_low_adx_is_capped_not_rejected(self):
+        cap, reason = scanner.ranging_breakout_quality_cap(
+            "SHORT", "ranging", 16.9, self.sr_15m_short,
+            self.sr_1h_short, True
+        )
+        self.assertEqual(cap, 68)
+        self.assertIn("1h تأیید نشده", reason)
+
+    def test_opposing_vwap_reduces_the_ceiling_further(self):
+        cap, reason = scanner.ranging_breakout_quality_cap(
+            "SHORT", "ranging", 16.9, self.sr_15m_short,
+            self.sr_1h_short, False
+        )
+        self.assertEqual(cap, 62)
+        self.assertIn("مخالف VWAP", reason)
+
+    def test_confirmed_one_hour_break_removes_range_provisional_cap(self):
+        cap, reason = scanner.ranging_breakout_quality_cap(
+            "SHORT", "ranging", 16.9, self.sr_15m_short,
+            self.sr_1h_confirmed_short, True
+        )
+        self.assertEqual(cap, 100)
+        self.assertIsNone(reason)
+
+    def test_trending_regime_is_not_penalized_by_this_cap(self):
+        cap, reason = scanner.ranging_breakout_quality_cap(
+            "SHORT", "trending", 16.9, self.sr_15m_short,
+            self.sr_1h_short, True
+        )
+        self.assertEqual(cap, 100)
+        self.assertIsNone(reason)
+
+    def test_long_logic_is_symmetric(self):
+        sr_15m = {
+            "breakout": "شکست اولیه مقاومت؛ در انتظار کندل تأیید",
+            "retest": "بدون بازآزمایی",
+        }
+        sr_1h = {
+            "breakout": "شکست اولیه مقاومت؛ در انتظار کندل تأیید",
+            "retest": "بدون بازآزمایی",
+        }
+        cap, _ = scanner.ranging_breakout_quality_cap(
+            "LONG", "ranging", 17.5, sr_15m, sr_1h, True
+        )
+        self.assertEqual(cap, 68)

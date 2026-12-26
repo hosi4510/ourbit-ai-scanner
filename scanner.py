@@ -1340,6 +1340,59 @@ def apply_side_specific_quality_adjustments(score, side, structure, regime, sr_1
     return max(0, min(100, int(round(score)))), reasons
 
 
+def ranging_breakout_quality_cap(side, regime, adx_value, sr_15m, sr_1h,
+                                    vwap_aligned):
+    """Apply a soft score ceiling to provisional breakouts in weak/ranging conditions.
+
+    A single confirmed 4h move must not outweigh an unconfirmed 15m trigger and
+    an unconfirmed 1h structure when ADX still describes a range. This is a
+    symmetric LONG/SHORT quality adjustment, not a hard signal veto.
+    """
+    side = str(side).upper()
+    if side not in ("LONG", "SHORT") or str(regime) != "ranging":
+        return 100, None
+    adx_num = number(adx_value, float("nan"))
+    if not math.isfinite(adx_num) or adx_num >= 20:
+        return 100, None
+
+    level_word = "مقاومت" if side == "LONG" else "حمایت"
+    breakout_15m = str((sr_15m or {}).get("breakout", ""))
+    retest_15m = str((sr_15m or {}).get("retest", ""))
+    provisional_15m = (
+        level_word in breakout_15m
+        and "شکست جعلی" not in breakout_15m
+        and "شکست ناموفق" not in breakout_15m
+        and "پولبک موفق" not in retest_15m
+        and "تثبیت دوکندلی" not in breakout_15m
+    )
+    if not provisional_15m:
+        return 100, None
+
+    breakout_1h = str((sr_1h or {}).get("breakout", ""))
+    retest_1h = str((sr_1h or {}).get("retest", ""))
+    confirmed_1h = (
+        level_word in breakout_1h
+        and "شکست جعلی" not in breakout_1h
+        and "شکست ناموفق" not in breakout_1h
+        and (
+            "پولبک موفق" in retest_1h
+            or "تثبیت دوکندلی" in breakout_1h
+            or "تثبیت کندلی" in breakout_1h
+        )
+    )
+    if confirmed_1h:
+        return 100, None
+
+    cap = 68 if vwap_aligned else 62
+    reason = (
+        f"سقف امتیاز {cap}: شکست 15m هنوز پولبک/تثبیت ندارد، "
+        "1h تأیید نشده و ADX زیر 20 در رژیم رنج است"
+    )
+    if not vwap_aligned:
+        reason += "؛ قیمت در سمت مخالف VWAP نیز قرار دارد"
+    return cap, reason
+
+
 def breakout_candle_quality(candle, side, sr_data, atr_value, relative_volume=None):
     """Score the quality of the latest closed breakout candle without requiring a retest.
 
@@ -2115,6 +2168,17 @@ def analyze(symbol, performance=None):
                 "سقف امتیاز 64 اعمال شد: شکست 15m بدون پولبک/تثبیت و "
                 "تأیید کامل هم‌زمان 1h و 4h وجود ندارد"
             )
+    vwap_aligned = (
+        (side == "LONG" and entry > current_vwap)
+        or (side == "SHORT" and entry < current_vwap)
+    )
+    ranging_breakout_cap, ranging_breakout_reason = ranging_breakout_quality_cap(
+        side, regime, current_adx, sr_15m, sr_1h, vwap_aligned
+    )
+    if ranging_breakout_cap < 100:
+        score = min(score, ranging_breakout_cap)
+        reasons.append(ranging_breakout_reason)
+
     if structure_opposed:
         score = min(score, 64)
         reasons.append("سقف امتیاز 64 اعمال شد: ساختار 15m با جهت سیگنال متناقض است")
@@ -2141,6 +2205,7 @@ def analyze(symbol, performance=None):
         score = min(score, htf_score_cap)
         if htf_gate_reason:
             reasons.append(htf_gate_reason)
+    score = min(score, ranging_breakout_cap)
 
     raw_quality_score = max(0, min(100, score))
     calibrated_score, historical_adjustment, calibration_samples, calibrated = historical_score_adjustment(
