@@ -1048,6 +1048,53 @@ def quality_score_is_sendable(score, minimum=None):
     return int(round(number(score, -1))) >= max(0, min(100, floor))
 
 
+def low_entry_quality_confirmation_gate(side, entry_quality, sr_1h, dow_4h,
+                                            vwap_aligned):
+    """Require independent higher-timeframe confirmation for very weak entries.
+
+    Scores 45-60 remain eligible but should carry an advisory. Scores below 45
+    are sendable only when a confirmed 1h directional break/retest, aligned 4h
+    Dow structure, and VWAP all independently support the trade.
+    """
+    quality = number(entry_quality, 0)
+    if quality >= 45:
+        return True, None
+    side = str(side).upper()
+    if side not in ("LONG", "SHORT"):
+        return False, "جهت معامله نامعتبر است"
+    level_word = "مقاومت" if side == "LONG" else "حمایت"
+    aligned_dow = "صعودی" if side == "LONG" else "نزولی"
+    breakout = str((sr_1h or {}).get("breakout", ""))
+    retest = str((sr_1h or {}).get("retest", ""))
+    confirmed_1h = (
+        level_word in breakout
+        and "شکست جعلی" not in breakout
+        and "شکست ناموفق" not in breakout
+        and (
+            "پولبک موفق" in retest
+            or "تثبیت دوکندلی" in breakout
+            or "تثبیت کندلی" in breakout
+        )
+    )
+    confirmed_4h = str(dow_4h).startswith(aligned_dow)
+    if confirmed_1h and confirmed_4h and bool(vwap_aligned):
+        return True, (
+            "ورود ضعیف زیر 45؛ ارسال فقط با تأیید مستقل شکست/پولبک 1h، "
+            "داو 4h و VWAP مجاز شد"
+        )
+    missing = []
+    if not confirmed_1h:
+        missing.append("شکست/پولبک تأییدشده 1h")
+    if not confirmed_4h:
+        missing.append("هم‌جهتی داو 4h")
+    if not vwap_aligned:
+        missing.append("هم‌جهتی VWAP")
+    return False, (
+        f"{side} رد شد: کیفیت نقطه ورود {quality:.0f}/100 و تأیید مستقل کافی نیست؛ "
+        f"موارد ناقص: {'، '.join(missing)}"
+    )
+
+
 def higher_timeframe_direction_gate(side, dow_1h, dow_4h, btc_bias, sr_15m,
                                     long_reclaim=False, structure="", dow_15m=""):
     """Reject unsupported counter-4h setups and cap scores when HTF direction is unclear."""
@@ -2267,6 +2314,24 @@ def analyze(symbol, performance=None):
     else:
         reasons.append(
             f"کالیبراسیون تاریخی هنوز فعال نشد: فقط {calibration_samples} نتیجه در بازه امتیاز مشابه؛ حداقل 20 لازم است"
+        )
+
+    entry_vwap_aligned = (
+        (side == "LONG" and entry > current_vwap)
+        or (side == "SHORT" and entry < current_vwap)
+    )
+    entry_gate_ok, entry_gate_reason = low_entry_quality_confirmation_gate(
+        side, entry_assessment["score"], sr_1h, dow_4h, entry_vwap_aligned
+    )
+    if entry_gate_reason:
+        reasons.append(entry_gate_reason)
+    if not entry_gate_ok:
+        logging.info("%s %s rejected: %s", symbol, side, entry_gate_reason)
+        return record_analysis_rejection("low_entry_quality_without_htf_confirmation")
+
+    if 45 <= entry_assessment["score"] < 60:
+        reasons.append(
+            "کیفیت ورود متوسط (45 تا 59)؛ سیگنال قابل ارسال است اما نیازمند احتیاط بیشتر"
         )
 
     if not quality_score_is_sendable(score):
