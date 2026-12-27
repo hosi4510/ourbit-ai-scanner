@@ -137,8 +137,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798347600000,
-      "outcome_last_checked_at": "2026-12-27T05:00:47.884892+00:00"
+      "outcome_checked_through_ms": 1798350180000,
+      "outcome_last_checked_at": "2026-12-27T05:43:19.917156+00:00"
     },
     {
       "symbol": "RENDER_USDT",
@@ -281,8 +281,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798347600000,
-      "outcome_last_checked_at": "2026-12-27T05:00:48.111844+00:00"
+      "outcome_checked_through_ms": 1798350180000,
+      "outcome_last_checked_at": "2026-12-27T05:43:20.244987+00:00"
     }
   ],
   "closed": [
