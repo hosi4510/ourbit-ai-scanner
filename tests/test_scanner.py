@@ -1149,3 +1149,33 @@ class LowEntryQualityConfirmationGateTests(unittest.TestCase):
         self.assertTrue(ok)
 
 
+
+
+class EntryIntegrityRegressionTests(unittest.TestCase):
+    def test_entry_score_cap_limits_trend_inflation(self):
+        self.assertEqual(scanner.entry_quality_score_cap(30), 64)
+        self.assertEqual(scanner.entry_quality_score_cap(50), 72)
+        self.assertEqual(scanner.entry_quality_score_cap(65), 80)
+        self.assertEqual(scanner.entry_quality_score_cap(66), 100)
+
+    def test_live_long_signal_is_rejected_after_stop_or_excessive_drift(self):
+        signal = {"side": "LONG", "entry": 100.0, "stop": 95.0,
+                  "atr_15m": 2.0, "atr_pct": 0.02}
+        self.assertFalse(scanner.validate_signal_live_price(signal, 95.0)[0])
+        allowed, reason = scanner.validate_signal_live_price(signal, 102.0)
+        self.assertFalse(allowed)
+        self.assertIn("ATR", reason)
+        self.assertTrue(scanner.validate_signal_live_price(signal, 101.0)[0])
+
+    def test_live_short_signal_is_rejected_after_stop_or_excessive_drift(self):
+        signal = {"side": "SHORT", "entry": 100.0, "stop": 105.0,
+                  "atr_15m": 2.0, "atr_pct": 0.02}
+        self.assertFalse(scanner.validate_signal_live_price(signal, 105.0)[0])
+        allowed, reason = scanner.validate_signal_live_price(signal, 98.0)
+        self.assertFalse(allowed)
+        self.assertIn("ATR", reason)
+        self.assertTrue(scanner.validate_signal_live_price(signal, 99.0)[0])
+
+    def test_invalid_live_price_is_rejected(self):
+        signal = {"side": "LONG", "entry": 100.0, "stop": 95.0, "atr_15m": 2.0}
+        self.assertFalse(scanner.validate_signal_live_price(signal, 0)[0])
