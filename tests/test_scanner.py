@@ -1224,6 +1224,16 @@ class SupportResistanceExecutionGateTests(unittest.TestCase):
         self.assertFalse(allowed)
         self.assertIn("شکست جعلی", reason)
 
+    def test_four_hour_fakeout_is_soft_penalty_not_hard_veto(self):
+        sr = {"15m": {}, "1h": {},
+              "4h": {"breakout": "شکست جعلی مقاومت (سایه و برگشت)"}}
+        allowed, reason, penalty, _ = scanner.support_resistance_entry_gate(
+            "LONG", 100.0, self.atrs, sr
+        )
+        self.assertTrue(allowed)
+        self.assertEqual(penalty, 8)
+        self.assertIn("4h", reason)
+
     def test_nearby_strong_higher_timeframe_obstacle_gets_soft_penalty(self):
         sr = {"15m": {},
               "1h": {"resistance": 100.8, "resistance_touches": 3},
