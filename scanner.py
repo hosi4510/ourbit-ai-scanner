@@ -272,6 +272,31 @@ def get_live_price(symbol):
     raise ValueError(f"Could not retrieve a valid live OURBIT price for {symbol}")
 
 
+def validate_signal_live_price(signal, live_price, max_drift_atr=None):
+    """Reject alerts invalidated by price movement between analysis and delivery."""
+    side = str(signal.get("side", "")).upper()
+    entry = number(signal.get("entry"))
+    stop = number(signal.get("stop"))
+    price = number(live_price)
+    atr_value = number(signal.get("atr_15m"))
+    if atr_value <= 0 and entry > 0:
+        atr_value = number(signal.get("atr_pct")) * entry
+    if side not in ("LONG", "SHORT") or min(entry, stop, price) <= 0:
+        return False, "قیمت/جهت/حد ضرر نامعتبر است"
+    if side == "LONG" and price <= stop:
+        return False, f"قیمت زنده {price:.8g} به حد ضرر LONG ({stop:.8g}) رسیده یا از آن عبور کرده"
+    if side == "SHORT" and price >= stop:
+        return False, f"قیمت زنده {price:.8g} به حد ضرر SHORT ({stop:.8g}) رسیده یا از آن عبور کرده"
+    limit = MAX_ENTRY_DRIFT_ATR if max_drift_atr is None else max(0.0, float(max_drift_atr))
+    if atr_value > 0 and abs(price - entry) / atr_value > limit:
+        drift = abs(price - entry) / atr_value
+        return False, (
+            f"قیمت پیش از ارسال {drift:.2f} ATR از ورود مرجع فاصله گرفته "
+            f"(حد مجاز {limit:.2f} ATR)"
+        )
+    return True, None
+
+
 def normalize_candle(row):
     if isinstance(row, list) and len(row) >= 6:
         return {
@@ -649,6 +674,125 @@ def support_resistance_analysis(candles, price, atr_value):
             "retest": retest, "long_points": long_points, "short_points": short_points}
 
 
+
+def count_independent_level_touches(candles, level, tolerance, lookback=80):
+    """Count separated visits to a price zone, not every candle inside one visit."""
+    recent = list(candles or [])[-max(1, int(lookback)):]
+    touches = 0
+    in_episode = False
+    last_touch_index = None
+    for index, candle in enumerate(recent):
+        intersects = (
+            number(candle.get("low")) <= level + tolerance
+            and number(candle.get("high")) >= level - tolerance
+        )
+        if intersects:
+            if (not in_episode and
+                    (last_touch_index is None or index - last_touch_index >= 3)):
+                touches += 1
+                last_touch_index = index
+            in_episode = True
+        else:
+            in_episode = False
+    return touches
+
+
+def support_resistance_entry_gate(side, entry, atr_values, sr_by_timeframe):
+    """Block entries directly into strong opposing S/R zones; penalize nearby obstacles."""
+    side = str(side or "").upper()
+    if side not in ("LONG", "SHORT") or entry <= 0:
+        return False, "جهت یا قیمت ورود برای بررسی حمایت/مقاومت نامعتبر است", 0, None
+
+    level_key = "resistance" if side == "LONG" else "support"
+    touches_key = "resistance_touches" if side == "LONG" else "support_touches"
+    fakeout_phrase = "شکست جعلی مقاومت" if side == "LONG" else "شکست جعلی حمایت"
+    hard_limits = {"15m": 0.12, "1h": 0.18, "4h": 0.20}
+    strong_limits = {"15m": 0.20, "1h": 0.25, "4h": 0.28}
+    soft_limits = {"15m": 0.55, "1h": 0.45, "4h": 0.35}
+    penalty_by_tf = {"15m": 6, "1h": 9, "4h": 10}
+    obstacles = []
+    higher_tf_fakeout_penalty = 0
+    higher_tf_fakeout_reason = None
+
+    for timeframe in ("15m", "1h", "4h"):
+        data = (sr_by_timeframe or {}).get(timeframe) or {}
+        breakout = str(data.get("breakout", ""))
+        if fakeout_phrase in breakout:
+            if timeframe in ("15m", "1h"):
+                return (
+                    False,
+                    f"شکست جعلی {('مقاومت' if side == 'LONG' else 'حمایت')} در {timeframe}؛ "
+                    "ورود هم‌جهت تا تشکیل ساختار تازه متوقف شد",
+                    0,
+                    {"timeframe": timeframe, "breakout": breakout},
+                )
+            higher_tf_fakeout_penalty = 8
+            higher_tf_fakeout_reason = (
+                f"شکست جعلی {('مقاومت' if side == 'LONG' else 'حمایت')} در 4h؛ "
+                "امتیاز سیگنال 8 واحد کاهش یافت"
+            )
+        level = number(data.get(level_key), float("nan"))
+        atr_value = number((atr_values or {}).get(timeframe))
+        if not math.isfinite(level) or level <= 0 or atr_value <= 0:
+            continue
+        distance = level - entry if side == "LONG" else entry - level
+        if distance <= 0:
+            continue
+        normalized = distance / atr_value
+        touches = int(number(data.get(touches_key), 0))
+        obstacle = {
+            "timeframe": timeframe,
+            "level": level,
+            "distance": distance,
+            "distance_atr": normalized,
+            "touches": touches,
+        }
+        obstacles.append(obstacle)
+
+        if normalized <= hard_limits[timeframe]:
+            return (
+                False,
+                f"ورود {side} بیش از حد به {('مقاومت' if side == 'LONG' else 'حمایت')} "
+                f"{timeframe} نزدیک است ({normalized:.2f} ATR)",
+                0,
+                obstacle,
+            )
+        if touches >= 2 and normalized <= strong_limits[timeframe]:
+            return (
+                False,
+                f"مانع معتبر {('مقاومت' if side == 'LONG' else 'حمایت')} در {timeframe} "
+                f"با {touches} برخورد مستقل فقط {normalized:.2f} ATR جلوتر است",
+                0,
+                obstacle,
+            )
+
+    if not obstacles:
+        return True, higher_tf_fakeout_reason, higher_tf_fakeout_penalty, None
+
+    nearby = [
+        item for item in obstacles
+        if item["touches"] >= 2
+        and item["distance_atr"] <= soft_limits[item["timeframe"]]
+    ]
+    if nearby:
+        nearest = min(nearby, key=lambda item: (
+            item["distance_atr"] / (1.0 + min(item["touches"], 5) * 0.15)
+        ))
+        penalty = min(18, penalty_by_tf[nearest["timeframe"]] + higher_tf_fakeout_penalty)
+        label = "مقاومت" if side == "LONG" else "حمایت"
+        reason = (
+            f"مانع {label} نزدیک در {nearest['timeframe']}؛ "
+            f"{nearest['distance_atr']:.2f} ATR فاصله و {nearest['touches']} برخورد؛ "
+            f"کاهش {penalty_by_tf[nearest['timeframe']]} امتیاز"
+        )
+        if higher_tf_fakeout_reason:
+            reason += "؛ " + higher_tf_fakeout_reason
+        return True, reason, penalty, nearest
+    return True, higher_tf_fakeout_reason, higher_tf_fakeout_penalty, min(
+        obstacles, key=lambda item: item["distance_atr"]
+    )
+
+
 def structure_aware_stop(m15_candles, h1_candles, entry, side, atr_15m, atr_1h):
     """Use confirmed 15m/1h pivots and a wider volatility floor for stop placement."""
     if entry <= 0:
@@ -741,10 +885,7 @@ def structure_aware_targets(m15_candles, h1_candles, h4_candles, entry, side, ri
                 continue
 
             # Count independent candle interactions with the pivot zone.
-            touches = sum(
-                1 for candle in sample[-80:]
-                if candle["low"] <= level + tolerance and candle["high"] >= level - tolerance
-            )
+            touches = count_independent_level_touches(sample, level, tolerance, lookback=80)
             target_before_level = level - direction * buffer
             distance = direction * (target_before_level - entry)
             # Keep even nearby opposing pivots: they are obstacles to realistic
@@ -1489,6 +1630,18 @@ def breakout_candle_quality(candle, side, sr_data, atr_value, relative_volume=No
 
 
 
+def entry_quality_score_cap(entry_score):
+    """Keep directional trend points from hiding poor execution timing."""
+    value = max(0, min(100, int(round(number(entry_score)))))
+    if value <= 35:
+        return 64
+    if value <= 50:
+        return 72
+    if value <= 65:
+        return 80
+    return 100
+
+
 def trend_quality_score(side, structure, dow_15m, dow_1h, dow_4h, adx_value, regime):
     """Separate directional trend strength from the quality/timing of the entry."""
     aligned = "صعودی" if side == "LONG" else "نزولی"
@@ -1954,6 +2107,14 @@ def analyze(symbol, performance=None):
             )
             return record_analysis_rejection("breakout_level_invalidated")
 
+    sr_gate_ok, sr_gate_reason, sr_obstacle_penalty, sr_obstacle = support_resistance_entry_gate(
+        side, entry,
+        {"15m": current_atr, "1h": atr(h1), "4h": atr(h4)},
+        {"15m": sr_15m, "1h": sr_1h, "4h": sr_4h},
+    )
+    if not sr_gate_ok:
+        logging.info("%s %s rejected by S/R entry gate: %s", symbol, side, sr_gate_reason)
+        return record_analysis_rejection("opposing_support_resistance_or_fakeout")
     stop, stop_basis = structure_aware_stop(m15, h1, entry, side, current_atr, atr(h1))
     risk = abs(entry - stop)
     if risk <= 0:
@@ -2007,6 +2168,10 @@ def analyze(symbol, performance=None):
     atr_pct = current_atr / entry if entry > 0 else 0.0
     score = 50
     reasons = []
+    if sr_obstacle_penalty:
+        score -= sr_obstacle_penalty
+    if sr_gate_reason:
+        reasons.append(sr_gate_reason)
     advanced_points = (advanced_context["long_points"] if side == "LONG"
                        else advanced_context["short_points"])
     # Keep newly added pattern/SMC/volume heuristics subordinate to price structure.
@@ -2307,6 +2472,13 @@ def analyze(symbol, performance=None):
     score = min(score, unconfirmed_breakout_cap)
     if entry_assessment["weak_breakout_combo"] or entry_assessment["score"] <= 35:
         score = min(score, 64)
+    entry_score_cap = entry_quality_score_cap(entry_assessment["score"])
+    if entry_score_cap < 100:
+        score = min(score, entry_score_cap)
+        reasons.append(
+            f"سقف امتیاز {entry_score_cap} اعمال شد: کیفیت مستقل نقطه ورود "
+            f"{entry_assessment['score']}/100 اجازه امتیاز بالاتر نمی‌دهد"
+        )
     if calibrated:
         reasons.append(
             f"تعدیل تجربی امتیاز: {historical_adjustment:+.1f} بر اساس {calibration_samples} نتیجه مشابه؛ احتمال برد نیست"
@@ -2356,10 +2528,12 @@ def analyze(symbol, performance=None):
         "adx": current_adx, "vwap": current_vwap, "structure": structure,
         "dow_15m": dow_15m, "dow_1h": dow_1h, "dow_4h": dow_4h,
         "sr_15m": sr_15m, "sr_1h": sr_1h, "sr_4h": sr_4h,
+        "sr_obstacle": sr_obstacle,
         "depth_imbalance": flow["depth_imbalance"],
         "trade_imbalance": flow["trade_imbalance"],
         "funding_rate": flow["funding_rate"],
-        "btc_bias": btc_bias, "atr_pct": atr_pct, "entry_drift_atr": entry_drift_atr,
+        "btc_bias": btc_bias, "atr_pct": atr_pct, "atr_15m": current_atr,
+        "entry_drift_atr": entry_drift_atr,
         "advanced_context": advanced_context,
         "research_features": research_features,
         "quality_score": score, "raw_quality_score": raw_quality_score,
@@ -3137,6 +3311,7 @@ def format_signal(signal):
         f"شکست/پولبک 15m: {signal['sr_15m']['breakout']} | سطح شکست: {signal['sr_15m'].get('break_level') if signal['sr_15m'].get('break_level') is not None else 'نامشخص'} | {signal['sr_15m']['retest']}\n"
         f"شکست/پولبک 1h: {signal['sr_1h']['breakout']} | سطح شکست: {signal['sr_1h'].get('break_level') if signal['sr_1h'].get('break_level') is not None else 'نامشخص'} | {signal['sr_1h']['retest']}\n"
         f"شکست/پولبک 4h: {signal['sr_4h']['breakout']} | سطح شکست: {signal['sr_4h'].get('break_level') if signal['sr_4h'].get('break_level') is not None else 'نامشخص'} | {signal['sr_4h']['retest']}\n"
+        f"مانع ساختاری مقابل: {signal.get('sr_obstacle', {}).get('timeframe', 'نامشخص')} | سطح: {signal.get('sr_obstacle', {}).get('level', 'نامشخص')} | فاصله: {signal.get('sr_obstacle', {}).get('distance_atr', 'نامشخص')} ATR | برخوردها: {signal.get('sr_obstacle', {}).get('touches', 'نامشخص')}\n"
         f"VWAP: {signal['vwap']:.8g}\n"
         f"عدم‌تعادل دفتر سفارش: {signal['depth_imbalance'] if signal['depth_imbalance'] is not None else 'ناموجود'}\n"
         f"عدم‌تعادل معاملات: {signal['trade_imbalance'] if signal['trade_imbalance'] is not None else 'ناموجود'}\n"
@@ -3264,6 +3439,22 @@ def main():
             key = f"{symbol}:{signal['side']}"
             if state.get(key) == signal["candle_time"]:
                 continue
+            if ENABLE_SIGNALS:
+                try:
+                    latest_price = get_live_price(symbol)
+                except Exception as exc:
+                    logging.warning("%s %s not sent: final live-price check failed: %s",
+                                    symbol, signal["side"], exc)
+                    record_analysis_rejection("final_live_price_unavailable")
+                    continue
+                still_valid, invalidation_reason = validate_signal_live_price(
+                    signal, latest_price
+                )
+                if not still_valid:
+                    logging.info("%s %s not sent: %s",
+                                 symbol, signal["side"], invalidation_reason)
+                    record_analysis_rejection("signal_invalidated_before_send")
+                    continue
             found += 1
             logging.info("Candidate: %s %s", symbol, signal["side"])
             # Pending records are outcome trackers only, never a gate on new alerts.

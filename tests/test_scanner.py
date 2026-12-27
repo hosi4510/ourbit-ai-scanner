@@ -1149,3 +1149,123 @@ class LowEntryQualityConfirmationGateTests(unittest.TestCase):
         self.assertTrue(ok)
 
 
+
+
+class EntryIntegrityRegressionTests(unittest.TestCase):
+    def test_entry_score_cap_limits_trend_inflation(self):
+        self.assertEqual(scanner.entry_quality_score_cap(30), 64)
+        self.assertEqual(scanner.entry_quality_score_cap(50), 72)
+        self.assertEqual(scanner.entry_quality_score_cap(65), 80)
+        self.assertEqual(scanner.entry_quality_score_cap(66), 100)
+
+    def test_live_long_signal_is_rejected_after_stop_or_excessive_drift(self):
+        signal = {"side": "LONG", "entry": 100.0, "stop": 95.0,
+                  "atr_15m": 2.0, "atr_pct": 0.02}
+        self.assertFalse(scanner.validate_signal_live_price(signal, 95.0)[0])
+        allowed, reason = scanner.validate_signal_live_price(signal, 102.0)
+        self.assertFalse(allowed)
+        self.assertIn("ATR", reason)
+        self.assertTrue(scanner.validate_signal_live_price(signal, 101.0)[0])
+
+    def test_live_short_signal_is_rejected_after_stop_or_excessive_drift(self):
+        signal = {"side": "SHORT", "entry": 100.0, "stop": 105.0,
+                  "atr_15m": 2.0, "atr_pct": 0.02}
+        self.assertFalse(scanner.validate_signal_live_price(signal, 105.0)[0])
+        allowed, reason = scanner.validate_signal_live_price(signal, 98.0)
+        self.assertFalse(allowed)
+        self.assertIn("ATR", reason)
+        self.assertTrue(scanner.validate_signal_live_price(signal, 99.0)[0])
+
+    def test_invalid_live_price_is_rejected(self):
+        signal = {"side": "LONG", "entry": 100.0, "stop": 95.0, "atr_15m": 2.0}
+        self.assertFalse(scanner.validate_signal_live_price(signal, 0)[0])
+
+
+class SupportResistanceExecutionGateTests(unittest.TestCase):
+    def setUp(self):
+        self.atrs = {"15m": 1.0, "1h": 2.0, "4h": 5.0}
+
+    def test_long_is_blocked_directly_below_resistance(self):
+        sr = {"15m": {"resistance": 100.1, "resistance_touches": 3},
+              "1h": {}, "4h": {}}
+        allowed, reason, penalty, obstacle = scanner.support_resistance_entry_gate(
+            "LONG", 100.0, self.atrs, sr
+        )
+        self.assertFalse(allowed)
+        self.assertIn("مقاومت", reason)
+        self.assertEqual(penalty, 0)
+        self.assertEqual(obstacle["timeframe"], "15m")
+
+    def test_short_is_blocked_directly_above_support(self):
+        sr = {"15m": {"support": 99.9, "support_touches": 3},
+              "1h": {}, "4h": {}}
+        allowed, reason, _, obstacle = scanner.support_resistance_entry_gate(
+            "SHORT", 100.0, self.atrs, sr
+        )
+        self.assertFalse(allowed)
+        self.assertIn("حمایت", reason)
+        self.assertEqual(obstacle["timeframe"], "15m")
+
+    def test_long_rejects_recent_fake_resistance_breakout(self):
+        sr = {"15m": {"breakout": "شکست جعلی مقاومت (سایه و برگشت)"},
+              "1h": {}, "4h": {}}
+        allowed, reason, _, _ = scanner.support_resistance_entry_gate(
+            "LONG", 100.0, self.atrs, sr
+        )
+        self.assertFalse(allowed)
+        self.assertIn("شکست جعلی", reason)
+
+    def test_short_rejects_recent_fake_support_breakdown(self):
+        sr = {"15m": {"breakout": "شکست جعلی حمایت (سایه و برگشت)"},
+              "1h": {}, "4h": {}}
+        allowed, reason, _, _ = scanner.support_resistance_entry_gate(
+            "SHORT", 100.0, self.atrs, sr
+        )
+        self.assertFalse(allowed)
+        self.assertIn("شکست جعلی", reason)
+
+    def test_four_hour_fakeout_is_soft_penalty_not_hard_veto(self):
+        sr = {"15m": {}, "1h": {},
+              "4h": {"breakout": "شکست جعلی مقاومت (سایه و برگشت)"}}
+        allowed, reason, penalty, _ = scanner.support_resistance_entry_gate(
+            "LONG", 100.0, self.atrs, sr
+        )
+        self.assertTrue(allowed)
+        self.assertEqual(penalty, 8)
+        self.assertIn("4h", reason)
+
+    def test_nearby_strong_higher_timeframe_obstacle_gets_soft_penalty(self):
+        sr = {"15m": {},
+              "1h": {"resistance": 100.8, "resistance_touches": 3},
+              "4h": {}}
+        allowed, reason, penalty, obstacle = scanner.support_resistance_entry_gate(
+            "LONG", 100.0, self.atrs, sr
+        )
+        self.assertTrue(allowed)
+        self.assertGreater(penalty, 0)
+        self.assertIn("مانع", reason)
+        self.assertEqual(obstacle["timeframe"], "1h")
+
+    def test_distant_or_already_crossed_levels_do_not_block(self):
+        sr = {"15m": {"resistance": 99.0, "resistance_touches": 5},
+              "1h": {"resistance": 103.0, "resistance_touches": 1},
+              "4h": {}}
+        allowed, reason, penalty, _ = scanner.support_resistance_entry_gate(
+            "LONG", 100.0, self.atrs, sr
+        )
+        self.assertTrue(allowed)
+        self.assertIsNone(reason)
+        self.assertEqual(penalty, 0)
+
+    def test_touch_counter_counts_separated_visits_not_consecutive_candles(self):
+        candles = [
+            {"low": 99.8, "high": 100.2},
+            {"low": 99.9, "high": 100.1},
+            {"low": 99.7, "high": 100.3},
+            {"low": 101.0, "high": 102.0},
+            {"low": 101.0, "high": 102.0},
+            {"low": 99.8, "high": 100.2},
+        ]
+        self.assertEqual(
+            scanner.count_independent_level_touches(candles, 100.0, 0.25), 2
+        )
