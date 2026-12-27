@@ -2614,6 +2614,25 @@ def filter_closed_records_to_universe(closed_records, eligible_symbols):
     ]
 
 
+def wilson_confidence_interval(successes, trials, z=1.959963984540054):
+    """Return a two-sided Wilson score interval for a binomial proportion."""
+    successes = int(successes)
+    trials = int(trials)
+    if trials <= 0 or successes < 0 or successes > trials:
+        return None
+    proportion = successes / trials
+    z_squared = z * z
+    denominator = 1.0 + z_squared / trials
+    center = (proportion + z_squared / (2.0 * trials)) / denominator
+    margin = (
+        z * math.sqrt(
+            proportion * (1.0 - proportion) / trials
+            + z_squared / (4.0 * trials * trials)
+        ) / denominator
+    )
+    return (max(0.0, center - margin), min(1.0, center + margin))
+
+
 def build_performance_analytics(closed_records):
     """Summarize estimated signal-path results overall and separately by direction."""
     def summarize(records):
@@ -2632,6 +2651,16 @@ def build_performance_analytics(closed_records):
         flats = len(scored) - wins - losses
         gross_profit = sum(value for _, value in scored if value > 0)
         gross_loss = -sum(value for _, value in scored if value < 0)
+        win_interval = wilson_confidence_interval(wins, len(scored))
+        average_win_r = gross_profit / wins if wins else None
+        average_loss_r = (
+            -gross_loss / losses if losses else None
+        )
+        payoff_ratio = (
+            average_win_r / abs(average_loss_r)
+            if average_win_r is not None and average_loss_r not in (None, 0)
+            else None
+        )
 
         equity_r = 0.0
         peak_r = 0.0
@@ -2649,7 +2678,14 @@ def build_performance_analytics(closed_records):
             "losses": losses,
             "breakeven": flats,
             "win_rate_pct": round(100.0 * wins / len(scored), 2) if scored else None,
+            "win_rate_95ci_pct": (
+                [round(100.0 * win_interval[0], 2), round(100.0 * win_interval[1], 2)]
+                if win_interval is not None else None
+            ),
             "average_r": round(sum(value for _, value in scored) / len(scored), 4) if scored else None,
+            "average_win_r": round(average_win_r, 4) if average_win_r is not None else None,
+            "average_loss_r": round(average_loss_r, 4) if average_loss_r is not None else None,
+            "payoff_ratio": round(payoff_ratio, 4) if payoff_ratio is not None else None,
             "net_r": round(sum(value for _, value in scored), 4) if scored else 0.0,
             "profit_factor": round(gross_profit / gross_loss, 4) if gross_loss > 0 else None,
             "max_drawdown_r": round(max_drawdown_r, 4),
@@ -2799,11 +2835,21 @@ def log_performance_analytics(analytics):
         if not stats["scored_records"]:
             logging.info("Signal-path performance %s: no scored outcomes yet.", side)
             continue
+        win_ci = stats.get("win_rate_95ci_pct")
+        win_ci_text = (
+            f"{win_ci[0]:.1f}-{win_ci[1]:.1f}%"
+            if isinstance(win_ci, list) and len(win_ci) == 2 else "n/a"
+        )
         logging.info(
-            "Signal-path performance %s: scored=%d win_rate=%.1f%% average_R=%.3f "
+            "Signal-path performance %s: scored=%d win_rate=%.1f%% (95%% Wilson CI %s) "
+            "average_R=%.3f avg_win_R=%s avg_loss_R=%s payoff=%s "
             "net_R=%.3f profit_factor=%s max_drawdown_R=%.3f",
-            side, stats["scored_records"], stats["win_rate_pct"],
-            stats["average_r"], stats["net_r"],
+            side, stats["scored_records"], stats["win_rate_pct"], win_ci_text,
+            stats["average_r"],
+            stats["average_win_r"] if stats["average_win_r"] is not None else "n/a",
+            stats["average_loss_r"] if stats["average_loss_r"] is not None else "n/a",
+            stats["payoff_ratio"] if stats["payoff_ratio"] is not None else "n/a",
+            stats["net_r"],
             stats["profit_factor"] if stats["profit_factor"] is not None else "n/a",
             stats["max_drawdown_r"]
         )
