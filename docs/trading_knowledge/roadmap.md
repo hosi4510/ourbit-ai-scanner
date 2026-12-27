@@ -1,13 +1,15 @@
 # OURBIT Trading Knowledge Roadmap
 
-## Phase 1 — Foundation (current)
+## Phase 1 — Foundation and baseline (current)
 
 - [x] Establish research governance and evidence tiers.
 - [x] Create a source register for academic research, textbooks and official OURBIT mechanics.
 - [x] Define research cards and a promotion process.
+- [x] Snapshot direction-specific signal-path outcomes and document incomplete labels.
+- [x] Create prioritized research cards for direction asymmetry, sizing, score calibration, S/R, feature redundancy, OHLCV proxies and execution realism.
 - [ ] Reconcile README statements about LONG/SHORT alert status with the current workflow and observed runtime.
 - [ ] Audit current feature definitions for look-ahead, incomplete candles and duplicate/correlated evidence.
-- [ ] Snapshot current baseline performance by side, regime and liquidity bucket.\n- [x] Persist research features on live outcome records and calculate side-specific outcome cohorts by regime, trend alignment, 15m breakout state and relative-volume bucket (descriptive only; no live filter changes).
+- [ ] Rebuild performance cohorts by code/strategy version and explain the 72 unscored records.
 
 ## Phase 2 — Market mechanics and data correctness
 
@@ -32,10 +34,10 @@
 
 ## Phase 5 — Trade construction and portfolio risk
 
-- [ ] Evaluate structural stop placement and target room after costs.
-- [ ] Validate size calculations against OURBIT contract face value and risk tiers.
+- [ ] Independently verify position size, notional, margin and leverage against OURBIT contract face value, tick/lot rules and risk tiers.
 - [ ] Model concurrent positions and aggregate exposure/correlation.
 - [ ] Stress-test gaps, spread widening, funding and stop slippage.
+- [ ] Measure risk-budget overshoot after fees and execution costs.
 
 ## Phase 6 — Statistical validation and calibration
 
@@ -53,4 +55,4 @@
 
 ## Immediate next engineering task
 
-Audit the existing scanner and documentation before adding more features. The repository currently describes itself as a deterministic rule-based scanner and already has many technical heuristics. The highest-value next step is to verify the correctness and independence of those features, the direction-specific live configuration, and the historical outcome simulator — not to add another indicator.
+Investigate why the current stored SHORT cohort is substantially weaker and less completely scored than LONG. Start with data completeness and outcome-label reconciliation, then segment by strategy version, market regime, entry type, trend alignment, S/R context, volume and liquidity. Do not blanket-disable SHORT, loosen LONG, or change risk settings from this snapshot alone.
