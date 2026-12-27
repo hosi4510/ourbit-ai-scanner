@@ -2516,7 +2516,8 @@ def analyze(symbol, performance=None):
         "tp1": tp1, "tp2": tp2, "tp1_r": abs(tp1 - entry) / risk, "tp2_r": abs(tp2 - entry) / risk, "target_basis": target_basis, "rsi": current_rsi,
         "adx": current_adx, "vwap": current_vwap, "structure": structure,
         "dow_15m": dow_15m, "dow_1h": dow_1h, "dow_4h": dow_4h,
-        "sr_15m": sr_15m, "sr_1h": sr_1h, "sr_4h": sr_4h,\n        "sr_obstacle": sr_obstacle,
+        "sr_15m": sr_15m, "sr_1h": sr_1h, "sr_4h": sr_4h,
+        "sr_obstacle": sr_obstacle,
         "depth_imbalance": flow["depth_imbalance"],
         "trade_imbalance": flow["trade_imbalance"],
         "funding_rate": flow["funding_rate"],
@@ -3299,7 +3300,7 @@ def format_signal(signal):
         f"شکست/پولبک 15m: {signal['sr_15m']['breakout']} | سطح شکست: {signal['sr_15m'].get('break_level') if signal['sr_15m'].get('break_level') is not None else 'نامشخص'} | {signal['sr_15m']['retest']}\n"
         f"شکست/پولبک 1h: {signal['sr_1h']['breakout']} | سطح شکست: {signal['sr_1h'].get('break_level') if signal['sr_1h'].get('break_level') is not None else 'نامشخص'} | {signal['sr_1h']['retest']}\n"
         f"شکست/پولبک 4h: {signal['sr_4h']['breakout']} | سطح شکست: {signal['sr_4h'].get('break_level') if signal['sr_4h'].get('break_level') is not None else 'نامشخص'} | {signal['sr_4h']['retest']}\n"
-        f"مانع ساختاری مقابل: {signal.get('sr_obstacle', {}).get('timeframe', 'نامشخص')} | سطح: {signal.get('sr_obstacle', {}).get('level', 'نامشخص')} | فاصله: {signal.get('sr_obstacle', {}).get('distance_atr', 'نامشخص')} ATR | برخوردها: {signal.get('sr_obstacle', {}).get('touches', 'نامشخص')}\\n"
+        f"مانع ساختاری مقابل: {signal.get('sr_obstacle', {}).get('timeframe', 'نامشخص')} | سطح: {signal.get('sr_obstacle', {}).get('level', 'نامشخص')} | فاصله: {signal.get('sr_obstacle', {}).get('distance_atr', 'نامشخص')} ATR | برخوردها: {signal.get('sr_obstacle', {}).get('touches', 'نامشخص')}\n"
         f"VWAP: {signal['vwap']:.8g}\n"
         f"عدم‌تعادل دفتر سفارش: {signal['depth_imbalance'] if signal['depth_imbalance'] is not None else 'ناموجود'}\n"
         f"عدم‌تعادل معاملات: {signal['trade_imbalance'] if signal['trade_imbalance'] is not None else 'ناموجود'}\n"
