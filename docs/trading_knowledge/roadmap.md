@@ -7,6 +7,7 @@
 - [x] Define research cards and a promotion process.
 - [x] Snapshot direction-specific signal-path outcomes and document incomplete labels.
 - [x] Create prioritized research cards for direction asymmetry, sizing, score calibration, S/R, feature redundancy, OHLCV proxies and execution realism.
+- [x] Add Wilson 95% uncertainty intervals and average win/loss/payoff reporting to descriptive signal-path analytics; no live signal eligibility or score changes.
 - [ ] Reconcile README statements about LONG/SHORT alert status with the current workflow and observed runtime.
 - [ ] Audit current feature definitions for look-ahead, incomplete candles and duplicate/correlated evidence.
 - [ ] Rebuild performance cohorts by code/strategy version and explain the 72 unscored records.
