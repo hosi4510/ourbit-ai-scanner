@@ -140,8 +140,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798386900000,
-      "outcome_last_checked_at": "2026-12-27T15:55:38.642169+00:00"
+      "outcome_checked_through_ms": 1798388880000,
+      "outcome_last_checked_at": "2026-12-27T16:28:34.659992+00:00"
     },
     {
       "symbol": "COW_USDT",
@@ -288,8 +288,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798386900000,
-      "outcome_last_checked_at": "2026-12-27T15:55:38.899861+00:00"
+      "outcome_checked_through_ms": 1798388880000,
+      "outcome_last_checked_at": "2026-12-27T16:28:35.030148+00:00"
     }
   ],
   "closed": [
