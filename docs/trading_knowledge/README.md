@@ -61,6 +61,8 @@ Each concept must have:
 ## Repository map
 
 - [Source register](sources.md): books, academic research and official OURBIT references.
+- [Research concept register](concept_register.md): prioritized, falsifiable OURBIT research cards.
+- [Historical signal-path baseline](baseline_2026-12-27.md): directional outcome completeness and diagnostic snapshot.
 - [Research protocol](research_protocol.md): how an idea moves from reading to production.
 - [Implementation roadmap](roadmap.md): staged work and acceptance gates.
 - [Technical audit findings](audit_findings.md): verified data-quality, entry, outcome-tracking and scheduling findings.
@@ -69,7 +71,7 @@ Each concept must have:
 
 The existing scanner is a deterministic, rule-based alert system, not an AI model. It already contains multi-timeframe structure, S/R and breakout logic, technical indicators, OHLCV-derived pattern heuristics, score adjustments, and signal outcome tracking. These are useful starting components, not proof of edge.
 
-Before changing strategy logic, reconcile the README's historical direction/quarantine descriptions with the current workflow and actual live behavior. Do not infer the live state from old documentation alone.
+The reporting layer now includes a Wilson 95% confidence interval for the positive-net-R rate, average win/loss in R and payoff ratio; these are descriptive statistics and do not alter signal decisions. The 2026-12-27 ledger snapshot contains 266 closed signal-path records, of which 194 have a finite estimated R and 72 are unscored. The scored LONG and SHORT cohorts both have negative mean estimated R; the SHORT cohort is materially weaker and has much lower outcome completeness. See the baseline report for caveats. This is a research priority, not an instruction to disable a side or change live rules.
 
 ## Copyright and source handling
 
