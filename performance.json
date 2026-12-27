@@ -139,7 +139,9 @@
           "target_basis": "TP1 جایگزین 1.5R پیش از مانع ساختاری 1h؛ TP2 ساختاری از 1h (با سقف 1.5R/2.5R)"
         }
       },
-      "tp1_hit": false
+      "tp1_hit": false,
+      "outcome_checked_through_ms": 1798378500000,
+      "outcome_last_checked_at": "2026-12-27T13:35:15.384842+00:00"
     }
   ],
   "closed": [
