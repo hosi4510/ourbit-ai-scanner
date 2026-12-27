@@ -674,6 +674,114 @@ def support_resistance_analysis(candles, price, atr_value):
             "retest": retest, "long_points": long_points, "short_points": short_points}
 
 
+
+def count_independent_level_touches(candles, level, tolerance, lookback=80):
+    """Count separated visits to a price zone, not every candle inside one visit."""
+    recent = list(candles or [])[-max(1, int(lookback)):]
+    touches = 0
+    in_episode = False
+    last_touch_index = None
+    for index, candle in enumerate(recent):
+        intersects = (
+            number(candle.get("low")) <= level + tolerance
+            and number(candle.get("high")) >= level - tolerance
+        )
+        if intersects:
+            if (not in_episode and
+                    (last_touch_index is None or index - last_touch_index >= 3)):
+                touches += 1
+                last_touch_index = index
+            in_episode = True
+        else:
+            in_episode = False
+    return touches
+
+
+def support_resistance_entry_gate(side, entry, atr_values, sr_by_timeframe):
+    """Block entries directly into strong opposing S/R zones; penalize nearby obstacles."""
+    side = str(side or "").upper()
+    if side not in ("LONG", "SHORT") or entry <= 0:
+        return False, "جهت یا قیمت ورود برای بررسی حمایت/مقاومت نامعتبر است", 0, None
+
+    level_key = "resistance" if side == "LONG" else "support"
+    touches_key = "resistance_touches" if side == "LONG" else "support_touches"
+    fakeout_phrase = "شکست جعلی مقاومت" if side == "LONG" else "شکست جعلی حمایت"
+    hard_limits = {"15m": 0.12, "1h": 0.18, "4h": 0.20}
+    strong_limits = {"15m": 0.20, "1h": 0.25, "4h": 0.28}
+    soft_limits = {"15m": 0.55, "1h": 0.45, "4h": 0.35}
+    penalty_by_tf = {"15m": 6, "1h": 9, "4h": 10}
+    obstacles = []
+
+    for timeframe in ("15m", "1h", "4h"):
+        data = (sr_by_timeframe or {}).get(timeframe) or {}
+        breakout = str(data.get("breakout", ""))
+        if fakeout_phrase in breakout:
+            if timeframe in ("15m", "1h"):
+                return (
+                    False,
+                    f"شکست جعلی {('مقاومت' if side == 'LONG' else 'حمایت')} در {timeframe}؛ "
+                    "ورود هم‌جهت تا تشکیل ساختار تازه متوقف شد",
+                    0,
+                    {"timeframe": timeframe, "breakout": breakout},
+                )
+        level = number(data.get(level_key), float("nan"))
+        atr_value = number((atr_values or {}).get(timeframe))
+        if not math.isfinite(level) or level <= 0 or atr_value <= 0:
+            continue
+        distance = level - entry if side == "LONG" else entry - level
+        if distance <= 0:
+            continue
+        normalized = distance / atr_value
+        touches = int(number(data.get(touches_key), 0))
+        obstacle = {
+            "timeframe": timeframe,
+            "level": level,
+            "distance": distance,
+            "distance_atr": normalized,
+            "touches": touches,
+        }
+        obstacles.append(obstacle)
+
+        if normalized <= hard_limits[timeframe]:
+            return (
+                False,
+                f"ورود {side} بیش از حد به {('مقاومت' if side == 'LONG' else 'حمایت')} "
+                f"{timeframe} نزدیک است ({normalized:.2f} ATR)",
+                0,
+                obstacle,
+            )
+        if touches >= 2 and normalized <= strong_limits[timeframe]:
+            return (
+                False,
+                f"مانع معتبر {('مقاومت' if side == 'LONG' else 'حمایت')} در {timeframe} "
+                f"با {touches} برخورد مستقل فقط {normalized:.2f} ATR جلوتر است",
+                0,
+                obstacle,
+            )
+
+    if not obstacles:
+        return True, None, 0, None
+
+    nearby = [
+        item for item in obstacles
+        if item["touches"] >= 2
+        and item["distance_atr"] <= soft_limits[item["timeframe"]]
+    ]
+    if nearby:
+        nearest = min(nearby, key=lambda item: (
+            item["distance_atr"] / (1.0 + min(item["touches"], 5) * 0.15)
+        ))
+        penalty = penalty_by_tf[nearest["timeframe"]]
+        label = "مقاومت" if side == "LONG" else "حمایت"
+        reason = (
+            f"مانع {label} نزدیک در {nearest['timeframe']}؛ "
+            f"{nearest['distance_atr']:.2f} ATR فاصله و {nearest['touches']} برخورد؛ "
+            f"کاهش {penalty} امتیاز"
+        )
+        return True, reason, penalty, nearest
+    return True, None, 0, min(obstacles, key=lambda item: item["distance_atr"])
+
+
 def structure_aware_stop(m15_candles, h1_candles, entry, side, atr_15m, atr_1h):
     """Use confirmed 15m/1h pivots and a wider volatility floor for stop placement."""
     if entry <= 0:
@@ -766,10 +874,7 @@ def structure_aware_targets(m15_candles, h1_candles, h4_candles, entry, side, ri
                 continue
 
             # Count independent candle interactions with the pivot zone.
-            touches = sum(
-                1 for candle in sample[-80:]
-                if candle["low"] <= level + tolerance and candle["high"] >= level - tolerance
-            )
+            touches = count_independent_level_touches(sample, level, tolerance, lookback=80)
             target_before_level = level - direction * buffer
             distance = direction * (target_before_level - entry)
             # Keep even nearby opposing pivots: they are obstacles to realistic
@@ -1991,6 +2096,14 @@ def analyze(symbol, performance=None):
             )
             return record_analysis_rejection("breakout_level_invalidated")
 
+    sr_gate_ok, sr_gate_reason, sr_obstacle_penalty, sr_obstacle = support_resistance_entry_gate(
+        side, entry,
+        {"15m": current_atr, "1h": atr(h1), "4h": atr(h4)},
+        {"15m": sr_15m, "1h": sr_1h, "4h": sr_4h},
+    )
+    if not sr_gate_ok:
+        logging.info("%s %s rejected by S/R entry gate: %s", symbol, side, sr_gate_reason)
+        return record_analysis_rejection("opposing_support_resistance_or_fakeout")
     stop, stop_basis = structure_aware_stop(m15, h1, entry, side, current_atr, atr(h1))
     risk = abs(entry - stop)
     if risk <= 0:
@@ -2044,6 +2157,10 @@ def analyze(symbol, performance=None):
     atr_pct = current_atr / entry if entry > 0 else 0.0
     score = 50
     reasons = []
+    if sr_obstacle_penalty:
+        score -= sr_obstacle_penalty
+    if sr_gate_reason:
+        reasons.append(sr_gate_reason)
     advanced_points = (advanced_context["long_points"] if side == "LONG"
                        else advanced_context["short_points"])
     # Keep newly added pattern/SMC/volume heuristics subordinate to price structure.
@@ -2399,7 +2516,7 @@ def analyze(symbol, performance=None):
         "tp1": tp1, "tp2": tp2, "tp1_r": abs(tp1 - entry) / risk, "tp2_r": abs(tp2 - entry) / risk, "target_basis": target_basis, "rsi": current_rsi,
         "adx": current_adx, "vwap": current_vwap, "structure": structure,
         "dow_15m": dow_15m, "dow_1h": dow_1h, "dow_4h": dow_4h,
-        "sr_15m": sr_15m, "sr_1h": sr_1h, "sr_4h": sr_4h,
+        "sr_15m": sr_15m, "sr_1h": sr_1h, "sr_4h": sr_4h,\n        "sr_obstacle": sr_obstacle,
         "depth_imbalance": flow["depth_imbalance"],
         "trade_imbalance": flow["trade_imbalance"],
         "funding_rate": flow["funding_rate"],
@@ -3182,6 +3299,7 @@ def format_signal(signal):
         f"شکست/پولبک 15m: {signal['sr_15m']['breakout']} | سطح شکست: {signal['sr_15m'].get('break_level') if signal['sr_15m'].get('break_level') is not None else 'نامشخص'} | {signal['sr_15m']['retest']}\n"
         f"شکست/پولبک 1h: {signal['sr_1h']['breakout']} | سطح شکست: {signal['sr_1h'].get('break_level') if signal['sr_1h'].get('break_level') is not None else 'نامشخص'} | {signal['sr_1h']['retest']}\n"
         f"شکست/پولبک 4h: {signal['sr_4h']['breakout']} | سطح شکست: {signal['sr_4h'].get('break_level') if signal['sr_4h'].get('break_level') is not None else 'نامشخص'} | {signal['sr_4h']['retest']}\n"
+        f"مانع ساختاری مقابل: {signal.get('sr_obstacle', {}).get('timeframe', 'نامشخص')} | سطح: {signal.get('sr_obstacle', {}).get('level', 'نامشخص')} | فاصله: {signal.get('sr_obstacle', {}).get('distance_atr', 'نامشخص')} ATR | برخوردها: {signal.get('sr_obstacle', {}).get('touches', 'نامشخص')}\\n"
         f"VWAP: {signal['vwap']:.8g}\n"
         f"عدم‌تعادل دفتر سفارش: {signal['depth_imbalance'] if signal['depth_imbalance'] is not None else 'ناموجود'}\n"
         f"عدم‌تعادل معاملات: {signal['trade_imbalance'] if signal['trade_imbalance'] is not None else 'ناموجود'}\n"
