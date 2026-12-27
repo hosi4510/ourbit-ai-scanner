@@ -137,8 +137,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798341420000,
-      "outcome_last_checked_at": "2026-12-27T03:17:53.427138+00:00"
+      "outcome_checked_through_ms": 1798344720000,
+      "outcome_last_checked_at": "2026-12-27T04:12:25.834410+00:00"
     },
     {
       "symbol": "RENDER_USDT",
@@ -281,8 +281,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798341420000,
-      "outcome_last_checked_at": "2026-12-27T03:17:53.697045+00:00"
+      "outcome_checked_through_ms": 1798344720000,
+      "outcome_last_checked_at": "2026-12-27T04:12:26.199002+00:00"
     },
     {
       "symbol": "ZBT_USDT",
@@ -425,7 +425,9 @@
           "target_basis": "TP1 جایگزین 1.5R پیش از مانع ساختاری 15m؛ TP2 ساختاری از 1h (با سقف 1.5R/2.5R)"
         }
       },
-      "tp1_hit": false
+      "tp1_hit": false,
+      "outcome_checked_through_ms": 1798344720000,
+      "outcome_last_checked_at": "2026-12-27T04:12:26.558674+00:00"
     }
   ],
   "closed": [
