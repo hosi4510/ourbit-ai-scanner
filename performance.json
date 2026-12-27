@@ -140,8 +140,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798383060000,
-      "outcome_last_checked_at": "2026-12-27T14:51:02.634759+00:00"
+      "outcome_checked_through_ms": 1798384740000,
+      "outcome_last_checked_at": "2026-12-27T15:19:54.736873+00:00"
     },
     {
       "symbol": "COW_USDT",
@@ -287,7 +287,9 @@
           "target_basis": "TP1 جایگزین 1.5R پیش از مانع ساختاری 4h؛ TP2 جایگزین 2.5R (سطح بعدی معتبر پیدا نشد)"
         }
       },
-      "tp1_hit": false
+      "tp1_hit": false,
+      "outcome_checked_through_ms": 1798384740000,
+      "outcome_last_checked_at": "2026-12-27T15:19:55.388612+00:00"
     }
   ],
   "closed": [
