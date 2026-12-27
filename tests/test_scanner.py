@@ -364,6 +364,27 @@ class DirectionalPerformanceAnalyticsTests(unittest.TestCase):
         self.assertEqual(stats["losses"], 1)
         self.assertEqual(stats["win_rate_pct"], 0.0)
 
+    def test_win_rate_has_wilson_interval_and_payoff_statistics(self):
+        records = [
+            {"side": "LONG", "estimated_r": 2.0, "closed_at": "2026-12-01T10:00:00+00:00"},
+            {"side": "LONG", "estimated_r": 1.0, "closed_at": "2026-12-01T11:00:00+00:00"},
+            {"side": "LONG", "estimated_r": -1.0, "closed_at": "2026-12-01T12:00:00+00:00"},
+        ]
+        stats = scanner.build_performance_analytics(records)["by_side"]["LONG"]
+        self.assertEqual(stats["win_rate_pct"], 66.67)
+        self.assertEqual(stats["win_rate_95ci_pct"], [20.77, 93.85])
+        self.assertEqual(stats["average_win_r"], 1.5)
+        self.assertEqual(stats["average_loss_r"], -1.0)
+        self.assertEqual(stats["payoff_ratio"], 1.5)
+
+    def test_wilson_interval_handles_empty_and_invalid_samples(self):
+        self.assertIsNone(scanner.wilson_confidence_interval(0, 0))
+        self.assertIsNone(scanner.wilson_confidence_interval(2, 1))
+        interval = scanner.wilson_confidence_interval(5, 10)
+        self.assertIsNotNone(interval)
+        self.assertLess(interval[0], 0.5)
+        self.assertGreater(interval[1], 0.5)
+
     def test_drawdown_and_profit_factor_are_calculated_from_ordered_results(self):
         records = [
             {"side": "LONG", "estimated_r": 2.0, "closed_at": "2026-12-01T10:00:00+00:00"},
