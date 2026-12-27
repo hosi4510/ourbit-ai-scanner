@@ -711,6 +711,8 @@ def support_resistance_entry_gate(side, entry, atr_values, sr_by_timeframe):
     soft_limits = {"15m": 0.55, "1h": 0.45, "4h": 0.35}
     penalty_by_tf = {"15m": 6, "1h": 9, "4h": 10}
     obstacles = []
+    higher_tf_fakeout_penalty = 0
+    higher_tf_fakeout_reason = None
 
     for timeframe in ("15m", "1h", "4h"):
         data = (sr_by_timeframe or {}).get(timeframe) or {}
@@ -724,6 +726,11 @@ def support_resistance_entry_gate(side, entry, atr_values, sr_by_timeframe):
                     0,
                     {"timeframe": timeframe, "breakout": breakout},
                 )
+            higher_tf_fakeout_penalty = 8
+            higher_tf_fakeout_reason = (
+                f"شکست جعلی {('مقاومت' if side == 'LONG' else 'حمایت')} در 4h؛ "
+                "امتیاز سیگنال 8 واحد کاهش یافت"
+            )
         level = number(data.get(level_key), float("nan"))
         atr_value = number((atr_values or {}).get(timeframe))
         if not math.isfinite(level) or level <= 0 or atr_value <= 0:
@@ -760,7 +767,7 @@ def support_resistance_entry_gate(side, entry, atr_values, sr_by_timeframe):
             )
 
     if not obstacles:
-        return True, None, 0, None
+        return True, higher_tf_fakeout_reason, higher_tf_fakeout_penalty, None
 
     nearby = [
         item for item in obstacles
@@ -771,15 +778,19 @@ def support_resistance_entry_gate(side, entry, atr_values, sr_by_timeframe):
         nearest = min(nearby, key=lambda item: (
             item["distance_atr"] / (1.0 + min(item["touches"], 5) * 0.15)
         ))
-        penalty = penalty_by_tf[nearest["timeframe"]]
+        penalty = min(18, penalty_by_tf[nearest["timeframe"]] + higher_tf_fakeout_penalty)
         label = "مقاومت" if side == "LONG" else "حمایت"
         reason = (
             f"مانع {label} نزدیک در {nearest['timeframe']}؛ "
             f"{nearest['distance_atr']:.2f} ATR فاصله و {nearest['touches']} برخورد؛ "
-            f"کاهش {penalty} امتیاز"
+            f"کاهش {penalty_by_tf[nearest['timeframe']]} امتیاز"
         )
+        if higher_tf_fakeout_reason:
+            reason += "؛ " + higher_tf_fakeout_reason
         return True, reason, penalty, nearest
-    return True, None, 0, min(obstacles, key=lambda item: item["distance_atr"])
+    return True, higher_tf_fakeout_reason, higher_tf_fakeout_penalty, min(
+        obstacles, key=lambda item: item["distance_atr"]
+    )
 
 
 def structure_aware_stop(m15_candles, h1_candles, entry, side, atr_15m, atr_1h):
