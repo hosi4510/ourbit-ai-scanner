@@ -13862,7 +13862,14 @@
       "losses": 133,
       "breakeven": 0,
       "win_rate_pct": 21.76,
+      "win_rate_95ci_pct": [
+        16.22,
+        28.55
+      ],
       "average_r": -0.5353,
+      "average_win_r": 1.3451,
+      "average_loss_r": -1.0584,
+      "payoff_ratio": 1.2709,
       "net_r": -90.994,
       "profit_factor": 0.3536,
       "max_drawdown_r": 90.994
@@ -13876,7 +13883,14 @@
         "losses": 42,
         "breakeven": 0,
         "win_rate_pct": 35.38,
+        "win_rate_95ci_pct": [
+          24.88,
+          47.52
+        ],
         "average_r": -0.1629,
+        "average_win_r": 1.489,
+        "average_loss_r": -1.0675,
+        "payoff_ratio": 1.3948,
         "net_r": -10.5905,
         "profit_factor": 0.7638,
         "max_drawdown_r": 17.3944
@@ -13889,7 +13903,14 @@
         "losses": 91,
         "breakeven": 0,
         "win_rate_pct": 13.33,
+        "win_rate_95ci_pct": [
+          8.11,
+          21.14
+        ],
         "average_r": -0.7657,
+        "average_win_r": 1.1088,
+        "average_loss_r": -1.0541,
+        "payoff_ratio": 1.0518,
         "net_r": -80.4035,
         "profit_factor": 0.1618,
         "max_drawdown_r": 80.9288
@@ -14102,7 +14123,14 @@
       "losses": 1,
       "breakeven": 0,
       "win_rate_pct": 50.0,
+      "win_rate_95ci_pct": [
+        9.45,
+        90.55
+      ],
       "average_r": -0.4611,
+      "average_win_r": 0.1846,
+      "average_loss_r": -1.1067,
+      "payoff_ratio": 0.1668,
       "net_r": -0.9221,
       "profit_factor": 0.1668,
       "max_drawdown_r": 1.1067
@@ -14116,7 +14144,11 @@
         "losses": 0,
         "breakeven": 0,
         "win_rate_pct": null,
+        "win_rate_95ci_pct": null,
         "average_r": null,
+        "average_win_r": null,
+        "average_loss_r": null,
+        "payoff_ratio": null,
         "net_r": 0.0,
         "profit_factor": null,
         "max_drawdown_r": 0.0
@@ -14129,7 +14161,14 @@
         "losses": 1,
         "breakeven": 0,
         "win_rate_pct": 50.0,
+        "win_rate_95ci_pct": [
+          9.45,
+          90.55
+        ],
         "average_r": -0.4611,
+        "average_win_r": 0.1846,
+        "average_loss_r": -1.1067,
+        "payoff_ratio": 0.1668,
         "net_r": -0.9221,
         "profit_factor": 0.1668,
         "max_drawdown_r": 1.1067
