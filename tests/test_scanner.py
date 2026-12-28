@@ -5,6 +5,40 @@ from unittest.mock import patch
 import scanner
 
 
+class DirectionalDiagnosticsTests(unittest.TestCase):
+    def setUp(self):
+        scanner.ANALYSIS_FUNNEL.clear()
+
+    def test_funnel_counts_components_separately_per_side(self):
+        scanner.record_analysis_funnel(
+            "LONG", bias=True, price_side=True, rsi=False, trigger=True,
+            volume=True, not_overextended=True, setup_ready=False
+        )
+        scanner.record_analysis_funnel(
+            "SHORT", bias=True, price_side=False, rsi=True, trigger=True,
+            volume=True, not_overextended=True, setup_ready=False
+        )
+        self.assertEqual(scanner.ANALYSIS_FUNNEL["LONG"]["scanned"], 1)
+        self.assertEqual(scanner.ANALYSIS_FUNNEL["LONG"]["bias"], 1)
+        self.assertNotIn("rsi", scanner.ANALYSIS_FUNNEL["LONG"])
+        self.assertEqual(scanner.ANALYSIS_FUNNEL["SHORT"]["price_side"], 0)
+        self.assertEqual(scanner.ANALYSIS_FUNNEL["SHORT"]["setup_ready"], 0)
+
+    def test_long_shadow_near_miss_only_relaxes_rsi_or_volume(self):
+        reason = scanner.long_shadow_near_miss_reason(
+            True, 101.0, 100.0, 40.0, True, 0.80, True, min_relative_volume=0.90
+        )
+        self.assertIn("RSI 38-42", reason)
+        self.assertIn("relative volume", reason)
+
+    def test_long_shadow_near_miss_rejects_missing_directional_context(self):
+        self.assertIsNone(scanner.long_shadow_near_miss_reason(
+            False, 101.0, 100.0, 40.0, True, 0.80, True, min_relative_volume=0.90
+        ))
+        self.assertIsNone(scanner.long_shadow_near_miss_reason(
+            True, 99.0, 100.0, 40.0, True, 0.80, True, min_relative_volume=0.90
+        ))
+
 
 class ExecutionPlanTests(unittest.TestCase):
     def test_long_uses_limit_for_aligned_ema20_pullback(self):
