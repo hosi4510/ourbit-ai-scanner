@@ -1920,11 +1920,11 @@ def unconfirmed_breakout_quality_cap(side, sr_15m, sr_1h, sr_4h,
 
 
 def choose_execution_plan(side, live_price, ema20, vwap, atr_value, sr_context=None):
-    """Select a valid MARKET entry or a patient LIMIT at EMA/VWAP or S/R retest.
+    """Select MARKET or a nearby LIMIT; explain why candidate pullbacks are unusable.
 
-    A LIMIT is only proposed on the correct side of the live price and within
-    a bounded ATR distance. Stops and targets are calculated later from the
-    selected entry, so the risk model remains anchored to the actual order.
+    LIMIT levels are constrained to the correct side of price and a bounded
+    ATR distance. The wider 0.10-1.00 ATR EMA window captures practical
+    pullbacks without treating negligible gaps or distant levels as entries.
     """
     side = str(side).upper()
     live, ema_value, vwap_value, atr_now = map(number, (live_price, ema20, vwap, atr_value))
@@ -1932,7 +1932,7 @@ def choose_execution_plan(side, live_price, ema20, vwap, atr_value, sr_context=N
         return {"type": "MARKET", "entry": live, "reason": "داده کافی برای LIMIT وجود ندارد"}
 
     candidates = []
-    # 1) EMA20 pullback, with VWAP as a confluence check when available.
+    diagnostics = []
     if ema_value > 0:
         ema_distance = abs(live - ema_value) / atr_now
         correct_side = ema_value < live if side == "LONG" else ema_value > live
@@ -1940,13 +1940,16 @@ def choose_execution_plan(side, live_price, ema20, vwap, atr_value, sr_context=N
             vwap_value <= 0
             or (ema_value >= vwap_value if side == "LONG" else ema_value <= vwap_value)
         )
-        # If price is already close to EMA20, use MARKET instead of waiting for a negligible pullback.
-        if correct_side and vwap_aligned and 0.25 <= ema_distance <= 0.80:
+        if correct_side and vwap_aligned and 0.10 <= ema_distance <= 1.00:
             candidates.append((ema_distance, ema_value,
                                f"پولبک به EMA20 با هم‌جهتی VWAP؛ فاصله {ema_distance:.2f} ATR"))
+        elif not correct_side:
+            diagnostics.append("EMA20 در سمت نامعتبر قیمت است")
+        elif not vwap_aligned:
+            diagnostics.append("EMA20 با VWAP هم‌جهت نیست")
+        else:
+            diagnostics.append(f"فاصله EMA20 برابر {ema_distance:.2f} ATR و خارج از بازه LIMIT است")
 
-    # 2) Support for LONG / resistance for SHORT, including confirmed retests.
-    # Only use levels returned by the existing multi-timeframe S/R analyzer.
     level_key = "support" if side == "LONG" else "resistance"
     for timeframe, details in (sr_context or {}).items():
         if not isinstance(details, dict):
@@ -1959,22 +1962,19 @@ def choose_execution_plan(side, live_price, ema20, vwap, atr_value, sr_context=N
         if not correct_side or not (0.08 <= distance <= 0.80):
             continue
         retest = str(details.get("retest", "")).lower()
-        breakout = str(details.get("breakout", "")).lower()
         confirmed = "پولبک موفق" in retest or "retest successful" in retest
         touches = number(details.get(level_key + "_touches"), 0)
-        # A nearby tested level is usable even without a formal breakout label.
         if confirmed or touches >= 2:
             label = "بازآزمایی تأییدشده" if confirmed else "سطح چندبارآزمایش‌شده"
             candidates.append((distance, level,
                                f"LIMIT روی {level_key} تایم‌فریم {timeframe}؛ {label}؛ فاصله {distance:.2f} ATR"))
 
     if candidates:
-        distance, price, reason = min(candidates, key=lambda item: item[0])
+        _, price, reason = min(candidates, key=lambda item: item[0])
         return {"type": "LIMIT", "entry": price, "reason": reason}
+    detail = "؛ ".join(diagnostics) if diagnostics else "سطح حمایت/مقاومت معتبر نزدیک وجود ندارد"
     return {"type": "MARKET", "entry": live,
-            "reason": "سطح LIMIT معتبر در فاصله مناسب پیدا نشد؛ ورود بازار"}
-
-
+            "reason": f"سطح LIMIT معتبر در فاصله مناسب پیدا نشد؛ ورود بازار ({detail})"}
 def analyze(symbol, performance=None):
     # Multi-timeframe trend + conservative 15m breakout confirmation.
     h4 = get_candles(symbol, "Hour4", 220)
