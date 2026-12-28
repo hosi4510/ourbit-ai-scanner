@@ -1210,7 +1210,7 @@ def quality_grade(score, weighted_rr):
         return "A", "عالی"
     if score >= 70 and rr >= 1.0:
         return "B", "خوب"
-    return "C", "فقط رصد"
+    return "C", "احتیاط"
 
 
 def next_four_hour_close_ms(now_ms=None):
@@ -3387,7 +3387,7 @@ def send_telegram(text, alert_id=None):
 def format_signal(signal):
     return (
         f"OURBIT | {signal['symbol']} | #{signal['side']}\n"
-        f"اعتبار: {signal.get('quality_grade', 'C')} ({signal.get('quality_grade_label', 'فقط رصد')}) | R:R وزنی خالص: {signal.get('weighted_rr', 0):.2f}\n"
+        f"اعتبار: {signal.get('quality_grade', 'C')} ({signal.get('quality_grade_label', 'احتیاط')}) | R:R وزنی خالص: {signal.get('weighted_rr', 0):.2f}\n"
         f"اعتبار ورود تا بسته‌شدن کندل 4H: {format_analysis_expiry(signal.get('analysis_valid_until_ms', next_four_hour_close_ms()))} به وقت تهران؛ سفارش لیمیت فعال‌نشده را پس از آن لغو و تحلیل را تازه کن.\n"
         f"ورود مرجع: {signal['entry']:.8g}\n"
         f"فاصله ورود از بسته‌شدن کندل سیگنال: {signal.get('entry_drift_atr', 0):.2f} ATR\n"
