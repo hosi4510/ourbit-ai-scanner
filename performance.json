@@ -145,8 +145,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798461120000,
-      "outcome_last_checked_at": "2026-12-28T12:32:24.948279+00:00"
+      "outcome_checked_through_ms": 1798465320000,
+      "outcome_last_checked_at": "2026-12-28T13:42:58.161686+00:00"
     },
     {
       "symbol": "VIRTUAL_USDT",
@@ -289,8 +289,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798461120000,
-      "outcome_last_checked_at": "2026-12-28T12:32:25.712720+00:00"
+      "outcome_checked_through_ms": 1798465320000,
+      "outcome_last_checked_at": "2026-12-28T13:42:58.522791+00:00"
     }
   ],
   "closed": [
