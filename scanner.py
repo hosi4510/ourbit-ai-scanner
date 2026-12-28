@@ -50,6 +50,38 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 # Per-run diagnostics: counts why candidate setups are filtered before alerting.
 ANALYSIS_REJECTIONS = {}
 NO_SETUP_DIAGNOSTICS = {}
+ANALYSIS_FUNNEL = {}
+
+
+def record_analysis_funnel(side, **flags):
+    """Count sequential setup components independently for each direction."""
+    side = str(side).upper()
+    bucket = ANALYSIS_FUNNEL.setdefault(side, {"scanned": 0})
+    bucket["scanned"] += 1
+    for name, passed in flags.items():
+        if passed:
+            bucket[name] = bucket.get(name, 0) + 1
+    return None
+
+
+def long_shadow_near_miss_reason(bullish_bias, close, ema20, rsi_value,
+                                 long_trigger, relative_volume, not_overextended,
+                                 min_relative_volume=None):
+    """Identify LONG setups narrowly missing the RSI/volume edge; shadow only."""
+    minimum = MIN_RELATIVE_VOLUME if min_relative_volume is None else float(min_relative_volume)
+    if (not bullish_bias or number(close) <= number(ema20)
+            or not (38 <= number(rsi_value) <= 75)
+            or not long_trigger or not not_overextended):
+        return None
+    relative = number(relative_volume, 0.0)
+    if relative < max(0.50, minimum * 0.80):
+        return None
+    relaxed = []
+    if number(rsi_value) < 42:
+        relaxed.append("RSI 38-42")
+    if relative < minimum:
+        relaxed.append(f"relative volume {relative:.2f}x below {minimum:.2f}x")
+    return "; ".join(relaxed) if relaxed else None
 
 
 def record_analysis_rejection(reason):
@@ -99,7 +131,14 @@ def log_analysis_rejection_summary(limit=12):
     if NO_SETUP_DIAGNOSTICS:
         ranked = sorted(NO_SETUP_DIAGNOSTICS.items(), key=lambda item: (-item[1], item[0]))
         details = ", ".join(f"{name}={count}" for name, count in ranked)
-        logging.info("No-setup component diagnostics: %s", details)
+        logging.info("No-setup component diagnostics (independent flags, not a sequential funnel): %s", details)
+    for side in ("LONG", "SHORT"):
+        bucket = ANALYSIS_FUNNEL.get(side, {})
+        if bucket:
+            details = ", ".join(
+                f"{name}={count}" for name, count in sorted(bucket.items())
+            )
+            logging.info("Directional setup funnel %s: %s", side, details)
 
 session = requests.Session()
 session.headers.update({"User-Agent": "ourbit-ai-scanner/0.1"})
@@ -2017,6 +2056,11 @@ def analyze(symbol, performance=None):
         short_breakout or short_reclaim, relative_volume_ratio,
         not_overextended
     )
+    long_shadow_reason = long_shadow_near_miss_reason(
+        bullish, current["close"], e15_20, current_rsi,
+        long_breakout or long_reclaim or long_pullback, relative_volume_ratio,
+        not_overextended
+    )
 
     side = None
     if (bullish and current["close"] > e15_20 and
@@ -2028,15 +2072,38 @@ def analyze(symbol, performance=None):
             (short_breakout or short_reclaim) and volume_ok and not_overextended):
         side = "SHORT"
     if side != "SHORT" and short_shadow_reason:
-        recorded = record_short_near_miss_shadow_candidate(
+        recorded = record_directional_near_miss_shadow_candidate(
             performance, symbol, current, m15, h1, h4, current_atr,
-            short_shadow_reason
+            "SHORT", short_shadow_reason
         )
         if recorded:
             logging.info(
                 "%s SHORT near-miss recorded for shadow-only validation: %s",
                 symbol, short_shadow_reason
             )
+    if side != "LONG" and long_shadow_reason:
+        recorded = record_directional_near_miss_shadow_candidate(
+            performance, symbol, current, m15, h1, h4, current_atr,
+            "LONG", long_shadow_reason
+        )
+        if recorded:
+            logging.info(
+                "%s LONG near-miss recorded for shadow-only validation: %s",
+                symbol, long_shadow_reason
+            )
+
+    for diagnostic_side, bias, price_side, rsi_ok, trigger in (
+        ("LONG", bullish, current["close"] > e15_20,
+         42 <= current_rsi <= 75, long_breakout or long_reclaim or long_pullback),
+        ("SHORT", bearish, current["close"] < e15_20,
+         25 <= current_rsi <= 58, short_breakout or short_reclaim),
+    ):
+        record_analysis_funnel(
+            diagnostic_side, bias=bias, price_side=price_side, rsi=rsi_ok,
+            trigger=trigger, volume=volume_ok, not_overextended=not_overextended,
+            setup_ready=bool(bias and price_side and rsi_ok and trigger
+                             and volume_ok and not_overextended),
+        )
 
     if not side:
         record_no_setup_diagnostics(
@@ -3243,38 +3310,49 @@ def update_signal_outcomes(performance):
                      len(newly_closed), counts)
 
 
-def record_short_near_miss_shadow_candidate(performance, symbol, candle,
-                                            m15_candles, h1_candles, h4_candles,
-                                            atr_15m, shadow_reason):
-    """Track a narrowly relaxed SHORT near-miss at the closed-candle price; never alert."""
-    if performance is None or not shadow_reason:
+def record_directional_near_miss_shadow_candidate(performance, symbol, candle,
+                                                   m15_candles, h1_candles, h4_candles,
+                                                   atr_15m, side, shadow_reason):
+    """Track a narrowly relaxed LONG/SHORT near-miss at the closed-candle price; never alert."""
+    side = str(side).upper()
+    if performance is None or side not in ("LONG", "SHORT") or not shadow_reason:
         return False
     entry = number(candle.get("close"))
     if entry <= 0 or atr_15m <= 0:
         return False
     stop, stop_basis = structure_aware_stop(
-        m15_candles, h1_candles, entry, "SHORT", atr_15m, atr(h1_candles)
+        m15_candles, h1_candles, entry, side, atr_15m, atr(h1_candles)
     )
-    risk = stop - entry
-    if risk <= 0:
+    risk = abs(entry - stop)
+    if risk <= 0 or (side == "LONG" and stop >= entry) or (side == "SHORT" and stop <= entry):
         return False
     tp1, tp2, target_basis = structure_aware_targets(
-        m15_candles, h1_candles, h4_candles, entry, "SHORT",
+        m15_candles, h1_candles, h4_candles, entry, side,
         risk, atr_15m, atr(h1_candles), atr(h4_candles)
     )
     if "فضای آزاد تا مانع کمتر از " in target_basis:
         return False
     signal = {
-        "symbol": symbol, "side": "SHORT", "entry": entry, "stop": stop,
+        "symbol": symbol, "side": side, "entry": entry, "stop": stop,
         "tp1": tp1, "tp2": tp2, "candle_time": int(candle.get("time", 0)),
         "created_at": datetime.now(timezone.utc).isoformat(),
         "quality_score": None, "raw_quality_score": None, "risk_budget": 0.0,
         "stop_basis": stop_basis, "target_basis": target_basis,
-        "reasons": ["SHORT shadow near-miss: " + shadow_reason],
+        "reasons": [f"{side} shadow near-miss: " + shadow_reason],
         "shadow_reason": shadow_reason,
     }
     return record_shadow_candidate(
-        performance, signal, shadow_profile="short_near_miss"
+        performance, signal, shadow_profile=f"{side.lower()}_near_miss"
+    )
+
+
+def record_short_near_miss_shadow_candidate(performance, symbol, candle,
+                                            m15_candles, h1_candles, h4_candles,
+                                            atr_15m, shadow_reason):
+    """Backward-compatible SHORT wrapper for the directional shadow recorder."""
+    return record_directional_near_miss_shadow_candidate(
+        performance, symbol, candle, m15_candles, h1_candles, h4_candles,
+        atr_15m, "SHORT", shadow_reason
     )
 
 
@@ -3579,6 +3657,8 @@ def main():
     found = 0
     quarantined = 0
     ANALYSIS_REJECTIONS.clear()
+    NO_SETUP_DIAGNOSTICS.clear()
+    ANALYSIS_FUNNEL.clear()
     for index, ticker in enumerate(tickers, start=1):
         symbol = ticker["symbol"]
         try:
