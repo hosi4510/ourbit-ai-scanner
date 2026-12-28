@@ -5,6 +5,32 @@ from unittest.mock import patch
 import scanner
 
 
+
+class ExecutionPlanTests(unittest.TestCase):
+    def test_long_uses_limit_for_aligned_ema20_pullback(self):
+        plan = scanner.choose_execution_plan("LONG", 105, 102, 100, 5)
+        self.assertEqual(plan["type"], "LIMIT")
+        self.assertEqual(plan["entry"], 102)
+
+    def test_short_uses_limit_for_aligned_ema20_pullback(self):
+        plan = scanner.choose_execution_plan("SHORT", 95, 98, 100, 5)
+        self.assertEqual(plan["type"], "LIMIT")
+        self.assertEqual(plan["entry"], 98)
+
+    def test_market_when_price_is_not_stretched(self):
+        plan = scanner.choose_execution_plan("LONG", 102, 101, 100, 5)
+        self.assertEqual(plan["type"], "MARKET")
+        self.assertEqual(plan["entry"], 102)
+
+    def test_market_when_ema_is_not_vwap_aligned(self):
+        plan = scanner.choose_execution_plan("LONG", 105, 102, 103, 5)
+        self.assertEqual(plan["type"], "MARKET")
+
+    def test_market_when_ema_is_on_wrong_side(self):
+        plan = scanner.choose_execution_plan("LONG", 100, 101, 99, 5)
+        self.assertEqual(plan["type"], "MARKET")
+
+
 class SignalSideSafetyTests(unittest.TestCase):
     def test_disabled_direction_is_suppressed_case_insensitively(self):
         self.assertFalse(scanner.signal_side_enabled("SHORT", {"short"}))
