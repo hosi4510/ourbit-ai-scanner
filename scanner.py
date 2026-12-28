@@ -59,8 +59,7 @@ def record_analysis_funnel(side, **flags):
     bucket = ANALYSIS_FUNNEL.setdefault(side, {"scanned": 0})
     bucket["scanned"] += 1
     for name, passed in flags.items():
-        if passed:
-            bucket[name] = bucket.get(name, 0) + 1
+        bucket[name] = bucket.get(name, 0) + int(bool(passed))
     return None
 
 
