@@ -1902,7 +1902,8 @@ def choose_execution_plan(side, live_price, ema20, vwap, atr_value, sr_context=N
             vwap_value <= 0
             or (ema_value >= vwap_value if side == "LONG" else ema_value <= vwap_value)
         )
-        if correct_side and vwap_aligned and 0.10 <= ema_distance <= 0.80:
+        # If price is already close to EMA20, use MARKET instead of waiting for a negligible pullback.
+        if correct_side and vwap_aligned and 0.25 <= ema_distance <= 0.80:
             candidates.append((ema_distance, ema_value,
                                f"پولبک به EMA20 با هم‌جهتی VWAP؛ فاصله {ema_distance:.2f} ATR"))
 
