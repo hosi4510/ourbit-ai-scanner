@@ -30,6 +30,29 @@ class ExecutionPlanTests(unittest.TestCase):
         plan = scanner.choose_execution_plan("LONG", 100, 101, 99, 5)
         self.assertEqual(plan["type"], "MARKET")
 
+    def test_long_can_use_nearby_multi_touch_support_limit(self):
+        sr = {"15m": {"support": 103.0, "support_touches": 3}}
+        plan = scanner.choose_execution_plan("LONG", 105.0, 0, 0, 5, sr)
+        self.assertEqual(plan["type"], "LIMIT")
+        self.assertEqual(plan["entry"], 103.0)
+        self.assertIn("support", plan["reason"])
+
+    def test_short_can_use_nearby_multi_touch_resistance_limit(self):
+        sr = {"1h": {"resistance": 97.0, "resistance_touches": 2}}
+        plan = scanner.choose_execution_plan("SHORT", 95.0, 0, 0, 5, sr)
+        self.assertEqual(plan["type"], "LIMIT")
+        self.assertEqual(plan["entry"], 97.0)
+
+    def test_s_r_limit_is_not_placed_on_wrong_side_of_market(self):
+        sr = {"15m": {"support": 106.0, "support_touches": 4}}
+        plan = scanner.choose_execution_plan("LONG", 105.0, 0, 0, 5, sr)
+        self.assertEqual(plan["type"], "MARKET")
+
+    def test_limit_is_not_selected_for_distant_s_r_level(self):
+        sr = {"4h": {"support": 95.0, "support_touches": 5}}
+        plan = scanner.choose_execution_plan("LONG", 105.0, 0, 0, 5, sr)
+        self.assertEqual(plan["type"], "MARKET")
+
 
 class SignalSideSafetyTests(unittest.TestCase):
     def test_disabled_direction_is_suppressed_case_insensitively(self):
