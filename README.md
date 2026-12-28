@@ -100,3 +100,11 @@ is still required before treating any new feature as validated.
 ## Trading knowledge and research governance
 
 The curated trading knowledge foundation, source register, research-to-production protocol and staged roadmap are documented in [docs/trading_knowledge/README.md](docs/trading_knowledge/README.md). This is a research library and engineering process, not model fine-tuning or a claim that the scanner has read entire books. Concepts must be operationally defined, tested out of sample with realistic costs, and reviewed before production use.
+
+
+### Setup grading, net reward/risk and 4h entry expiry
+
+- Each sendable setup receives a descriptive A/B/C grade using the internal 0-100 quality score and net weighted R:R. A requires score >=85 and weighted R:R >=1.5; B requires score >=70 and weighted R:R >=1.0; otherwise C. The grade is not a win probability and does not independently suppress otherwise valid LONG/SHORT signals.
+- Net weighted R:R uses the hypothetical 50% TP1 / 50% TP2 path and subtracts estimated round-trip costs. MIN_WEIGHTED_RR defaults to 0.70. The existing structural MIN_TP1_R gate remains in force.
+- A setup's entry/limit-order validity ends at the next UTC 4h boundary. After expiry, the old signal remains in outcome tracking, but it no longer blocks a fresh analysis/entry alert for the same symbol. An unfilled limit order should be cancelled and re-evaluated at that boundary; this does not close or alter any actual exchange position.
+- Outcome tracking remains separate and keeps its existing 24-hour maximum tracking window. A 4h entry expiry is not a claim that the market outcome is resolved.
