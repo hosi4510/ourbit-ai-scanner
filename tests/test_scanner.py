@@ -1290,3 +1290,32 @@ class SupportResistanceExecutionGateTests(unittest.TestCase):
         self.assertEqual(
             scanner.count_independent_level_touches(candles, 100.0, 0.25), 2
         )
+
+
+class SetupQualityAndExpiryTests(unittest.TestCase):
+    def test_weighted_reward_risk_is_net_of_estimated_costs(self):
+        value = scanner.weighted_reward_risk(1.5, 2.5, 100.0, 5.0, cost_rate=0.001)
+        self.assertAlmostEqual(value, 1.98)
+
+    def test_weighted_reward_risk_rejects_invalid_risk(self):
+        self.assertIsNone(scanner.weighted_reward_risk(1.0, 2.0, 100.0, 0.0))
+
+    def test_quality_grades_require_both_score_and_reward_risk(self):
+        self.assertEqual(scanner.quality_grade(90, 1.6), ("A", "عالی"))
+        self.assertEqual(scanner.quality_grade(75, 1.2), ("B", "خوب"))
+        self.assertEqual(scanner.quality_grade(90, 0.9), ("C", "فقط رصد"))
+
+    def test_next_four_hour_close_is_next_boundary(self):
+        interval = 4 * 60 * 60 * 1000
+        self.assertEqual(scanner.next_four_hour_close_ms(5 * interval + 123), 6 * interval)
+        self.assertEqual(scanner.next_four_hour_close_ms(5 * interval), 6 * interval)
+
+    def test_expired_pending_setup_no_longer_blocks_fresh_entry(self):
+        now = scanner.datetime(2026, 1, 1, 8, 0, tzinfo=scanner.timezone.utc)
+        performance = {"pending": [{"symbol": "BTC_USDT", "analysis_valid_until_ms": int(now.timestamp() * 1000) - 1}], "closed": []}
+        self.assertIsNone(scanner.signal_block_reason(performance, "BTC_USDT", now=now))
+
+    def test_unexpired_pending_setup_still_blocks(self):
+        now = scanner.datetime(2026, 1, 1, 8, 0, tzinfo=scanner.timezone.utc)
+        performance = {"pending": [{"symbol": "BTC_USDT", "analysis_valid_until_ms": int(now.timestamp() * 1000) + 1}], "closed": []}
+        self.assertIn("هنوز", scanner.signal_block_reason(performance, "BTC_USDT", now=now))

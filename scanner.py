@@ -4,7 +4,7 @@ import math
 import os
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import quote
 
@@ -30,6 +30,7 @@ DISABLED_SIGNAL_SIDES = {
     if side.strip()
 }
 MIN_TP1_R = float(os.getenv("MIN_TP1_R", "1.0"))
+MIN_WEIGHTED_RR = float(os.getenv("MIN_WEIGHTED_RR", "0.70"))
 # A modest floor prevents clearly weak setups from reaching Telegram without
 # making the directional filters so strict that normal opportunities disappear.
 MIN_SIGNAL_QUALITY = int(os.getenv("MIN_SIGNAL_QUALITY", "45"))
@@ -273,7 +274,10 @@ def get_live_price(symbol):
 
 
 def validate_signal_live_price(signal, live_price, max_drift_atr=None):
-    """Reject alerts invalidated by price movement between analysis and delivery."""
+    """Reject alerts invalidated by price movement or a closed 4h setup window."""
+    expiry_ms = int(number(signal.get("analysis_valid_until_ms"), 0))
+    if expiry_ms and int(time.time() * 1000) >= expiry_ms:
+        return False, "اعتبار ستاپ با بسته‌شدن کندل 4H تمام شده؛ تحلیل و قیمت ورود باید دوباره بررسی شود"
     side = str(signal.get("side", "")).upper()
     entry = number(signal.get("entry"))
     stop = number(signal.get("stop"))
@@ -1187,6 +1191,39 @@ def quality_score_is_sendable(score, minimum=None):
     """Keep obviously weak alerts out while leaving the scanner active."""
     floor = MIN_SIGNAL_QUALITY if minimum is None else int(minimum)
     return int(round(number(score, -1))) >= max(0, min(100, floor))
+
+
+
+def weighted_reward_risk(tp1_r, tp2_r, entry, risk, cost_rate=None):
+    """50/50 target-path reward/risk estimate, net of estimated round-trip costs."""
+    entry, risk = number(entry), number(risk)
+    if risk <= 0 or entry <= 0:
+        return None
+    cost_rate = EST_ROUND_TRIP_COST if cost_rate is None else max(0.0, number(cost_rate))
+    return round(0.5 * number(tp1_r) + 0.5 * number(tp2_r) - entry * cost_rate / risk, 4)
+
+
+def quality_grade(score, weighted_rr):
+    """Descriptive A/B/C tier; it is not a win probability or an extra direction filter."""
+    score, rr = max(0.0, min(100.0, number(score))), number(weighted_rr, 0.0)
+    if score >= 85 and rr >= 1.5:
+        return "A", "عالی"
+    if score >= 70 and rr >= 1.0:
+        return "B", "خوب"
+    return "C", "فقط رصد"
+
+
+def next_four_hour_close_ms(now_ms=None):
+    """UTC timestamp for the next 4h boundary, used as the setup/limit-order expiry."""
+    now_ms = int(time.time() * 1000) if now_ms is None else int(now_ms)
+    interval_ms = 4 * 60 * 60 * 1000
+    return (now_ms // interval_ms + 1) * interval_ms
+
+
+def format_analysis_expiry(expiry_ms):
+    """Render the next 4h close in Tehran time for the signal message."""
+    tehran = timezone(timedelta(hours=3, minutes=30))
+    return datetime.fromtimestamp(int(expiry_ms) / 1000, tz=timezone.utc).astimezone(tehran).strftime("%Y-%m-%d %H:%M")
 
 
 def low_entry_quality_confirmation_gate(side, entry_quality, sr_1h, dow_4h,
@@ -2120,6 +2157,12 @@ def analyze(symbol, performance=None):
     if risk <= 0:
         return record_analysis_rejection("invalid_stop_risk")
     tp1, tp2, target_basis = structure_aware_targets(m15, h1, h4, entry, side, risk, current_atr, atr(h1), atr(h4))
+    tp1_r = abs(tp1 - entry) / risk
+    tp2_r = abs(tp2 - entry) / risk
+    weighted_rr = weighted_reward_risk(tp1_r, tp2_r, entry, risk)
+    if weighted_rr is None or weighted_rr < MIN_WEIGHTED_RR:
+        logging.info("%s %s rejected: net weighted R:R %.2f is below minimum %.2f", symbol, side, number(weighted_rr, 0.0), MIN_WEIGHTED_RR)
+        return record_analysis_rejection("weighted_reward_risk_below_minimum")
     if "فضای آزاد تا مانع کمتر از " in target_basis:
         logging.info(
             "%s %s rejected: opposing structure leaves less than %.2fR clear room before TP1 (%s)",
@@ -2513,6 +2556,9 @@ def analyze(symbol, performance=None):
         )
         return record_analysis_rejection("quality_score_below_minimum")
 
+    grade_code, grade_label = quality_grade(score, weighted_rr)
+    analysis_valid_until_ms = next_four_hour_close_ms()
+
     research_features = build_research_feature_snapshot(
         side, regime, structure, dow_15m, dow_1h, dow_4h,
         sr_15m, sr_1h, sr_4h, volume_context, advanced_context,
@@ -2537,6 +2583,8 @@ def analyze(symbol, performance=None):
         "advanced_context": advanced_context,
         "research_features": research_features,
         "quality_score": score, "raw_quality_score": raw_quality_score,
+        "quality_grade": grade_code, "quality_grade_label": grade_label,
+        "weighted_rr": weighted_rr, "analysis_valid_until_ms": analysis_valid_until_ms,
         "trend_quality": trend_quality, "entry_quality": entry_assessment["score"],
         "context_conflicts": context_conflicts,
         "historical_score_adjustment": historical_adjustment,
@@ -2559,8 +2607,14 @@ def signal_block_reason(performance, symbol, now=None):
     """Avoid stacking same-symbol alerts and rapid re-entries after a closed signal."""
     symbol = str(symbol).upper()
     now = now or datetime.now(timezone.utc)
+    now_for_expiry = now if now.tzinfo is not None else now.replace(tzinfo=timezone.utc)
+    now_ms = int(now_for_expiry.timestamp() * 1000)
     for item in performance.get("pending", []):
         if str(item.get("symbol", "")).upper() == symbol:
+            expiry_ms = int(number(item.get("analysis_valid_until_ms"), 0))
+            # Keep tracking the old path, but do not block a fresh entry after its expiry.
+            if expiry_ms and now_ms >= expiry_ms:
+                continue
             return "سیگنال قبلی همین نماد هنوز در حال پیگیری است"
     cooldown = max(0, SIGNAL_COOLDOWN_MINUTES) * 60
     if cooldown:
@@ -3333,6 +3387,8 @@ def send_telegram(text, alert_id=None):
 def format_signal(signal):
     return (
         f"OURBIT | {signal['symbol']} | #{signal['side']}\n"
+        f"اعتبار: {signal.get('quality_grade', 'C')} ({signal.get('quality_grade_label', 'فقط رصد')}) | R:R وزنی خالص: {signal.get('weighted_rr', 0):.2f}\n"
+        f"اعتبار ورود تا بسته‌شدن کندل 4H: {format_analysis_expiry(signal.get('analysis_valid_until_ms', next_four_hour_close_ms()))} به وقت تهران؛ سفارش لیمیت فعال‌نشده را پس از آن لغو و تحلیل را تازه کن.\n"
         f"ورود مرجع: {signal['entry']:.8g}\n"
         f"فاصله ورود از بسته‌شدن کندل سیگنال: {signal.get('entry_drift_atr', 0):.2f} ATR\n"
         f"حد ضرر: {signal['stop']:.8g}\n"
@@ -3514,6 +3570,9 @@ def main():
                     "candle_time": signal["candle_time"],
                     "created_at": signal["created_at"],
                     "quality_score": signal["quality_score"],
+                    "quality_grade": signal.get("quality_grade"),
+                    "weighted_rr": signal.get("weighted_rr"),
+                    "analysis_valid_until_ms": signal.get("analysis_valid_until_ms"),
                     "raw_quality_score": signal.get("raw_quality_score", signal["quality_score"]),
                     "risk_budget": signal["risk_budget"],
                     "rsi": signal.get("rsi"),
