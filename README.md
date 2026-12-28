@@ -69,6 +69,15 @@ The workflow currently allows both LONG and SHORT alerts. The two directions use
 - A quarantined direction is automatically eligible for Telegram reactivation only after at least 50 scored forward shadow outcomes, positive net R, average expectancy of at least +0.15R, profit factor of at least 1.30, win rate of at least 40%, average R across the most recent 20 outcomes of at least +0.05R, and maximum drawdown no greater than 6R. Otherwise it remains silent in shadow mode. These are conservative engineering gates, not proof of future profitability.
 
 
+
+### Adaptive MARKET / LIMIT entry recommendation
+
+- Each candidate now receives an execution-style recommendation after the live-price and directional/S/R validity checks.
+- MARKET is selected when price is already in a reasonable entry area or the EMA20 pullback is not aligned with VWAP.
+- LIMIT is selected only when price is extended 0.30-0.65 ATR away from EMA20, EMA20 is on the pullback side of live price, and the proposed EMA20 price is aligned with VWAP. The suggested limit price is then used to recalculate stop, targets, risk, notional, margin and leverage.
+- Telegram states the execution type, proposed entry, live quote at analysis time, and reason. This is an alert-only recommendation: the scanner does not place, monitor, or cancel exchange orders. An unfilled limit must be cancelled/reassessed at the stated 4h expiry. A LIMIT fill is not guaranteed.
+- The rule is heuristic and must be validated through historical/out-of-sample testing and forward paper trading; it is not evidence of profitability.
+
 ## Advanced OHLCV market context
 
 The scanner now includes a separate, testable analysis module for:
