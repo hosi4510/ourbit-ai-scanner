@@ -20,7 +20,7 @@ class DirectionalDiagnosticsTests(unittest.TestCase):
         )
         self.assertEqual(scanner.ANALYSIS_FUNNEL["LONG"]["scanned"], 1)
         self.assertEqual(scanner.ANALYSIS_FUNNEL["LONG"]["bias"], 1)
-        self.assertNotIn("rsi", scanner.ANALYSIS_FUNNEL["LONG"])
+        self.assertEqual(scanner.ANALYSIS_FUNNEL["LONG"]["rsi"], 0)
         self.assertEqual(scanner.ANALYSIS_FUNNEL["SHORT"]["price_side"], 0)
         self.assertEqual(scanner.ANALYSIS_FUNNEL["SHORT"]["setup_ready"], 0)
 
