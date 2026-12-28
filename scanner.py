@@ -2170,7 +2170,8 @@ def analyze(symbol, performance=None):
     if not sr_gate_ok:
         logging.info("%s %s rejected by S/R entry gate: %s", symbol, side, sr_gate_reason)
         return record_analysis_rejection("opposing_support_resistance_or_fakeout")
-    execution_plan = choose_execution_plan(side, entry, e15_20, current_vwap, current_atr)
+    live_entry_price = entry
+    execution_plan = choose_execution_plan(side, live_entry_price, e15_20, current_vwap, current_atr)
     entry = execution_plan["entry"]
     stop, stop_basis = structure_aware_stop(m15, h1, entry, side, current_atr, atr(h1))
     risk = abs(entry - stop)
@@ -2591,7 +2592,7 @@ def analyze(symbol, performance=None):
     return {
         "symbol": symbol, "side": side, "entry": entry,
         "execution_type": execution_plan["type"], "execution_reason": execution_plan["reason"],
-        "live_price_at_signal": number(get_live_price(symbol)),
+        "live_price_at_signal": live_entry_price,
         "stop": stop, "stop_basis": stop_basis,
         "tp1": tp1, "tp2": tp2, "tp1_r": abs(tp1 - entry) / risk, "tp2_r": abs(tp2 - entry) / risk, "target_basis": target_basis, "rsi": current_rsi,
         "adx": current_adx, "vwap": current_vwap, "structure": structure,
