@@ -1880,6 +1880,24 @@ def unconfirmed_breakout_quality_cap(side, sr_15m, sr_1h, sr_4h,
     return 74 if higher_timeframes_aligned and strong_volume_confirmation else 64
 
 
+
+def choose_execution_plan(side, live_price, ema20, vwap, atr_value):
+    """Choose MARKET or a nearby EMA20 pullback LIMIT entry."""
+    live, ema_value, vwap_value, atr_now = map(number, (live_price, ema20, vwap, atr_value))
+    if live <= 0 or ema_value <= 0 or atr_now <= 0:
+        return {"type": "MARKET", "entry": live, "reason": "داده کافی برای LIMIT وجود ندارد"}
+    aligned = (side == "LONG" and ema_value < live) or (side == "SHORT" and ema_value > live)
+    distance_atr = abs(live - ema_value) / atr_now
+    if aligned and 0.30 <= distance_atr <= 0.65:
+        vwap_aligned = ((side == "LONG" and ema_value >= vwap_value)
+                        or (side == "SHORT" and ema_value <= vwap_value))
+        if vwap_aligned:
+            return {"type": "LIMIT", "entry": ema_value,
+                    "reason": f"پولبک به EMA20؛ فاصله فعلی {distance_atr:.2f} ATR"}
+    return {"type": "MARKET", "entry": live,
+            "reason": "قیمت در محدوده ورود است یا پولبک LIMIT تأیید کافی ندارد"}
+
+
 def analyze(symbol, performance=None):
     # Multi-timeframe trend + conservative 15m breakout confirmation.
     h4 = get_candles(symbol, "Hour4", 220)
@@ -2152,6 +2170,8 @@ def analyze(symbol, performance=None):
     if not sr_gate_ok:
         logging.info("%s %s rejected by S/R entry gate: %s", symbol, side, sr_gate_reason)
         return record_analysis_rejection("opposing_support_resistance_or_fakeout")
+    execution_plan = choose_execution_plan(side, entry, e15_20, current_vwap, current_atr)
+    entry = execution_plan["entry"]
     stop, stop_basis = structure_aware_stop(m15, h1, entry, side, current_atr, atr(h1))
     risk = abs(entry - stop)
     if risk <= 0:
@@ -2569,7 +2589,10 @@ def analyze(symbol, performance=None):
         abs(tp2 - entry) / risk, target_basis,
     )
     return {
-        "symbol": symbol, "side": side, "entry": entry, "stop": stop, "stop_basis": stop_basis,
+        "symbol": symbol, "side": side, "entry": entry,
+        "execution_type": execution_plan["type"], "execution_reason": execution_plan["reason"],
+        "live_price_at_signal": number(get_live_price(symbol)),
+        "stop": stop, "stop_basis": stop_basis,
         "tp1": tp1, "tp2": tp2, "tp1_r": abs(tp1 - entry) / risk, "tp2_r": abs(tp2 - entry) / risk, "target_basis": target_basis, "rsi": current_rsi,
         "adx": current_adx, "vwap": current_vwap, "structure": structure,
         "dow_15m": dow_15m, "dow_1h": dow_1h, "dow_4h": dow_4h,
@@ -3001,8 +3024,11 @@ def resolve_same_15m_candle(item, candle, performance):
                 enqueue_outcome_alert(
                     performance, item, "TP1",
                     f"✅ هدف اول فعال شد | {item['symbol']} #{item['side']}\n"
-                    f"ورود مرجع: {item['entry']:.8g} | TP1: {item['tp1']:.8g}\n"
-                    "ترتیب برخورد با کندل‌های بسته‌شده ۱ دقیقه‌ای تأیید شد."
+                    f"نوع ورود: {'سفارش LIMIT' if signal.get('execution_type') == 'LIMIT' else 'ورود MARKET'}\\n"
+        f"قیمت ورود پیشنهادی: {signal['entry']:.8g}\\n"
+        f"قیمت بازار هنگام تحلیل: {signal.get('live_price_at_signal', signal['entry']):.8g}\\n"
+        f"دلیل انتخاب روش ورود: {signal.get('execution_reason', 'بر اساس قیمت و ساختار')}\\n"
+        f"فاصله ورود از بسته‌شدن کندل سیگنال: {signal.get('entry_drift_atr', 0):.2f} ATR"
                 )
                 item["tp1_hit"] = True
                 item["tp1_hit_time"] = minute["time"]
