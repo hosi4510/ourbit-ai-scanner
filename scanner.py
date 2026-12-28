@@ -1881,21 +1881,59 @@ def unconfirmed_breakout_quality_cap(side, sr_15m, sr_1h, sr_4h,
 
 
 
-def choose_execution_plan(side, live_price, ema20, vwap, atr_value):
-    """Choose MARKET or a nearby EMA20 pullback LIMIT entry."""
+def choose_execution_plan(side, live_price, ema20, vwap, atr_value, sr_context=None):
+    """Select a valid MARKET entry or a patient LIMIT at EMA/VWAP or S/R retest.
+
+    A LIMIT is only proposed on the correct side of the live price and within
+    a bounded ATR distance. Stops and targets are calculated later from the
+    selected entry, so the risk model remains anchored to the actual order.
+    """
+    side = str(side).upper()
     live, ema_value, vwap_value, atr_now = map(number, (live_price, ema20, vwap, atr_value))
-    if live <= 0 or ema_value <= 0 or atr_now <= 0:
+    if side not in ("LONG", "SHORT") or live <= 0 or atr_now <= 0:
         return {"type": "MARKET", "entry": live, "reason": "داده کافی برای LIMIT وجود ندارد"}
-    aligned = (side == "LONG" and ema_value < live) or (side == "SHORT" and ema_value > live)
-    distance_atr = abs(live - ema_value) / atr_now
-    if aligned and 0.30 <= distance_atr <= 0.65:
-        vwap_aligned = ((side == "LONG" and ema_value >= vwap_value)
-                        or (side == "SHORT" and ema_value <= vwap_value))
-        if vwap_aligned:
-            return {"type": "LIMIT", "entry": ema_value,
-                    "reason": f"پولبک به EMA20؛ فاصله فعلی {distance_atr:.2f} ATR"}
+
+    candidates = []
+    # 1) EMA20 pullback, with VWAP as a confluence check when available.
+    if ema_value > 0:
+        ema_distance = abs(live - ema_value) / atr_now
+        correct_side = ema_value < live if side == "LONG" else ema_value > live
+        vwap_aligned = (
+            vwap_value <= 0
+            or (ema_value >= vwap_value if side == "LONG" else ema_value <= vwap_value)
+        )
+        if correct_side and vwap_aligned and 0.10 <= ema_distance <= 0.80:
+            candidates.append((ema_distance, ema_value,
+                               f"پولبک به EMA20 با هم‌جهتی VWAP؛ فاصله {ema_distance:.2f} ATR"))
+
+    # 2) Support for LONG / resistance for SHORT, including confirmed retests.
+    # Only use levels returned by the existing multi-timeframe S/R analyzer.
+    level_key = "support" if side == "LONG" else "resistance"
+    for timeframe, details in (sr_context or {}).items():
+        if not isinstance(details, dict):
+            continue
+        level = number(details.get(level_key))
+        if level <= 0:
+            continue
+        correct_side = level < live if side == "LONG" else level > live
+        distance = abs(live - level) / atr_now
+        if not correct_side or not (0.08 <= distance <= 0.80):
+            continue
+        retest = str(details.get("retest", "")).lower()
+        breakout = str(details.get("breakout", "")).lower()
+        confirmed = "پولبک موفق" in retest or "retest successful" in retest
+        touches = number(details.get(level_key + "_touches"), 0)
+        # A nearby tested level is usable even without a formal breakout label.
+        if confirmed or touches >= 2:
+            label = "بازآزمایی تأییدشده" if confirmed else "سطح چندبارآزمایش‌شده"
+            candidates.append((distance, level,
+                               f"LIMIT روی {level_key} تایم‌فریم {timeframe}؛ {label}؛ فاصله {distance:.2f} ATR"))
+
+    if candidates:
+        distance, price, reason = min(candidates, key=lambda item: item[0])
+        return {"type": "LIMIT", "entry": price, "reason": reason}
     return {"type": "MARKET", "entry": live,
-            "reason": "قیمت در محدوده ورود است یا پولبک LIMIT تأیید کافی ندارد"}
+            "reason": "سطح LIMIT معتبر در فاصله مناسب پیدا نشد؛ ورود بازار"}
 
 
 def analyze(symbol, performance=None):
@@ -2171,7 +2209,7 @@ def analyze(symbol, performance=None):
         logging.info("%s %s rejected by S/R entry gate: %s", symbol, side, sr_gate_reason)
         return record_analysis_rejection("opposing_support_resistance_or_fakeout")
     live_entry_price = entry
-    execution_plan = choose_execution_plan(side, live_entry_price, e15_20, current_vwap, current_atr)
+    execution_plan = choose_execution_plan(side, live_entry_price, e15_20, current_vwap, current_atr, {"15m": sr_15m, "1h": sr_1h, "4h": sr_4h})
     entry = execution_plan["entry"]
     stop, stop_basis = structure_aware_stop(m15, h1, entry, side, current_atr, atr(h1))
     risk = abs(entry - stop)
