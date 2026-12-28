@@ -1303,7 +1303,7 @@ class SetupQualityAndExpiryTests(unittest.TestCase):
     def test_quality_grades_require_both_score_and_reward_risk(self):
         self.assertEqual(scanner.quality_grade(90, 1.6), ("A", "عالی"))
         self.assertEqual(scanner.quality_grade(75, 1.2), ("B", "خوب"))
-        self.assertEqual(scanner.quality_grade(90, 0.9), ("C", "فقط رصد"))
+        self.assertEqual(scanner.quality_grade(90, 0.9), ("C", "احتیاط"))
 
     def test_next_four_hour_close_is_next_boundary(self):
         interval = 4 * 60 * 60 * 1000
