@@ -3025,11 +3025,7 @@ def resolve_same_15m_candle(item, candle, performance):
                 enqueue_outcome_alert(
                     performance, item, "TP1",
                     f"✅ هدف اول فعال شد | {item['symbol']} #{item['side']}\n"
-                    f"نوع ورود: {'سفارش LIMIT' if signal.get('execution_type') == 'LIMIT' else 'ورود MARKET'}\\n"
-        f"قیمت ورود پیشنهادی: {signal['entry']:.8g}\\n"
-        f"قیمت بازار هنگام تحلیل: {signal.get('live_price_at_signal', signal['entry']):.8g}\\n"
-        f"دلیل انتخاب روش ورود: {signal.get('execution_reason', 'بر اساس قیمت و ساختار')}\\n"
-        f"فاصله ورود از بسته‌شدن کندل سیگنال: {signal.get('entry_drift_atr', 0):.2f} ATR"
+                    f"ورود مرجع: {item['entry']:.8g} | TP1: {item['tp1']:.8g}\\n"
                 )
                 item["tp1_hit"] = True
                 item["tp1_hit_time"] = minute["time"]
@@ -3416,7 +3412,10 @@ def format_signal(signal):
         f"OURBIT | {signal['symbol']} | #{signal['side']}\n"
         f"اعتبار: {signal.get('quality_grade', 'C')} ({signal.get('quality_grade_label', 'احتیاط')}) | R:R وزنی خالص: {signal.get('weighted_rr', 0):.2f}\n"
         f"اعتبار ورود تا بسته‌شدن کندل 4H: {format_analysis_expiry(signal.get('analysis_valid_until_ms', next_four_hour_close_ms()))} به وقت تهران؛ سفارش لیمیت فعال‌نشده را پس از آن لغو و تحلیل را تازه کن.\n"
-        f"ورود مرجع: {signal['entry']:.8g}\n"
+        f"نوع ورود: {'سفارش LIMIT' if signal.get('execution_type') == 'LIMIT' else 'ورود MARKET'}\n"
+        f"قیمت ورود پیشنهادی: {signal['entry']:.8g}\n"
+        f"قیمت بازار هنگام تحلیل: {signal.get('live_price_at_signal', signal['entry']):.8g}\n"
+        f"دلیل انتخاب روش ورود: {signal.get('execution_reason', 'بر اساس قیمت و ساختار')}\n"
         f"فاصله ورود از بسته‌شدن کندل سیگنال: {signal.get('entry_drift_atr', 0):.2f} ATR\n"
         f"حد ضرر: {signal['stop']:.8g}\n"
         f"مبنای حد ضرر: {signal.get('stop_basis', 'ATR fallback')}\n"
