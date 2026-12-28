@@ -140,8 +140,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798452300000,
-      "outcome_last_checked_at": "2026-12-28T10:05:14.117110+00:00"
+      "outcome_checked_through_ms": 1798455420000,
+      "outcome_last_checked_at": "2026-12-28T10:57:05.237741+00:00"
     },
     {
       "symbol": "XVS_USDT",
@@ -288,8 +288,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798452300000,
-      "outcome_last_checked_at": "2026-12-28T10:05:14.458656+00:00"
+      "outcome_checked_through_ms": 1798455420000,
+      "outcome_last_checked_at": "2026-12-28T10:57:05.597422+00:00"
     },
     {
       "symbol": "VIRTUAL_USDT",
@@ -432,8 +432,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798452300000,
-      "outcome_last_checked_at": "2026-12-28T10:05:14.821081+00:00"
+      "outcome_checked_through_ms": 1798455420000,
+      "outcome_last_checked_at": "2026-12-28T10:57:05.947974+00:00"
     }
   ],
   "closed": [
