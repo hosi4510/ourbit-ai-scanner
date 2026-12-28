@@ -3025,7 +3025,7 @@ def resolve_same_15m_candle(item, candle, performance):
                 enqueue_outcome_alert(
                     performance, item, "TP1",
                     f"✅ هدف اول فعال شد | {item['symbol']} #{item['side']}\n"
-                    f"ورود مرجع: {item['entry']:.8g} | TP1: {item['tp1']:.8g}\\n"
+                    f"ورود مرجع: {item['entry']:.8g} | TP1: {item['tp1']:.8g}\n"
                 )
                 item["tp1_hit"] = True
                 item["tp1_hit_time"] = minute["time"]
