@@ -22,6 +22,9 @@ TELEGRAM_TEST_ONLY = os.getenv("TELEGRAM_TEST_ONLY", "false").lower() == "true"
 MAX_SYMBOLS = int(os.getenv("MAX_SYMBOLS_PER_RUN", "500"))
 MAX_ENTRY_DRIFT_ATR = float(os.getenv("MAX_ENTRY_DRIFT_ATR", "0.75"))
 MIN_RELATIVE_VOLUME = float(os.getenv("MIN_RELATIVE_VOLUME", "0.90"))
+# LONG continuation setups may use moderately lighter volume; SHORT remains stricter
+# because historical short-side outcomes have been materially weaker.
+MIN_RELATIVE_VOLUME_LONG = float(os.getenv("MIN_RELATIVE_VOLUME_LONG", "0.55"))
 NO_SIGNAL_HEARTBEAT_HOURS = max(1.0, float(os.getenv("NO_SIGNAL_HEARTBEAT_HOURS", "6")))
 SIGNAL_COOLDOWN_MINUTES = int(os.getenv("SIGNAL_COOLDOWN_MINUTES", "60"))
 DISABLED_SIGNAL_SIDES = {
@@ -1225,6 +1228,18 @@ def higher_timeframe_break_conflict_gate(side, dow_15m, dow_1h, btc_bias, sr_1h)
     return True, None
 
 
+def relative_volume_is_adequate(side, relative_volume, long_minimum=None, short_minimum=None):
+    """Use a cautious asymmetric volume floor; do not loosen weak SHORT history."""
+    side = str(side).upper()
+    if side == "LONG":
+        floor = MIN_RELATIVE_VOLUME_LONG if long_minimum is None else number(long_minimum)
+    elif side == "SHORT":
+        floor = MIN_RELATIVE_VOLUME if short_minimum is None else number(short_minimum)
+    else:
+        return False
+    return number(relative_volume, -1.0) >= max(0.0, floor)
+
+
 def quality_score_is_sendable(score, minimum=None):
     """Keep obviously weak alerts out while leaving the scanner active."""
     floor = MIN_SIGNAL_QUALITY if minimum is None else int(minimum)
@@ -2018,7 +2033,9 @@ def analyze(symbol, performance=None):
     bearish = c4[-1] < e4_50 and (ema4_falling or c1[-1] < e1_50)
     # Accept either a prior-candle breakout or a genuine EMA20 pullback/reclaim.
     # Require a closer probe to EMA20 and a directional close to avoid weak drift setups.
-    volume_ok = current["volume"] >= avg_volume * MIN_RELATIVE_VOLUME
+    relative_volume_ratio = current["volume"] / avg_volume if avg_volume > 0 else 0.0
+    long_volume_ok = relative_volume_is_adequate("LONG", relative_volume_ratio)
+    short_volume_ok = relative_volume_is_adequate("SHORT", relative_volume_ratio)
     long_breakout = (
         current["close"] > previous["high"]
         or "تثبیت دوکندلی" in str(sr_15m.get("breakout", ""))
@@ -2049,7 +2066,6 @@ def analyze(symbol, performance=None):
                      bearish_close_strength >= 0.60)
     # Permit normal volatility around the 15m mean; reject only extended moves.
     not_overextended = abs(current["close"] - e15_20) <= 2.0 * current_atr
-    relative_volume_ratio = current["volume"] / avg_volume if avg_volume > 0 else 0.0
     short_shadow_reason = short_shadow_near_miss_reason(
         bearish, current["close"], e15_20, current_rsi,
         short_breakout or short_reclaim, relative_volume_ratio,
@@ -2064,11 +2080,11 @@ def analyze(symbol, performance=None):
     side = None
     if (bullish and current["close"] > e15_20 and
             42 <= current_rsi <= 75 and
-            (long_breakout or long_reclaim or long_pullback) and volume_ok and not_overextended):
+            (long_breakout or long_reclaim or long_pullback) and long_volume_ok and not_overextended):
         side = "LONG"
     elif (bearish and current["close"] < e15_20 and
             25 <= current_rsi <= 58 and
-            (short_breakout or short_reclaim) and volume_ok and not_overextended):
+            (short_breakout or short_reclaim) and short_volume_ok and not_overextended):
         side = "SHORT"
     if side != "SHORT" and short_shadow_reason:
         recorded = record_directional_near_miss_shadow_candidate(
@@ -2099,9 +2115,12 @@ def analyze(symbol, performance=None):
     ):
         record_analysis_funnel(
             diagnostic_side, bias=bias, price_side=price_side, rsi=rsi_ok,
-            trigger=trigger, volume=volume_ok, not_overextended=not_overextended,
+            trigger=trigger,
+            volume=(long_volume_ok if diagnostic_side == "LONG" else short_volume_ok),
+            not_overextended=not_overextended,
             setup_ready=bool(bias and price_side and rsi_ok and trigger
-                             and volume_ok and not_overextended),
+                             and (long_volume_ok if diagnostic_side == "LONG" else short_volume_ok)
+                             and not_overextended),
         )
 
     if not side:
@@ -2114,17 +2133,19 @@ def analyze(symbol, performance=None):
             short_rsi_ok=25 <= current_rsi <= 58,
             long_trigger=long_breakout or long_reclaim or long_pullback,
             short_trigger=short_breakout or short_reclaim,
-            volume_ok=volume_ok,
+            long_volume_ok=long_volume_ok,
+            short_volume_ok=short_volume_ok,
             not_overextended=not_overextended,
         )
         logging.debug(
             "%s no setup: bull4h=%s bear4h=%s above_ema15=%s below_ema15=%s "
             "rsi=%.1f long_rsi_ok=%s short_rsi_ok=%s long_trigger=%s short_trigger=%s "
-            "volume_ok=%s (min_relative=%.2f) not_overextended=%s",
+            "long_volume_ok=%s (min=%.2f) short_volume_ok=%s (min=%.2f) not_overextended=%s",
             symbol, bullish, bearish, current["close"] > e15_20, current["close"] < e15_20,
             current_rsi, 42 <= current_rsi <= 75, 25 <= current_rsi <= 58,
             long_breakout or long_reclaim or long_pullback, short_breakout or short_reclaim,
-            volume_ok, MIN_RELATIVE_VOLUME, not_overextended
+            long_volume_ok, MIN_RELATIVE_VOLUME_LONG,
+            short_volume_ok, MIN_RELATIVE_VOLUME, not_overextended
         )
         return record_analysis_rejection("no_directional_setup")
 
@@ -2240,7 +2261,7 @@ def analyze(symbol, performance=None):
         short_allowed, short_reason = short_validation_gate(
             entry, current_vwap, current_adx, current_rsi,
             btc_bias, dow_15m, dow_1h, dow_4h, sr_15m,
-            short_reclaim, volume_ok, bearish_close_strength,
+            short_reclaim, short_volume_ok, bearish_close_strength,
             structure=structure
         )
         if not short_allowed:
