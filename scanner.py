@@ -21,7 +21,7 @@ ENABLE_SIGNALS = os.getenv("ENABLE_SIGNALS", "false").lower() == "true"
 TELEGRAM_TEST_ONLY = os.getenv("TELEGRAM_TEST_ONLY", "false").lower() == "true"
 MAX_SYMBOLS = int(os.getenv("MAX_SYMBOLS_PER_RUN", "500"))
 MAX_ENTRY_DRIFT_ATR = float(os.getenv("MAX_ENTRY_DRIFT_ATR", "0.75"))
-MIN_RELATIVE_VOLUME = float(os.getenv("MIN_RELATIVE_VOLUME", "0.90"))
+MIN_RELATIVE_VOLUME = float(os.getenv("MIN_RELATIVE_VOLUME", "0.80"))
 NO_SIGNAL_HEARTBEAT_HOURS = max(1.0, float(os.getenv("NO_SIGNAL_HEARTBEAT_HOURS", "6")))
 SIGNAL_COOLDOWN_MINUTES = int(os.getenv("SIGNAL_COOLDOWN_MINUTES", "60"))
 DISABLED_SIGNAL_SIDES = {
@@ -2140,7 +2140,7 @@ def analyze(symbol, performance=None):
     # long above 65, needs a fresh directional 15m structure confirmation.
     # This is deliberately symmetric and is a setup-quality gate, not a claim
     # that RSI alone predicts reversals.
-    if side == "SHORT" and current_rsi < 35:
+    if side == "SHORT" and current_rsi < 32:
         logging.info(
             "%s SHORT rejected: RSI %.1f is in the downside-exhaustion zone; "
             "wait for a reset/retest instead of chasing the move",
