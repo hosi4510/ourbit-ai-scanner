@@ -1174,8 +1174,21 @@ def short_validation_gate(entry, vwap_value, adx_value, rsi_value,
     )
     confirmed_ema_rejection = bool(short_reclaim) and number(bearish_close_strength) >= 0.52
 
-    if not (str(dow_15m).startswith("نزولی") or confirmed_ema_rejection):
-        return False, "SHORT نیازمند ساختار نزولی 15m یا rejection معتبر EMA20 است"
+    # A confirmed support-break/retest is itself a valid 15m trigger even
+    # when the Dow label has not yet flipped bearish. A neutral 15m label may
+    # also pass on a decisive bearish close, but a clearly bullish 15m structure
+    # still requires the stronger EMA rejection and is not waived here.
+    neutral_15m_strong_close = (
+        not str(dow_15m).startswith("صعودی")
+        and number(bearish_close_strength) >= 0.65
+    )
+    if not (
+        str(dow_15m).startswith("نزولی")
+        or confirmed_ema_rejection
+        or confirmed_retest
+        or neutral_15m_strong_close
+    ):
+        return False, "SHORT نیازمند ساختار نزولی 15m، شکست و پولبک حمایت، یا کندل نزولی قوی است"
     if not (str(dow_1h).startswith("نزولی") or str(dow_4h).startswith("نزولی")):
         return False, "SHORT نیازمند تأیید نزولی حداقل یکی از تایم‌فریم‌های 1h یا 4h است"
     if structure == "سقف و کف بالاتر" and not confirmed_retest:
