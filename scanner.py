@@ -2047,12 +2047,20 @@ def analyze(symbol, performance=None):
                      current["close"] < e15_20 and
                      current["high"] >= e15_20 - 0.20 * current_atr and
                      bearish_close_strength >= 0.60)
+    # Mirrored continuation trigger: controlled EMA20 retest with bearish close.
+    short_pullback = (
+        current["close"] < current["open"]
+        and current["close"] < e15_20
+        and current["high"] >= e15_20 - 0.15 * current_atr
+        and bearish_close_strength >= 0.55
+        and 38 <= current_rsi <= 65
+    )
     # Permit normal volatility around the 15m mean; reject only extended moves.
     not_overextended = abs(current["close"] - e15_20) <= 2.0 * current_atr
     relative_volume_ratio = current["volume"] / avg_volume if avg_volume > 0 else 0.0
     short_shadow_reason = short_shadow_near_miss_reason(
         bearish, current["close"], e15_20, current_rsi,
-        short_breakout or short_reclaim, relative_volume_ratio,
+        short_breakout or short_reclaim or short_pullback, relative_volume_ratio,
         not_overextended
     )
     long_shadow_reason = long_shadow_near_miss_reason(
@@ -2063,12 +2071,12 @@ def analyze(symbol, performance=None):
 
     side = None
     if (bullish and current["close"] > e15_20 and
-            42 <= current_rsi <= 75 and
+            38 <= current_rsi <= 75 and
             (long_breakout or long_reclaim or long_pullback) and volume_ok and not_overextended):
         side = "LONG"
     elif (bearish and current["close"] < e15_20 and
-            25 <= current_rsi <= 58 and
-            (short_breakout or short_reclaim) and volume_ok and not_overextended):
+            25 <= current_rsi <= 62 and
+            (short_breakout or short_reclaim or short_pullback) and volume_ok and not_overextended):
         side = "SHORT"
     if side != "SHORT" and short_shadow_reason:
         recorded = record_directional_near_miss_shadow_candidate(
@@ -2093,9 +2101,9 @@ def analyze(symbol, performance=None):
 
     for diagnostic_side, bias, price_side, rsi_ok, trigger in (
         ("LONG", bullish, current["close"] > e15_20,
-         42 <= current_rsi <= 75, long_breakout or long_reclaim or long_pullback),
+         38 <= current_rsi <= 75, long_breakout or long_reclaim or long_pullback),
         ("SHORT", bearish, current["close"] < e15_20,
-         25 <= current_rsi <= 58, short_breakout or short_reclaim),
+         25 <= current_rsi <= 62, short_breakout or short_reclaim or short_pullback),
     ):
         record_analysis_funnel(
             diagnostic_side, bias=bias, price_side=price_side, rsi=rsi_ok,
@@ -2110,10 +2118,10 @@ def analyze(symbol, performance=None):
             short_bias=bearish,
             long_above_ema15=current["close"] > e15_20,
             short_below_ema15=current["close"] < e15_20,
-            long_rsi_ok=42 <= current_rsi <= 75,
+            long_rsi_ok=38 <= current_rsi <= 75,
             short_rsi_ok=25 <= current_rsi <= 58,
             long_trigger=long_breakout or long_reclaim or long_pullback,
-            short_trigger=short_breakout or short_reclaim,
+            short_trigger=short_breakout or short_reclaim or short_pullback,
             volume_ok=volume_ok,
             not_overextended=not_overextended,
         )
