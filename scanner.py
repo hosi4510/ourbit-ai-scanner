@@ -2119,7 +2119,7 @@ def analyze(symbol, performance=None):
             long_above_ema15=current["close"] > e15_20,
             short_below_ema15=current["close"] < e15_20,
             long_rsi_ok=38 <= current_rsi <= 75,
-            short_rsi_ok=25 <= current_rsi <= 58,
+            short_rsi_ok=25 <= current_rsi <= 62,
             long_trigger=long_breakout or long_reclaim or long_pullback,
             short_trigger=short_breakout or short_reclaim or short_pullback,
             volume_ok=volume_ok,
@@ -2130,8 +2130,8 @@ def analyze(symbol, performance=None):
             "rsi=%.1f long_rsi_ok=%s short_rsi_ok=%s long_trigger=%s short_trigger=%s "
             "volume_ok=%s (min_relative=%.2f) not_overextended=%s",
             symbol, bullish, bearish, current["close"] > e15_20, current["close"] < e15_20,
-            current_rsi, 42 <= current_rsi <= 75, 25 <= current_rsi <= 58,
-            long_breakout or long_reclaim or long_pullback, short_breakout or short_reclaim,
+            current_rsi, 38 <= current_rsi <= 75, 25 <= current_rsi <= 62,
+            long_breakout or long_reclaim or long_pullback, short_breakout or short_reclaim or short_pullback,
             volume_ok, MIN_RELATIVE_VOLUME, not_overextended
         )
         return record_analysis_rejection("no_directional_setup")
