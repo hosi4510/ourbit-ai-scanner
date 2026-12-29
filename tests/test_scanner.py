@@ -1287,6 +1287,36 @@ class LowEntryQualityConfirmationGateTests(unittest.TestCase):
 
 
 
+class LongContinuationConfirmationTests(unittest.TestCase):
+    def setUp(self):
+        self.current = {"open": 100.0, "high": 103.0, "low": 99.8, "close": 102.5}
+        self.previous = {"open": 101.0, "high": 102.0, "low": 99.7, "close": 100.8}
+
+    def test_confirmed_two_candle_pullback_with_higher_timeframe_support_passes(self):
+        self.assertTrue(scanner.long_continuation_confirmation(
+            self.current, self.previous, 100.0, 2.0, 56.0, 0.84,
+            "صعودی (HH/HL)", "ترکیبی/درحال‌تغییر"
+        ))
+
+    def test_rejects_without_higher_timeframe_support(self):
+        self.assertFalse(scanner.long_continuation_confirmation(
+            self.current, self.previous, 100.0, 2.0, 56.0, 0.84,
+            "ترکیبی/درحال‌تغییر", "نزولی (LH/LL)"
+        ))
+
+    def test_rejects_weak_recovery_close(self):
+        self.assertFalse(scanner.long_continuation_confirmation(
+            self.current, self.previous, 100.0, 2.0, 56.0, 0.50,
+            "صعودی (HH/HL)", "صعودی (HH/HL)"
+        ))
+
+    def test_rejects_rsi_outside_continuation_band(self):
+        self.assertFalse(scanner.long_continuation_confirmation(
+            self.current, self.previous, 100.0, 2.0, 72.0, 0.84,
+            "صعودی (HH/HL)", "صعودی (HH/HL)"
+        ))
+
+
 class EntryIntegrityRegressionTests(unittest.TestCase):
     def test_entry_score_cap_limits_trend_inflation(self):
         self.assertEqual(scanner.entry_quality_score_cap(30), 64)
