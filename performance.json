@@ -138,7 +138,9 @@
           "target_basis": "TP1 ساختاری از 4h؛ TP2 ساختاری از 4h (با سقف 1.5R/2.5R)"
         }
       },
-      "tp1_hit": false
+      "tp1_hit": false,
+      "outcome_checked_through_ms": 1798557060000,
+      "outcome_last_checked_at": "2026-12-29T15:11:28.830070+00:00"
     }
   ],
   "closed": [
