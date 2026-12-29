@@ -517,6 +517,24 @@ class BtcCountertrendGateTests(unittest.TestCase):
         self.assertFalse(allowed)
         self.assertIn("BTC نزولی", reason)
 
+    def test_long_can_follow_confirmed_altcoin_4h_and_15m_trend_against_btc(self):
+        allowed, reason = scanner.btc_countertrend_gate(
+            "LONG", "نزولی", "سقف و کف بالاتر", False, False,
+            "صعودی (HH/HL)", "ترکیبی/درحال‌تغییر", self.sr,
+            dow_4h="صعودی (HH/HL)"
+        )
+        self.assertTrue(allowed)
+        self.assertIn("روند صعودی مستقل", reason)
+
+    def test_long_is_not_unlocked_when_altcoin_15m_structure_opposes(self):
+        allowed, reason = scanner.btc_countertrend_gate(
+            "LONG", "نزولی", "سقف و کف پایین‌تر", False, False,
+            "صعودی (HH/HL)", "ترکیبی/درحال‌تغییر", self.sr,
+            dow_4h="صعودی (HH/HL)"
+        )
+        self.assertFalse(allowed)
+        self.assertIn("BTC نزولی", reason)
+
     def test_with_btc_trend_no_extra_countertrend_gate_is_applied(self):
         allowed, reason = scanner.btc_countertrend_gate(
             "SHORT", "نزولی", "سقف و کف پایین‌تر", False, False,
