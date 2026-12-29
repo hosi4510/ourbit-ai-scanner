@@ -40,6 +40,16 @@ class DirectionalDiagnosticsTests(unittest.TestCase):
         ))
 
 
+class DirectionalVolumeThresholdTests(unittest.TestCase):
+    def test_long_accepts_moderately_lower_relative_volume(self):
+        self.assertTrue(scanner.relative_volume_is_adequate("LONG", 0.56, 0.55, 0.65))
+        self.assertFalse(scanner.relative_volume_is_adequate("LONG", 0.54, 0.55, 0.65))
+
+    def test_short_keeps_the_stricter_volume_floor(self):
+        self.assertFalse(scanner.relative_volume_is_adequate("SHORT", 0.60, 0.55, 0.65))
+        self.assertTrue(scanner.relative_volume_is_adequate("SHORT", 0.65, 0.55, 0.65))
+
+
 class ExecutionPlanTests(unittest.TestCase):
     def test_long_uses_limit_for_aligned_ema20_pullback(self):
         plan = scanner.choose_execution_plan("LONG", 105, 102, 100, 5)
