@@ -1996,6 +1996,34 @@ def choose_execution_plan(side, live_price, ema20, vwap, atr_value, sr_context=N
     detail = "؛ ".join(diagnostics) if diagnostics else "سطح حمایت/مقاومت معتبر نزدیک وجود ندارد"
     return {"type": "MARKET", "entry": live,
             "reason": f"سطح LIMIT معتبر در فاصله مناسب پیدا نشد؛ ورود بازار ({detail})"}
+def long_continuation_confirmation(current, previous, ema20, atr_value,
+                                      rsi_value, close_strength, dow_1h, dow_4h):
+    """Recognize a controlled two-candle EMA20 pullback continuation for LONG.
+
+    This is an additional trigger, not a directional bypass: the main 4h bullish
+    bias, price-above-EMA, RSI, volume, extension, countertrend, S/R, RR and
+    risk gates remain in force.
+    """
+    if atr_value <= 0 or ema20 <= 0:
+        return False
+    higher_timeframe_support = (
+        str(dow_1h).startswith("صعودی") or str(dow_4h).startswith("صعودی")
+    )
+    prior_pullback = number(previous.get("low")) <= ema20 + 0.35 * atr_value
+    current_recovery = (
+        number(current.get("close")) > number(current.get("open"))
+        and number(current.get("close")) > number(previous.get("close"))
+        and number(current.get("close")) > ema20
+        and number(close_strength) >= 0.62
+    )
+    return bool(
+        higher_timeframe_support
+        and prior_pullback
+        and current_recovery
+        and 45 <= number(rsi_value) <= 68
+    )
+
+
 def analyze(symbol, performance=None):
     # Multi-timeframe trend + conservative 15m breakout confirmation.
     h4 = get_candles(symbol, "Hour4", 220)
@@ -2064,6 +2092,10 @@ def analyze(symbol, performance=None):
         and bullish_close_strength >= 0.55
         and 45 <= current_rsi <= 68
     )
+    long_continuation = long_continuation_confirmation(
+        current, previous, e15_20, current_atr, current_rsi,
+        bullish_close_strength, dow_1h, dow_4h
+    )
     short_reclaim = (current["close"] < current["open"] and
                      current["close"] < e15_20 and
                      current["high"] >= e15_20 - 0.20 * current_atr and
@@ -2086,14 +2118,14 @@ def analyze(symbol, performance=None):
     )
     long_shadow_reason = long_shadow_near_miss_reason(
         bullish, current["close"], e15_20, current_rsi,
-        long_breakout or long_reclaim or long_pullback, relative_volume_ratio,
+        long_breakout or long_reclaim or long_pullback or long_continuation, relative_volume_ratio,
         not_overextended
     )
 
     side = None
     if (bullish and current["close"] > e15_20 and
             38 <= current_rsi <= 75 and
-            (long_breakout or long_reclaim or long_pullback) and volume_ok and not_overextended):
+            (long_breakout or long_reclaim or long_pullback or long_continuation) and volume_ok and not_overextended):
         side = "LONG"
     elif (bearish and current["close"] < e15_20 and
             25 <= current_rsi <= 62 and
@@ -2122,7 +2154,7 @@ def analyze(symbol, performance=None):
 
     for diagnostic_side, bias, price_side, rsi_ok, trigger in (
         ("LONG", bullish, current["close"] > e15_20,
-         38 <= current_rsi <= 75, long_breakout or long_reclaim or long_pullback),
+         38 <= current_rsi <= 75, long_breakout or long_reclaim or long_pullback or long_continuation),
         ("SHORT", bearish, current["close"] < e15_20,
          25 <= current_rsi <= 62, short_breakout or short_reclaim or short_pullback),
     ):
@@ -2141,7 +2173,7 @@ def analyze(symbol, performance=None):
             short_below_ema15=current["close"] < e15_20,
             long_rsi_ok=38 <= current_rsi <= 75,
             short_rsi_ok=25 <= current_rsi <= 62,
-            long_trigger=long_breakout or long_reclaim or long_pullback,
+            long_trigger=long_breakout or long_reclaim or long_pullback or long_continuation,
             short_trigger=short_breakout or short_reclaim or short_pullback,
             volume_ok=volume_ok,
             not_overextended=not_overextended,
@@ -2152,7 +2184,7 @@ def analyze(symbol, performance=None):
             "volume_ok=%s (min_relative=%.2f) not_overextended=%s",
             symbol, bullish, bearish, current["close"] > e15_20, current["close"] < e15_20,
             current_rsi, 38 <= current_rsi <= 75, 25 <= current_rsi <= 62,
-            long_breakout or long_reclaim or long_pullback, short_breakout or short_reclaim or short_pullback,
+            long_breakout or long_reclaim or long_pullback or long_continuation, short_breakout or short_reclaim or short_pullback,
             volume_ok, MIN_RELATIVE_VOLUME, not_overextended
         )
         return record_analysis_rejection("no_directional_setup")
