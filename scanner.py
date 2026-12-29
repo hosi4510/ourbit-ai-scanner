@@ -1091,12 +1091,19 @@ def btc_market_bias():
 
 
 def btc_countertrend_gate(side, btc_bias, structure, long_reclaim, short_reclaim,
-                          dow_15m, dow_1h, sr_15m):
+                          dow_15m, dow_1h, sr_15m, dow_4h=""):
     """Apply mirrored confirmation rules when an altcoin setup opposes BTC 4h bias."""
     breakout = sr_15m.get("breakout", "")
     retest = sr_15m.get("retest", "")
 
     if side == "LONG" and btc_bias == "نزولی":
+        # A confirmed bullish 4h altcoin trend is allowed to lead a weak BTC
+        # backdrop. The downstream 1h/4h, structure, S/R, RR and risk gates
+        # remain active; this is not a blanket countertrend bypass.
+        altcoin_4h_aligned = str(dow_4h).startswith("صعودی")
+        if (altcoin_4h_aligned and str(dow_15m).startswith("صعودی")
+                and structure != "سقف و کف پایین‌تر"):
+            return True, "LONG با روند صعودی مستقل 4h و 15m؛ BTC نزولی به‌عنوان ریسک زمینه‌ای ثبت شد"
         confirmed_retest = (
             "مقاومت" in breakout
             and "پولبک موفق" in retest
@@ -2212,7 +2219,7 @@ def analyze(symbol, performance=None):
 
     btc_gate_allowed, btc_gate_reason = btc_countertrend_gate(
         side, btc_bias, structure, long_reclaim, short_reclaim,
-        dow_15m, dow_1h, sr_15m
+        dow_15m, dow_1h, sr_15m, dow_4h=dow_4h
     )
     if not btc_gate_allowed:
         logging.info("%s rejected: %s", symbol, btc_gate_reason)
@@ -2345,6 +2352,10 @@ def analyze(symbol, performance=None):
     atr_pct = current_atr / entry if entry > 0 else 0.0
     score = 50
     reasons = []
+    if ((side == "LONG" and str(btc_bias).startswith("نزولی"))
+            or (side == "SHORT" and str(btc_bias).startswith("صعودی"))):
+        score -= 6
+        reasons.append("جهت BTC مخالف؛ امتیاز کیفیت 6 واحد کاهش یافت")
     if sr_obstacle_penalty:
         score -= sr_obstacle_penalty
     if sr_gate_reason:
