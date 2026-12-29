@@ -52,7 +52,7 @@ class ExecutionPlanTests(unittest.TestCase):
         self.assertEqual(plan["entry"], 98)
 
     def test_market_when_price_is_not_stretched(self):
-        plan = scanner.choose_execution_plan("LONG", 102, 101, 100, 5)
+        plan = scanner.choose_execution_plan("LONG", 102, 101.7, 100, 5)
         self.assertEqual(plan["type"], "MARKET")
         self.assertEqual(plan["entry"], 102)
 
