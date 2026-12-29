@@ -1185,7 +1185,7 @@ def short_validation_gate(entry, vwap_value, adx_value, rsi_value,
     if not (
         str(dow_15m).startswith("نزولی")
         or confirmed_ema_rejection
-        or confirmed_retest
+        or (confirmed_retest and not str(dow_15m).startswith("صعودی"))
         or neutral_15m_strong_close
     ):
         return False, "SHORT نیازمند ساختار نزولی 15m، شکست و پولبک حمایت، یا کندل نزولی قوی است"
@@ -1203,7 +1203,8 @@ def short_validation_gate(entry, vwap_value, adx_value, rsi_value,
         return False, "SHORT بالای VWAP فقط با شکست حمایت و پولبک معتبر مجاز است"
     if not volume_ok:
         return False, "حجم کندل تأییدکننده برای SHORT کافی نیست"
-    if not (confirmed_retest or confirmed_rejection or confirmed_ema_rejection):
+    if not (confirmed_retest or confirmed_rejection or confirmed_ema_rejection
+            or neutral_15m_strong_close):
         return False, "SHORT بدون trigger نزولی، پولبک یا rejection معتبر رد شد"
 
     if str(btc_bias).startswith("صعودی") and not (confirmed_retest or confirmed_ema_rejection):
