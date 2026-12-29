@@ -235,6 +235,20 @@ class DedicatedShortValidationGateTests(unittest.TestCase):
         self.assertFalse(allowed)
         self.assertIn("15m", reason)
 
+    def test_neutral_15m_can_pass_with_confirmed_support_break_and_retest(self):
+        args = dict(self.args, dow_15m="ترکیبی/درحال‌تغییر",
+                    bearish_close_strength=0.40)
+        allowed, _ = scanner.short_validation_gate(**args)
+        self.assertTrue(allowed)
+
+    def test_neutral_15m_can_pass_with_decisive_bearish_close(self):
+        args = dict(self.args, dow_15m="ترکیبی/درحال‌تغییر",
+                    sr_15m={"breakout": "بدون شکست معتبر",
+                            "retest": "بدون بازآزمایی", "short_points": 0},
+                    short_reclaim=False, bearish_close_strength=0.68)
+        allowed, _ = scanner.short_validation_gate(**args)
+        self.assertTrue(allowed)
+
     def test_short_against_bullish_market_structure_is_rejected(self):
         args = dict(self.args, structure="سقف و کف بالاتر", sr_15m={"breakout": "بدون شکست معتبر", "retest": "بدون بازآزمایی", "short_points": 0})
         allowed, reason = scanner.short_validation_gate(**args)
