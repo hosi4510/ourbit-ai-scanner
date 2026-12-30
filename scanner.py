@@ -2393,6 +2393,18 @@ def analyze(symbol, performance=None):
                 "stop_basis": market_stop_basis,
                 "target_basis": market_target_basis,
             })
+    # Validate every displayed execution plan independently before presenting it.
+    for option in execution_options:
+        option.update(validate_execution_option(side, option))
+    primary_option = next(
+        (item for item in execution_options if item["type"] == execution_plan["type"]),
+        None,
+    )
+    if not primary_option or not primary_option["valid"]:
+        reason = primary_option.get("validation_reason", "missing_primary_plan") if primary_option else "missing_primary_plan"
+        logging.info("%s %s rejected: primary execution plan invalid: %s", symbol, side, reason)
+        return record_analysis_rejection("execution_plan_invalid_" + reason)
+
     if weighted_rr is None or weighted_rr < MIN_WEIGHTED_RR:
         logging.info("%s %s rejected: net weighted R:R %.2f is below minimum %.2f", symbol, side, number(weighted_rr, 0.0), MIN_WEIGHTED_RR)
         return record_analysis_rejection("weighted_reward_risk_below_minimum")
@@ -3635,11 +3647,62 @@ def send_telegram(text, alert_id=None):
         raise
 
 
+def validate_execution_option(side, option):
+    """Validate one entry plan's price direction, reward/risk and risk sizing."""
+    side = str(side).upper()
+    entry, stop, tp1, tp2 = (number(option.get(key)) for key in ("entry", "stop", "tp1", "tp2"))
+    if side not in ("LONG", "SHORT") or not all(math.isfinite(v) and v > 0 for v in (entry, stop, tp1, tp2)):
+        return {"valid": False, "validation_reason": "invalid_price_levels"}
+    direction_ok = (stop < entry < tp1 <= tp2) if side == "LONG" else (tp2 <= tp1 < entry < stop)
+    if not direction_ok:
+        return {"valid": False, "validation_reason": "levels_not_in_trade_direction"}
+    risk = abs(entry - stop)
+    tp1_r, tp2_r = abs(tp1 - entry) / risk, abs(tp2 - entry) / risk
+    weighted_rr = weighted_reward_risk(tp1_r, tp2_r, entry, risk)
+    if tp1_r < MIN_TP1_R:
+        return {"valid": False, "validation_reason": "tp1_r_below_minimum",
+                "tp1_r": tp1_r, "tp2_r": tp2_r, "weighted_rr": weighted_rr}
+    if weighted_rr is None or weighted_rr < MIN_WEIGHTED_RR:
+        return {"valid": False, "validation_reason": "weighted_rr_below_minimum",
+                "tp1_r": tp1_r, "tp2_r": tp2_r, "weighted_rr": weighted_rr}
+    if "فضای آزاد تا مانع کمتر از " in str(option.get("target_basis") or ""):
+        return {"valid": False, "validation_reason": "insufficient_room_to_target",
+                "tp1_r": tp1_r, "tp2_r": tp2_r, "weighted_rr": weighted_rr}
+    risk_budget = ACCOUNT_EQUITY * RISK_PERCENT / 100.0
+    stop_pct = risk / entry
+    cost_rate = EST_ROUND_TRIP_COST
+    max_margin = ACCOUNT_EQUITY * MAX_MARGIN_FRACTION
+    effective_risk_rate = stop_pct + cost_rate
+    if risk_budget <= 0 or max_margin <= 0 or effective_risk_rate <= 0:
+        return {"valid": False, "validation_reason": "invalid_risk_or_margin_configuration"}
+    notional = risk_budget / effective_risk_rate
+    required_liq_distance = stop_pct * LIQUIDATION_BUFFER_MULTIPLIER + EST_MAINTENANCE_MARGIN + cost_rate
+    if required_liq_distance <= 0:
+        return {"valid": False, "validation_reason": "invalid_liquidation_distance"}
+    safe_max_leverage = math.floor(1.0 / required_liq_distance)
+    if safe_max_leverage < MIN_LEVERAGE:
+        return {"valid": False, "validation_reason": "liquidation_safety_guard",
+                "safe_max_leverage_est": safe_max_leverage}
+    leverage = min(max(MIN_LEVERAGE, math.ceil(notional / max_margin)), safe_max_leverage)
+    margin = notional / leverage
+    if margin > max_margin * 1.001:
+        return {"valid": False, "validation_reason": "margin_limit",
+                "safe_max_leverage_est": safe_max_leverage,
+                "notional": notional, "margin": margin, "leverage": leverage}
+    return {"valid": True, "validation_reason": None, "tp1_r": tp1_r,
+            "tp2_r": tp2_r, "weighted_rr": weighted_rr,
+            "risk_budget": risk_budget, "notional": notional, "margin": margin,
+            "leverage": leverage, "safe_max_leverage_est": safe_max_leverage}
+
+
 def format_execution_options(options, execution_reason=''):
     lines = ["\n--- پلن‌های مستقل ورود ---"]
     for option in options or []:
         rr = option.get("weighted_rr")
         rr_text = f"{rr:.2f}" if isinstance(rr, (int, float)) else "نامشخص"
+        status = ("قابل اجرا از نظر کنترل‌های داخلی" if option.get("valid")
+                  else "غیرقابل اجرا: " + str(option.get("validation_reason") or "اعتبارسنجی نشده"))
+        rr_text += " | " + status
         lines.append(
             f"\n{option['type']}: ورود {option['entry']:.8g} | "
             f"حد ضرر {option['stop']:.8g} | "
