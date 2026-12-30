@@ -2360,6 +2360,51 @@ def analyze(symbol, performance=None):
     tp1_r = abs(tp1 - entry) / risk
     tp2_r = abs(tp2 - entry) / risk
     weighted_rr = weighted_reward_risk(tp1_r, tp2_r, entry, risk)
+
+    # Report both execution alternatives when a valid pullback LIMIT exists.
+    # Each alternative gets its own structure-aware stop and targets.
+    execution_options = [{
+        "type": execution_plan["type"], "entry": entry, "stop": stop,
+        "tp1": tp1, "tp2": tp2, "tp1_r": tp1_r, "tp2_r": tp2_r,
+        "weighted_rr": weighted_rr, "stop_basis": stop_basis,
+        "target_basis": target_basis,
+    }]
+    if execution_plan["type"] == "LIMIT":
+        market_entry = live_entry_price
+        market_stop, market_stop_basis = structure_aware_stop(
+            m15, h1, market_entry, side, current_atr, atr(h1)
+        )
+        market_risk = abs(market_entry - market_stop)
+        if market_risk > 0:
+            market_tp1, market_tp2, market_target_basis = structure_aware_targets(
+                m15, h1, h4, market_entry, side, market_risk,
+                current_atr, atr(h1), atr(h4)
+            )
+            market_tp1_r = abs(market_tp1 - market_entry) / market_risk
+            market_tp2_r = abs(market_tp2 - market_entry) / market_risk
+            market_weighted_rr = weighted_reward_risk(
+                market_tp1_r, market_tp2_r, market_entry, market_risk
+            )
+            execution_options.insert(0, {
+                "type": "MARKET", "entry": market_entry, "stop": market_stop,
+                "tp1": market_tp1, "tp2": market_tp2,
+                "tp1_r": market_tp1_r, "tp2_r": market_tp2_r,
+                "weighted_rr": market_weighted_rr,
+                "stop_basis": market_stop_basis,
+                "target_basis": market_target_basis,
+            })
+    # Validate every displayed execution plan independently before presenting it.
+    for option in execution_options:
+        option.update(validate_execution_option(side, option))
+    primary_option = next(
+        (item for item in execution_options if item["type"] == execution_plan["type"]),
+        None,
+    )
+    if not primary_option or not primary_option["valid"]:
+        reason = primary_option.get("validation_reason", "missing_primary_plan") if primary_option else "missing_primary_plan"
+        logging.info("%s %s rejected: primary execution plan invalid: %s", symbol, side, reason)
+        return record_analysis_rejection("execution_plan_invalid_" + reason)
+
     if weighted_rr is None or weighted_rr < MIN_WEIGHTED_RR:
         logging.info("%s %s rejected: net weighted R:R %.2f is below minimum %.2f", symbol, side, number(weighted_rr, 0.0), MIN_WEIGHTED_RR)
         return record_analysis_rejection("weighted_reward_risk_below_minimum")
@@ -2775,6 +2820,7 @@ def analyze(symbol, performance=None):
     return {
         "symbol": symbol, "side": side, "entry": entry,
         "execution_type": execution_plan["type"], "execution_reason": execution_plan["reason"],
+        "execution_options": execution_options,
         "live_price_at_signal": live_entry_price,
         "stop": stop, "stop_basis": stop_basis,
         "tp1": tp1, "tp2": tp2, "tp1_r": abs(tp1 - entry) / risk, "tp2_r": abs(tp2 - entry) / risk, "target_basis": target_basis, "rsi": current_rsi,
@@ -3601,6 +3647,111 @@ def send_telegram(text, alert_id=None):
         raise
 
 
+def validate_execution_option(side, option):
+    """Validate one entry plan's price direction, reward/risk and risk sizing."""
+    side = str(side).upper()
+    entry, stop, tp1, tp2 = (number(option.get(key)) for key in ("entry", "stop", "tp1", "tp2"))
+    if side not in ("LONG", "SHORT") or not all(math.isfinite(v) and v > 0 for v in (entry, stop, tp1, tp2)):
+        return {"valid": False, "validation_reason": "invalid_price_levels"}
+    # TP1 and TP2 must be distinct and correctly ordered.
+    direction_ok = (stop < entry < tp1 < tp2) if side == "LONG" else (tp2 < tp1 < entry < stop)
+    if not direction_ok:
+        return {"valid": False, "validation_reason": "levels_not_in_trade_direction"}
+    risk = abs(entry - stop)
+    tp1_r, tp2_r = abs(tp1 - entry) / risk, abs(tp2 - entry) / risk
+    weighted_rr = weighted_reward_risk(tp1_r, tp2_r, entry, risk)
+
+    config_values = (
+        ACCOUNT_EQUITY, RISK_PERCENT, MAX_MARGIN_FRACTION,
+        EST_ROUND_TRIP_COST, EST_MAINTENANCE_MARGIN,
+        LIQUIDATION_BUFFER_MULTIPLIER, MIN_TP1_R, MIN_WEIGHTED_RR,
+    )
+    if (not all(math.isfinite(number(value, float("nan"))) for value in config_values)
+            or ACCOUNT_EQUITY <= 0 or not 0 < RISK_PERCENT <= 100
+            or not 0 < MAX_MARGIN_FRACTION <= 1 or MIN_LEVERAGE < 1
+            or EST_ROUND_TRIP_COST < 0 or EST_MAINTENANCE_MARGIN < 0
+            or LIQUIDATION_BUFFER_MULTIPLIER <= 0 or MIN_TP1_R <= 0
+            or MIN_WEIGHTED_RR < 0):
+        return {"valid": False, "validation_reason": "invalid_risk_or_margin_configuration"}
+
+    if tp1_r < MIN_TP1_R:
+        return {"valid": False, "validation_reason": "tp1_r_below_minimum",
+                "tp1_r": tp1_r, "tp2_r": tp2_r, "weighted_rr": weighted_rr}
+    if weighted_rr is None or not math.isfinite(weighted_rr) or weighted_rr < MIN_WEIGHTED_RR:
+        return {"valid": False, "validation_reason": "weighted_rr_below_minimum",
+                "tp1_r": tp1_r, "tp2_r": tp2_r, "weighted_rr": weighted_rr}
+    if "فضای آزاد تا مانع کمتر از " in str(option.get("target_basis") or ""):
+        return {"valid": False, "validation_reason": "insufficient_room_to_target",
+                "tp1_r": tp1_r, "tp2_r": tp2_r, "weighted_rr": weighted_rr}
+
+    risk_budget = ACCOUNT_EQUITY * RISK_PERCENT / 100.0
+    stop_pct = risk / entry
+    cost_rate = EST_ROUND_TRIP_COST
+    max_margin = ACCOUNT_EQUITY * MAX_MARGIN_FRACTION
+    effective_risk_rate = stop_pct + cost_rate
+    if (not all(math.isfinite(v) for v in (risk_budget, stop_pct, max_margin, effective_risk_rate))
+            or risk_budget <= 0 or stop_pct <= 0 or max_margin <= 0 or effective_risk_rate <= 0):
+        return {"valid": False, "validation_reason": "invalid_risk_or_margin_configuration"}
+    notional = risk_budget / effective_risk_rate
+    required_liq_distance = stop_pct * LIQUIDATION_BUFFER_MULTIPLIER + EST_MAINTENANCE_MARGIN + cost_rate
+    if not math.isfinite(required_liq_distance) or required_liq_distance <= 0:
+        return {"valid": False, "validation_reason": "invalid_liquidation_distance"}
+    safe_max_leverage = math.floor(1.0 / required_liq_distance)
+    if safe_max_leverage < MIN_LEVERAGE:
+        return {"valid": False, "validation_reason": "liquidation_safety_guard",
+                "safe_max_leverage_est": safe_max_leverage}
+    leverage_needed = max(MIN_LEVERAGE, math.ceil(notional / max_margin))
+    leverage = min(leverage_needed, safe_max_leverage)
+    margin = notional / leverage
+    estimated_stop_loss = notional * stop_pct
+    estimated_cost = notional * cost_rate
+    estimated_total_loss = estimated_stop_loss + estimated_cost
+    if (not all(math.isfinite(v) for v in (notional, margin, estimated_total_loss))
+            or margin > max_margin * 1.001):
+        return {"valid": False, "validation_reason": "margin_limit",
+                "safe_max_leverage_est": safe_max_leverage,
+                "notional": notional, "margin": margin, "leverage": leverage}
+    return {"valid": True, "validation_reason": None, "tp1_r": tp1_r,
+            "tp2_r": tp2_r, "weighted_rr": weighted_rr,
+            "risk_budget": risk_budget, "estimated_stop_loss": estimated_stop_loss,
+            "estimated_cost": estimated_cost, "estimated_total_loss": estimated_total_loss,
+            "notional": notional, "margin": margin,
+            "leverage": leverage, "safe_max_leverage_est": safe_max_leverage}
+
+
+def format_execution_options(options, execution_reason=''):
+    lines = ["\n--- پلن‌های مستقل ورود ---"]
+    for option in options or []:
+        rr = option.get("weighted_rr")
+        rr_text = f"{rr:.2f}" if isinstance(rr, (int, float)) else "نامشخص"
+        status = ("قابل اجرا از نظر کنترل‌های داخلی" if option.get("valid")
+                  else "غیرقابل اجرا: " + str(option.get("validation_reason") or "اعتبارسنجی نشده"))
+        rr_text += " | " + status
+        sizing = ""
+        if option.get("valid") and all(
+            key in option for key in ("risk_budget", "estimated_total_loss", "notional", "margin", "leverage")
+        ):
+            sizing = (
+                f"\nریسک هدف: {option['risk_budget']:.2f} USDT | "
+                f"زیان تخمینی با هزینه‌ها: {option['estimated_total_loss']:.2f} USDT | "
+                f"حجم: {option['notional']:.2f} USDT | "
+                f"مارجین: {option['margin']:.2f} USDT | اهرم برآوردی: {option['leverage']}x"
+            )
+        lines.append(
+            f"\n{option['type']}: ورود {option['entry']:.8g} | "
+            f"حد ضرر {option['stop']:.8g} | "
+            f"TP1 {option['tp1']:.8g} ({option['tp1_r']:.2f}R) | "
+            f"TP2 {option['tp2']:.8g} ({option['tp2_r']:.2f}R) | "
+            f"R:R وزنی خالص {rr_text}\n"
+            f"مبنای حد ضرر: {option.get('stop_basis', 'نامشخص')} | "
+            f"مبنای اهداف: {option.get('target_basis', 'نامشخص')}"
+            f"{sizing}"
+        )
+    if not any(item.get("type") == "LIMIT" for item in (options or [])):
+        lines.append(f"\nLIMIT: ناحیه معتبر پیدا نشد؛ {execution_reason}")
+    return "".join(lines) + "\n"
+
+
 def format_signal(signal):
     return (
         f"OURBIT | {signal['symbol']} | #{signal['side']}\n"
@@ -3610,20 +3761,21 @@ def format_signal(signal):
         f"قیمت ورود پیشنهادی: {signal['entry']:.8g}\n"
         f"قیمت بازار هنگام تحلیل: {signal.get('live_price_at_signal', signal['entry']):.8g}\n"
         f"دلیل انتخاب روش ورود: {signal.get('execution_reason', 'بر اساس قیمت و ساختار')}\n"
+        f"{format_execution_options(signal.get('execution_options', []), signal.get('execution_reason', ''))}"
         f"فاصله ورود از بسته‌شدن کندل سیگنال: {signal.get('entry_drift_atr', 0):.2f} ATR\n"
         f"حد ضرر: {signal['stop']:.8g}\n"
         f"مبنای حد ضرر: {signal.get('stop_basis', 'ATR fallback')}\n"
         f"هدف ۱ ({signal['tp1_r']:.2f}R): {signal['tp1']:.8g}\n"
         f"هدف ۲ ({signal['tp2_r']:.2f}R): {signal['tp2']:.8g}\n"
         f"مبنای اهداف: {signal.get('target_basis', 'ATR/R')}\n"
-        f"\\n--- مدیریت سرمایه (حساب مبنا: {ACCOUNT_EQUITY:.2f} USDT) ---\\n"
-        f"اهرم قابل تنظیم در OURBIT: {signal['leverage']}x (Isolated)\\n"
-        f"مارجین موردنیاز این پوزیشن: {signal['margin']:.2f} USDT\\n"
-        f"حجم کل پوزیشن (ارزش اسمی): {signal['notional']:.2f} USDT\\n"
-        f"سقف مارجین مجاز برای هر سیگنال: {ACCOUNT_EQUITY * MAX_MARGIN_FRACTION:.2f} USDT\\n"
-        f"ریسک هدف: {signal['risk_budget']:.2f} USDT ({RISK_PERCENT:.2f}٪ سرمایه)\\n"
-        f"زیان تخمینی در حد ضرر با هزینه‌ها: {signal['estimated_total_loss']:.2f} USDT\\n"
-        f"حد بالای اهرم برآوردی با بافر لیکوییدیشن: {signal['safe_max_leverage_est']}x\\n"
+        f"\n--- مدیریت سرمایه (حساب مبنا: {ACCOUNT_EQUITY:.2f} USDT) ---\n"
+        f"اهرم قابل تنظیم در OURBIT: {signal['leverage']}x (Isolated)\n"
+        f"مارجین موردنیاز این پوزیشن: {signal['margin']:.2f} USDT\n"
+        f"حجم کل پوزیشن (ارزش اسمی): {signal['notional']:.2f} USDT\n"
+        f"سقف مارجین مجاز برای هر سیگنال: {ACCOUNT_EQUITY * MAX_MARGIN_FRACTION:.2f} USDT\n"
+        f"ریسک هدف: {signal['risk_budget']:.2f} USDT ({RISK_PERCENT:.2f}٪ سرمایه)\n"
+        f"زیان تخمینی در حد ضرر با هزینه‌ها: {signal['estimated_total_loss']:.2f} USDT\n"
+        f"حد بالای اهرم برآوردی با بافر لیکوییدیشن: {signal['safe_max_leverage_est']}x\n"
         f"امتیاز کیفیت (شاخص داخلی، نه احتمال برد): {signal['quality_score']}/100\n"
         f"کیفیت روند: {signal.get('trend_quality', 'ناموجود')}/100 | کیفیت نقطه ورود: {signal.get('entry_quality', 'ناموجود')}/100\n"
         f"ساختار بازار: {signal['structure']} | ADX: {signal['adx']:.1f}\n"
