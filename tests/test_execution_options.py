@@ -84,6 +84,14 @@ class ExecutionOptionsFormattingTests(unittest.TestCase):
         self.assertFalse(result["valid"])
         self.assertEqual(result["validation_reason"], "invalid_risk_or_margin_configuration")
 
+    def test_rejects_invalid_reward_risk_threshold_configuration(self):
+        with patch.object(scanner, "MIN_TP1_R", float("nan")):
+            result = validate_execution_option("LONG", {
+                "entry": 100.0, "stop": 98.0, "tp1": 103.0, "tp2": 105.0,
+                "target_basis": "structure",
+            })
+        self.assertFalse(result["valid"])
+        self.assertEqual(result["validation_reason"], "invalid_risk_or_margin_configuration")
     def test_formats_independent_sizing_for_valid_plan(self):
         option = {
             "type": "MARKET", "entry": 100.0, "stop": 98.0,
