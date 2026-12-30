@@ -139,8 +139,8 @@
         }
       },
       "tp1_hit": true,
-      "outcome_checked_through_ms": 1798603200000,
-      "outcome_last_checked_at": "2026-12-30T04:00:19.635094+00:00",
+      "outcome_checked_through_ms": 1798604520000,
+      "outcome_last_checked_at": "2026-12-30T04:22:51.537005+00:00",
       "tp1_hit_time": 1798568520000,
       "tp1_alerted": true
     },
@@ -293,8 +293,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798603200000,
-      "outcome_last_checked_at": "2026-12-30T04:00:20.192414+00:00"
+      "outcome_checked_through_ms": 1798604520000,
+      "outcome_last_checked_at": "2026-12-30T04:22:51.784432+00:00"
     },
     {
       "symbol": "APE_USDT",
@@ -434,7 +434,9 @@
           "target_basis": "TP1 جایگزین 1.5R پیش از مانع ساختاری 4h؛ TP2 جایگزین 2.5R (سطح بعدی معتبر پیدا نشد)"
         }
       },
-      "tp1_hit": false
+      "tp1_hit": false,
+      "outcome_checked_through_ms": 1798604520000,
+      "outcome_last_checked_at": "2026-12-30T04:22:52.033462+00:00"
     },
     {
       "symbol": "RAY_USDT",
@@ -579,7 +581,9 @@
           "target_basis": "TP1 جایگزین 1.5R پیش از مانع ساختاری 4h؛ TP2 ساختاری از 4h (با سقف 1.5R/2.5R)"
         }
       },
-      "tp1_hit": false
+      "tp1_hit": false,
+      "outcome_checked_through_ms": 1798604520000,
+      "outcome_last_checked_at": "2026-12-30T04:22:52.266085+00:00"
     }
   ],
   "closed": [
