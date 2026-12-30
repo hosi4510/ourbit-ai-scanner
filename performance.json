@@ -1,150 +1,6 @@
 {
   "pending": [
     {
-      "symbol": "SUPER_USDT",
-      "side": "SHORT",
-      "entry": 0.0911,
-      "stop": 0.09251949999999999,
-      "tp1": 0.0893405,
-      "tp2": 0.08755125000000002,
-      "candle_time": 1798552800,
-      "created_at": "2026-12-29T14:26:25.754227+00:00",
-      "quality_score": 76,
-      "quality_grade": "B",
-      "weighted_rr": 1.7735,
-      "analysis_valid_until_ms": 1798560000000,
-      "raw_quality_score": 79,
-      "risk_budget": 0.3,
-      "rsi": 35.70625112419344,
-      "adx": 36.693465916546934,
-      "atr_pct": 0.005002352203230346,
-      "btc_bias": "نزولی",
-      "structure": "سقف و کف پایین‌تر",
-      "dow_15m": "نزولی (LH/LL)",
-      "dow_1h": "ترکیبی/درحال‌تغییر",
-      "dow_4h": "نزولی (LH/LL)",
-      "entry_drift_atr": 0.4169278996865426,
-      "tp1_r": 1.2395209580838389,
-      "tp2_r": 2.5,
-      "stop_basis": "15m swing high + volatility buffer; min 0.0011392857",
-      "target_basis": "TP1 ساختاری از 4h؛ TP2 ساختاری از 4h (با سقف 1.5R/2.5R)",
-      "reasons": [
-        "عدم تعادل سه‌کندلی FVG: bearish",
-        "کیفیت ضعیف کندل شکست: بسته‌شدن ضعیف کندل شکست؛ سایه برگشتی بلند",
-        "حجم نسبی: 3.94x؛ OBV: bearish؛ CMF: -0.22941561985852654",
-        "شکست سطح در 15m: شکست حمایت با تثبیت کندلی",
-        "بازآزمایی موفق در 15m",
-        "شکست سطح در 4h: شکست حمایت با تثبیت کندلی",
-        "بازآزمایی موفق در 4h",
-        "داو 15m هم‌جهت",
-        "داو 4h هم‌جهت",
-        "هم‌جهت با VWAP",
-        "قدرت روند مناسب و دارای تأیید جهت",
-        "ساختار بازار 15m هم‌جهت",
-        "جهت بیت‌کوین هم‌سو",
-        "پولبک موفق؛ تأیید مثبت کیفیت نقطه ورود",
-        "حجم مناسب برای تأیید حرکت",
-        "بسته‌شدن کندل در موقعیت ضعیف دامنه",
-        "سایه برگشتی بلند در کندل محرک",
-        "سقف امتیاز اعمال شد: چند داده بازار در دسترس نیست",
-        "یکی از تایم‌فریم‌های 1h یا 4h هم‌جهت نیست؛ سقف کیفیت 79",
-        "تعدیل تجربی امتیاز: -3.1 بر اساس 29 نتیجه مشابه؛ احتمال برد نیست"
-      ],
-      "advanced_context": {
-        "regime": {
-          "regime": "trending",
-          "trend": "bearish",
-          "atr_pct": 0.005019432599562557
-        },
-        "patterns": {
-          "patterns": [],
-          "long_points": 0,
-          "short_points": 0
-        },
-        "liquidity_sweep": {
-          "signal": "none",
-          "level": null,
-          "long_points": 0,
-          "short_points": 0
-        },
-        "fvg": {
-          "direction": "bearish",
-          "lower": 0.09109,
-          "upper": 0.09127,
-          "long_points": 0,
-          "short_points": 2
-        },
-        "order_block_proxy": {
-          "direction": "none",
-          "lower": null,
-          "upper": null,
-          "long_points": 0,
-          "short_points": 0
-        },
-        "volume": {
-          "relative_volume": 3.938419658210619,
-          "obv_trend": "bearish",
-          "cmf": -0.22941561985852654,
-          "long_points": 0,
-          "short_points": 3
-        },
-        "long_points": 0,
-        "short_points": 5
-      },
-      "research_features": {
-        "schema": "ourbit_research_features_v1",
-        "side": "SHORT",
-        "regime": "trending",
-        "price_structure": {
-          "market_structure": "سقف و کف پایین‌تر",
-          "aligned": true,
-          "opposed": false,
-          "breakout_states": {
-            "15m": "break_retest",
-            "1h": "initial_break",
-            "4h": "break_retest"
-          }
-        },
-        "trend": {
-          "dow_states": {
-            "15m": "aligned",
-            "1h": "mixed_or_unknown",
-            "4h": "aligned"
-          },
-          "aligned_timeframes": 2,
-          "opposed_timeframes": 0
-        },
-        "momentum_volatility": {
-          "rsi_15m": 35.70625112419344,
-          "adx_15m": 36.693465916546934,
-          "atr_pct": 0.005002352203230346
-        },
-        "volume_participation": {
-          "relative_volume": 3.938419658210619,
-          "obv_trend": "bearish",
-          "cmf": -0.22941561985852654
-        },
-        "ohlcv_pattern_proxies": {
-          "patterns": [],
-          "liquidity_sweep": "none",
-          "fvg_direction": "bearish",
-          "order_block_proxy_direction": "none"
-        },
-        "entry_execution": {
-          "vwap_aligned": true,
-          "entry_drift_atr": 0.4169278996865426,
-          "tp1_r": 1.2395209580838389,
-          "tp2_r": 2.5,
-          "target_basis": "TP1 ساختاری از 4h؛ TP2 ساختاری از 4h (با سقف 1.5R/2.5R)"
-        }
-      },
-      "tp1_hit": true,
-      "outcome_checked_through_ms": 1798615800000,
-      "outcome_last_checked_at": "2026-12-30T07:30:23.249002+00:00",
-      "tp1_hit_time": 1798568520000,
-      "tp1_alerted": true
-    },
-    {
       "symbol": "BIGTIME_USDT",
       "side": "SHORT",
       "entry": 0.004207,
@@ -293,8 +149,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798615800000,
-      "outcome_last_checked_at": "2026-12-30T07:30:23.927619+00:00"
+      "outcome_checked_through_ms": 1798619280000,
+      "outcome_last_checked_at": "2026-12-30T08:28:49.112701+00:00"
     }
   ],
   "closed": [
@@ -15211,28 +15067,178 @@
       "tracking_type": "signal_path_only",
       "execution_status": "not_verified",
       "closed_at": "2026-12-30T06:14:42.419458+00:00"
+    },
+    {
+      "symbol": "SUPER_USDT",
+      "side": "SHORT",
+      "entry": 0.0911,
+      "stop": 0.09251949999999999,
+      "tp1": 0.0893405,
+      "tp2": 0.08755125000000002,
+      "candle_time": 1798552800,
+      "created_at": "2026-12-29T14:26:25.754227+00:00",
+      "quality_score": 76,
+      "quality_grade": "B",
+      "weighted_rr": 1.7735,
+      "analysis_valid_until_ms": 1798560000000,
+      "raw_quality_score": 79,
+      "risk_budget": 0.3,
+      "rsi": 35.70625112419344,
+      "adx": 36.693465916546934,
+      "atr_pct": 0.005002352203230346,
+      "btc_bias": "نزولی",
+      "structure": "سقف و کف پایین‌تر",
+      "dow_15m": "نزولی (LH/LL)",
+      "dow_1h": "ترکیبی/درحال‌تغییر",
+      "dow_4h": "نزولی (LH/LL)",
+      "entry_drift_atr": 0.4169278996865426,
+      "tp1_r": 1.2395209580838389,
+      "tp2_r": 2.5,
+      "stop_basis": "15m swing high + volatility buffer; min 0.0011392857",
+      "target_basis": "TP1 ساختاری از 4h؛ TP2 ساختاری از 4h (با سقف 1.5R/2.5R)",
+      "reasons": [
+        "عدم تعادل سه‌کندلی FVG: bearish",
+        "کیفیت ضعیف کندل شکست: بسته‌شدن ضعیف کندل شکست؛ سایه برگشتی بلند",
+        "حجم نسبی: 3.94x؛ OBV: bearish؛ CMF: -0.22941561985852654",
+        "شکست سطح در 15m: شکست حمایت با تثبیت کندلی",
+        "بازآزمایی موفق در 15m",
+        "شکست سطح در 4h: شکست حمایت با تثبیت کندلی",
+        "بازآزمایی موفق در 4h",
+        "داو 15m هم‌جهت",
+        "داو 4h هم‌جهت",
+        "هم‌جهت با VWAP",
+        "قدرت روند مناسب و دارای تأیید جهت",
+        "ساختار بازار 15m هم‌جهت",
+        "جهت بیت‌کوین هم‌سو",
+        "پولبک موفق؛ تأیید مثبت کیفیت نقطه ورود",
+        "حجم مناسب برای تأیید حرکت",
+        "بسته‌شدن کندل در موقعیت ضعیف دامنه",
+        "سایه برگشتی بلند در کندل محرک",
+        "سقف امتیاز اعمال شد: چند داده بازار در دسترس نیست",
+        "یکی از تایم‌فریم‌های 1h یا 4h هم‌جهت نیست؛ سقف کیفیت 79",
+        "تعدیل تجربی امتیاز: -3.1 بر اساس 29 نتیجه مشابه؛ احتمال برد نیست"
+      ],
+      "advanced_context": {
+        "regime": {
+          "regime": "trending",
+          "trend": "bearish",
+          "atr_pct": 0.005019432599562557
+        },
+        "patterns": {
+          "patterns": [],
+          "long_points": 0,
+          "short_points": 0
+        },
+        "liquidity_sweep": {
+          "signal": "none",
+          "level": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "fvg": {
+          "direction": "bearish",
+          "lower": 0.09109,
+          "upper": 0.09127,
+          "long_points": 0,
+          "short_points": 2
+        },
+        "order_block_proxy": {
+          "direction": "none",
+          "lower": null,
+          "upper": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "volume": {
+          "relative_volume": 3.938419658210619,
+          "obv_trend": "bearish",
+          "cmf": -0.22941561985852654,
+          "long_points": 0,
+          "short_points": 3
+        },
+        "long_points": 0,
+        "short_points": 5
+      },
+      "research_features": {
+        "schema": "ourbit_research_features_v1",
+        "side": "SHORT",
+        "regime": "trending",
+        "price_structure": {
+          "market_structure": "سقف و کف پایین‌تر",
+          "aligned": true,
+          "opposed": false,
+          "breakout_states": {
+            "15m": "break_retest",
+            "1h": "initial_break",
+            "4h": "break_retest"
+          }
+        },
+        "trend": {
+          "dow_states": {
+            "15m": "aligned",
+            "1h": "mixed_or_unknown",
+            "4h": "aligned"
+          },
+          "aligned_timeframes": 2,
+          "opposed_timeframes": 0
+        },
+        "momentum_volatility": {
+          "rsi_15m": 35.70625112419344,
+          "adx_15m": 36.693465916546934,
+          "atr_pct": 0.005002352203230346
+        },
+        "volume_participation": {
+          "relative_volume": 3.938419658210619,
+          "obv_trend": "bearish",
+          "cmf": -0.22941561985852654
+        },
+        "ohlcv_pattern_proxies": {
+          "patterns": [],
+          "liquidity_sweep": "none",
+          "fvg_direction": "bearish",
+          "order_block_proxy_direction": "none"
+        },
+        "entry_execution": {
+          "vwap_aligned": true,
+          "entry_drift_atr": 0.4169278996865426,
+          "tp1_r": 1.2395209580838389,
+          "tp2_r": 2.5,
+          "target_basis": "TP1 ساختاری از 4h؛ TP2 ساختاری از 4h (با سقف 1.5R/2.5R)"
+        }
+      },
+      "tp1_hit": true,
+      "outcome_checked_through_ms": 1798619280000,
+      "outcome_last_checked_at": "2026-12-30T08:28:48.772406+00:00",
+      "tp1_hit_time": 1798568520000,
+      "tp1_alerted": true,
+      "result": "TP1_THEN_SL",
+      "estimated_r": 0.0235,
+      "outcome_model": "50% TP1, 50% TP2/SL; estimated round-trip cost",
+      "tracking_type": "signal_path_only",
+      "execution_status": "not_verified",
+      "closed_at": "2026-12-30T08:28:48.772573+00:00"
     }
   ],
   "notification_outbox": [],
   "analytics": {
     "overall": {
-      "closed_records": 262,
-      "scored_records": 176,
+      "closed_records": 263,
+      "scored_records": 177,
       "unscored_records": 86,
-      "wins": 39,
+      "wins": 40,
       "losses": 137,
       "breakeven": 0,
-      "win_rate_pct": 22.16,
+      "win_rate_pct": 22.6,
       "win_rate_95ci_pct": [
-        16.65,
-        28.85
+        17.06,
+        29.3
       ],
-      "average_r": -0.5214,
-      "average_win_r": 1.3689,
+      "average_r": -0.5183,
+      "average_win_r": 1.3353,
       "average_loss_r": -1.0595,
-      "payoff_ratio": 1.292,
-      "net_r": -91.7625,
-      "profit_factor": 0.3678,
+      "payoff_ratio": 1.2603,
+      "net_r": -91.739,
+      "profit_factor": 0.368,
       "max_drawdown_r": 91.7625
     },
     "by_side": {
@@ -15257,23 +15263,23 @@
         "max_drawdown_r": 17.7042
       },
       "SHORT": {
-        "closed_records": 177,
-        "scored_records": 108,
+        "closed_records": 178,
+        "scored_records": 109,
         "unscored_records": 69,
-        "wins": 14,
+        "wins": 15,
         "losses": 94,
         "breakeven": 0,
-        "win_rate_pct": 12.96,
+        "win_rate_pct": 13.76,
         "win_rate_95ci_pct": [
-          7.88,
-          20.59
+          8.52,
+          21.47
         ],
-        "average_r": -0.7755,
-        "average_win_r": 1.1088,
+        "average_r": -0.7681,
+        "average_win_r": 1.0364,
         "average_loss_r": -1.0561,
-        "payoff_ratio": 1.0499,
-        "net_r": -83.7492,
-        "profit_factor": 0.1564,
+        "payoff_ratio": 0.9814,
+        "net_r": -83.7257,
+        "profit_factor": 0.1566,
         "max_drawdown_r": 83.7492
       }
     }
@@ -15946,6 +15952,16 @@
       "detection_delay_seconds": 3522.42,
       "delivery_delay_seconds": 0.58,
       "telegram_message_id": 701
+    },
+    {
+      "id": "SUPER_USDT:SHORT:1798552800:SL",
+      "event_candle_closed_at": "2026-12-30T07:39:00+00:00",
+      "detected_at": "2026-12-30T08:28:48.772459+00:00",
+      "send_started_at": "2026-12-30T08:28:49.112933+00:00",
+      "sent_at": "2026-12-30T08:28:49.774973+00:00",
+      "detection_delay_seconds": 2988.77,
+      "delivery_delay_seconds": 1.0,
+      "telegram_message_id": 702
     }
   ],
   "research_analytics": {
@@ -16093,12 +16109,12 @@
             "profit_factor": 0.0
           },
           "trending": {
-            "sample_count": 4,
+            "sample_count": 5,
             "reliable_sample": false,
-            "win_rate_pct": 25.0,
-            "average_r": -0.4102,
-            "net_r": -1.6407,
-            "profit_factor": 0.5006
+            "win_rate_pct": 40.0,
+            "average_r": -0.3234,
+            "net_r": -1.6172,
+            "profit_factor": 0.5078
           }
         },
         "trend_alignment": {
@@ -16111,22 +16127,22 @@
             "profit_factor": null
           },
           "2-3 aligned": {
-            "sample_count": 6,
+            "sample_count": 7,
             "reliable_sample": false,
-            "win_rate_pct": 0.0,
-            "average_r": -1.0989,
-            "net_r": -6.5934,
-            "profit_factor": 0.0
+            "win_rate_pct": 14.29,
+            "average_r": -0.9386,
+            "net_r": -6.5699,
+            "profit_factor": 0.0036
           }
         },
         "breakout_15m": {
           "break_retest": {
-            "sample_count": 2,
+            "sample_count": 3,
             "reliable_sample": false,
-            "win_rate_pct": 0.0,
-            "average_r": -1.0903,
-            "net_r": -2.1805,
-            "profit_factor": 0.0
+            "win_rate_pct": 33.33,
+            "average_r": -0.719,
+            "net_r": -2.157,
+            "profit_factor": 0.0108
           },
           "initial_break": {
             "sample_count": 1,
@@ -16171,12 +16187,12 @@
             "profit_factor": 0.0
           },
           ">=1.50x": {
-            "sample_count": 4,
+            "sample_count": 5,
             "reliable_sample": false,
-            "win_rate_pct": 25.0,
-            "average_r": -0.4114,
-            "net_r": -1.6455,
-            "profit_factor": 0.4999
+            "win_rate_pct": 40.0,
+            "average_r": -0.3244,
+            "net_r": -1.622,
+            "profit_factor": 0.5071
           }
         }
       }
