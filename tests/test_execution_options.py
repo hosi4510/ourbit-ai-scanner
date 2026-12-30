@@ -48,6 +48,14 @@ class ExecutionOptionsFormattingTests(unittest.TestCase):
         self.assertFalse(result["valid"])
         self.assertEqual(result["validation_reason"], "levels_not_in_trade_direction")
 
+    def test_rejects_plan_with_insufficient_structural_room(self):
+        result = validate_execution_option("LONG", {
+            "entry": 100.0, "stop": 98.0, "tp1": 103.0, "tp2": 105.0,
+            "target_basis": "فضای آزاد تا مانع کمتر از 1.0R",
+        })
+        self.assertFalse(result["valid"])
+        self.assertEqual(result["validation_reason"], "insufficient_room_to_target")
+
     def test_rejects_tp1_below_minimum_r(self):
         result = validate_execution_option("LONG", {
             "entry": 100.0, "stop": 98.0, "tp1": 101.0, "tp2": 105.0,
