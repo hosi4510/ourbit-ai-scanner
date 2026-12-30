@@ -2050,6 +2050,25 @@ def long_continuation_confirmation(current, previous, ema20, atr_value,
     )
 
 
+def long_countertrend_reclaim_confirmation(long_reclaim, long_pullback,
+                                              long_continuation, dow_1h, dow_4h,
+                                              structure, rsi_value):
+    """Allow a clean LONG reclaim/continuation to lead a 15m Dow turn.
+
+    At least one higher timeframe must be bullish; a clearly bearish 15m
+    swing structure or overbought RSI still blocks the override.
+    """
+    higher_timeframe_bullish = (
+        str(dow_1h).startswith("صعودی") or str(dow_4h).startswith("صعودی")
+    )
+    return bool(
+        (long_reclaim or long_pullback or long_continuation)
+        and higher_timeframe_bullish
+        and structure != "سقف و کف پایین‌تر"
+        and number(rsi_value) <= 68
+    )
+
+
 def analyze(symbol, performance=None):
     # Multi-timeframe trend + conservative 15m breakout confirmation.
     h4 = get_candles(symbol, "Hour4", 220)
@@ -2265,11 +2284,9 @@ def analyze(symbol, performance=None):
         )
         # A clean EMA20 reclaim can lead the 15m Dow turn when either higher
         # timeframe confirms the bullish structure. Requiring 1h alone was too restrictive.
-        confirmed_long_reclaim = (
-            (long_reclaim or long_pullback or long_continuation)
-            and (dow_1h.startswith("صعودی") or dow_4h.startswith("صعودی"))
-            and structure != "سقف و کف پایین‌تر"
-            and current_rsi <= 68
+        confirmed_long_reclaim = long_countertrend_reclaim_confirmation(
+            long_reclaim, long_pullback, long_continuation,
+            dow_1h, dow_4h, structure, current_rsi
         )
         if current_rsi > 72 or not (confirmed_long_retest or confirmed_long_reclaim):
             logging.info(
@@ -2526,10 +2543,10 @@ def analyze(symbol, performance=None):
         )
         long_reclaim_override = (
             side == "LONG"
-            and (long_reclaim or long_pullback or long_continuation)
-            and (dow_1h.startswith("صعودی") or dow_4h.startswith("صعودی"))
-            and structure != "سقف و کف پایین‌تر"
-            and current_rsi <= 68
+            and long_countertrend_reclaim_confirmation(
+                long_reclaim, long_pullback, long_continuation,
+                dow_1h, dow_4h, structure, current_rsi
+            )
         )
         short_reclaim_override = (
             side == "SHORT"
