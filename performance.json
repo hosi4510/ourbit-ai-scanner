@@ -139,8 +139,8 @@
         }
       },
       "tp1_hit": true,
-      "outcome_checked_through_ms": 1798597680000,
-      "outcome_last_checked_at": "2026-12-30T02:28:44.238351+00:00",
+      "outcome_checked_through_ms": 1798600980000,
+      "outcome_last_checked_at": "2026-12-30T03:23:05.087682+00:00",
       "tp1_hit_time": 1798568520000,
       "tp1_alerted": true
     },
@@ -293,8 +293,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798597680000,
-      "outcome_last_checked_at": "2026-12-30T02:28:44.615941+00:00"
+      "outcome_checked_through_ms": 1798600980000,
+      "outcome_last_checked_at": "2026-12-30T03:23:05.439367+00:00"
     }
   ],
   "closed": [
