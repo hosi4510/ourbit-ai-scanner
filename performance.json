@@ -149,8 +149,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798636680000,
-      "outcome_last_checked_at": "2026-12-30T13:18:15.949978+00:00"
+      "outcome_checked_through_ms": 1798640220000,
+      "outcome_last_checked_at": "2026-12-30T14:17:00.966327+00:00"
     },
     {
       "symbol": "RVN_USDT",
@@ -296,7 +296,9 @@
           "target_basis": "TP1 ساختاری از 15m؛ TP2 ساختاری از 1h (با سقف 1.5R/2.5R)"
         }
       },
-      "tp1_hit": false
+      "tp1_hit": false,
+      "outcome_checked_through_ms": 1798640220000,
+      "outcome_last_checked_at": "2026-12-30T14:17:01.341235+00:00"
     }
   ],
   "closed": [
