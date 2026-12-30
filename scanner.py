@@ -34,7 +34,7 @@ MIN_WEIGHTED_RR = float(os.getenv("MIN_WEIGHTED_RR", "0.70"))
 # A modest floor prevents clearly weak setups from reaching Telegram without
 # making the directional filters so strict that normal opportunities disappear.
 MIN_SIGNAL_QUALITY = int(os.getenv("MIN_SIGNAL_QUALITY", "45"))
-ACCOUNT_EQUITY = float(os.getenv("ACCOUNT_EQUITY_USDT", "30"))
+ACCOUNT_EQUITY = float(os.getenv("ACCOUNT_EQUITY_USDT", "100"))
 RISK_PERCENT = float(os.getenv("RISK_PERCENT", "1.0"))
 MIN_LEVERAGE = int(os.getenv("MIN_LEVERAGE", "10"))
 MAX_MARGIN_FRACTION = float(os.getenv("MAX_MARGIN_FRACTION", "0.20"))
