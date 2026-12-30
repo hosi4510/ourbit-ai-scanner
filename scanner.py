@@ -3720,7 +3720,7 @@ def validate_execution_option(side, option):
 
 
 def format_execution_options(options, execution_reason=''):
-    lines = ["\\n--- پلن‌های مستقل ورود ---"]
+    lines = ["\n--- پلن‌های مستقل ورود ---"]
     for option in options or []:
         rr = option.get("weighted_rr")
         rr_text = f"{rr:.2f}" if isinstance(rr, (int, float)) else "نامشخص"
@@ -3732,24 +3732,24 @@ def format_execution_options(options, execution_reason=''):
             key in option for key in ("risk_budget", "estimated_total_loss", "notional", "margin", "leverage")
         ):
             sizing = (
-                f"\\nریسک هدف: {option['risk_budget']:.2f} USDT | "
+                f"\nریسک هدف: {option['risk_budget']:.2f} USDT | "
                 f"زیان تخمینی با هزینه‌ها: {option['estimated_total_loss']:.2f} USDT | "
                 f"حجم: {option['notional']:.2f} USDT | "
                 f"مارجین: {option['margin']:.2f} USDT | اهرم برآوردی: {option['leverage']}x"
             )
         lines.append(
-            f"\\n{option['type']}: ورود {option['entry']:.8g} | "
+            f"\n{option['type']}: ورود {option['entry']:.8g} | "
             f"حد ضرر {option['stop']:.8g} | "
             f"TP1 {option['tp1']:.8g} ({option['tp1_r']:.2f}R) | "
             f"TP2 {option['tp2']:.8g} ({option['tp2_r']:.2f}R) | "
-            f"R:R وزنی خالص {rr_text}\\n"
+            f"R:R وزنی خالص {rr_text}\n"
             f"مبنای حد ضرر: {option.get('stop_basis', 'نامشخص')} | "
             f"مبنای اهداف: {option.get('target_basis', 'نامشخص')}"
             f"{sizing}"
         )
     if not any(item.get("type") == "LIMIT" for item in (options or [])):
-        lines.append(f"\\nLIMIT: ناحیه معتبر پیدا نشد؛ {execution_reason}")
-    return "".join(lines) + "\\n"
+        lines.append(f"\nLIMIT: ناحیه معتبر پیدا نشد؛ {execution_reason}")
+    return "".join(lines) + "\n"
 
 
 def format_signal(signal):
@@ -3768,14 +3768,14 @@ def format_signal(signal):
         f"هدف ۱ ({signal['tp1_r']:.2f}R): {signal['tp1']:.8g}\n"
         f"هدف ۲ ({signal['tp2_r']:.2f}R): {signal['tp2']:.8g}\n"
         f"مبنای اهداف: {signal.get('target_basis', 'ATR/R')}\n"
-        f"\\n--- مدیریت سرمایه (حساب مبنا: {ACCOUNT_EQUITY:.2f} USDT) ---\\n"
-        f"اهرم قابل تنظیم در OURBIT: {signal['leverage']}x (Isolated)\\n"
-        f"مارجین موردنیاز این پوزیشن: {signal['margin']:.2f} USDT\\n"
-        f"حجم کل پوزیشن (ارزش اسمی): {signal['notional']:.2f} USDT\\n"
-        f"سقف مارجین مجاز برای هر سیگنال: {ACCOUNT_EQUITY * MAX_MARGIN_FRACTION:.2f} USDT\\n"
-        f"ریسک هدف: {signal['risk_budget']:.2f} USDT ({RISK_PERCENT:.2f}٪ سرمایه)\\n"
-        f"زیان تخمینی در حد ضرر با هزینه‌ها: {signal['estimated_total_loss']:.2f} USDT\\n"
-        f"حد بالای اهرم برآوردی با بافر لیکوییدیشن: {signal['safe_max_leverage_est']}x\\n"
+        f"\n--- مدیریت سرمایه (حساب مبنا: {ACCOUNT_EQUITY:.2f} USDT) ---\n"
+        f"اهرم قابل تنظیم در OURBIT: {signal['leverage']}x (Isolated)\n"
+        f"مارجین موردنیاز این پوزیشن: {signal['margin']:.2f} USDT\n"
+        f"حجم کل پوزیشن (ارزش اسمی): {signal['notional']:.2f} USDT\n"
+        f"سقف مارجین مجاز برای هر سیگنال: {ACCOUNT_EQUITY * MAX_MARGIN_FRACTION:.2f} USDT\n"
+        f"ریسک هدف: {signal['risk_budget']:.2f} USDT ({RISK_PERCENT:.2f}٪ سرمایه)\n"
+        f"زیان تخمینی در حد ضرر با هزینه‌ها: {signal['estimated_total_loss']:.2f} USDT\n"
+        f"حد بالای اهرم برآوردی با بافر لیکوییدیشن: {signal['safe_max_leverage_est']}x\n"
         f"امتیاز کیفیت (شاخص داخلی، نه احتمال برد): {signal['quality_score']}/100\n"
         f"کیفیت روند: {signal.get('trend_quality', 'ناموجود')}/100 | کیفیت نقطه ورود: {signal.get('entry_quality', 'ناموجود')}/100\n"
         f"ساختار بازار: {signal['structure']} | ADX: {signal['adx']:.1f}\n"
