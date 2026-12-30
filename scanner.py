@@ -164,10 +164,21 @@ def api_get(path, params=None):
 
 
 def unwrap(payload):
+    """Unwrap OURBIT response envelopes, including resultList-style endpoints."""
     if isinstance(payload, dict):
-        for key in ("data", "result", "list", "rows"):
+        envelope_keys = (
+            "data", "result", "list", "rows", "resultList", "result_list",
+            "records", "history", "dataList", "items",
+        )
+        for key in envelope_keys:
             value = payload.get(key)
             if value is not None:
+                # A nested object may itself be an envelope, e.g.
+                # {"data": {"resultList": [...]}}. Do not recurse into row objects.
+                if isinstance(value, dict) and any(
+                    candidate in value for candidate in envelope_keys
+                ):
+                    return unwrap(value)
                 return value
     return payload
 
@@ -175,11 +186,13 @@ def unwrap(payload):
 def as_rows(payload):
     value = unwrap(payload)
     if isinstance(value, list):
-        return value
+        return [row for row in value if row is not None]
     if isinstance(value, dict):
-        for key in ("list", "rows", "ticker", "items"):
-            if isinstance(value.get(key), list):
-                return value[key]
+        for key in ("list", "rows", "ticker", "items", "resultList",
+                    "result_list", "records", "history", "dataList"):
+            rows = value.get(key)
+            if isinstance(rows, list):
+                return [row for row in rows if row is not None]
         # OURBIT futures K-line endpoint can return parallel arrays.
         columns = ("time", "open", "high", "low", "close", "vol")
         if all(isinstance(value.get(key), list) for key in columns):
@@ -2253,7 +2266,7 @@ def analyze(symbol, performance=None):
         # A clean EMA20 reclaim can lead the 15m Dow turn when either higher
         # timeframe confirms the bullish structure. Requiring 1h alone was too restrictive.
         confirmed_long_reclaim = (
-            long_reclaim
+            (long_reclaim or long_pullback or long_continuation)
             and (dow_1h.startswith("صعودی") or dow_4h.startswith("صعودی"))
             and structure != "سقف و کف پایین‌تر"
             and current_rsi <= 68
@@ -2513,7 +2526,7 @@ def analyze(symbol, performance=None):
         )
         long_reclaim_override = (
             side == "LONG"
-            and (long_reclaim or long_pullback)
+            and (long_reclaim or long_pullback or long_continuation)
             and (dow_1h.startswith("صعودی") or dow_4h.startswith("صعودی"))
             and structure != "سقف و کف پایین‌تر"
             and current_rsi <= 68
