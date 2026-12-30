@@ -2360,6 +2360,39 @@ def analyze(symbol, performance=None):
     tp1_r = abs(tp1 - entry) / risk
     tp2_r = abs(tp2 - entry) / risk
     weighted_rr = weighted_reward_risk(tp1_r, tp2_r, entry, risk)
+
+    # Report both execution alternatives when a valid pullback LIMIT exists.
+    # Each alternative gets its own structure-aware stop and targets.
+    execution_options = [{
+        "type": execution_plan["type"], "entry": entry, "stop": stop,
+        "tp1": tp1, "tp2": tp2, "tp1_r": tp1_r, "tp2_r": tp2_r,
+        "weighted_rr": weighted_rr, "stop_basis": stop_basis,
+        "target_basis": target_basis,
+    }]
+    if execution_plan["type"] == "LIMIT":
+        market_entry = live_entry_price
+        market_stop, market_stop_basis = structure_aware_stop(
+            m15, h1, market_entry, side, current_atr, atr(h1)
+        )
+        market_risk = abs(market_entry - market_stop)
+        if market_risk > 0:
+            market_tp1, market_tp2, market_target_basis = structure_aware_targets(
+                m15, h1, h4, market_entry, side, market_risk,
+                current_atr, atr(h1), atr(h4)
+            )
+            market_tp1_r = abs(market_tp1 - market_entry) / market_risk
+            market_tp2_r = abs(market_tp2 - market_entry) / market_risk
+            market_weighted_rr = weighted_reward_risk(
+                market_tp1_r, market_tp2_r, market_entry, market_risk
+            )
+            execution_options.insert(0, {
+                "type": "MARKET", "entry": market_entry, "stop": market_stop,
+                "tp1": market_tp1, "tp2": market_tp2,
+                "tp1_r": market_tp1_r, "tp2_r": market_tp2_r,
+                "weighted_rr": market_weighted_rr,
+                "stop_basis": market_stop_basis,
+                "target_basis": market_target_basis,
+            })
     if weighted_rr is None or weighted_rr < MIN_WEIGHTED_RR:
         logging.info("%s %s rejected: net weighted R:R %.2f is below minimum %.2f", symbol, side, number(weighted_rr, 0.0), MIN_WEIGHTED_RR)
         return record_analysis_rejection("weighted_reward_risk_below_minimum")
@@ -2775,6 +2808,7 @@ def analyze(symbol, performance=None):
     return {
         "symbol": symbol, "side": side, "entry": entry,
         "execution_type": execution_plan["type"], "execution_reason": execution_plan["reason"],
+        "execution_options": execution_options,
         "live_price_at_signal": live_entry_price,
         "stop": stop, "stop_basis": stop_basis,
         "tp1": tp1, "tp2": tp2, "tp1_r": abs(tp1 - entry) / risk, "tp2_r": abs(tp2 - entry) / risk, "target_basis": target_basis, "rsi": current_rsi,
@@ -3601,6 +3635,23 @@ def send_telegram(text, alert_id=None):
         raise
 
 
+def format_execution_options(options):
+    lines = ["\\n--- پلن‌های مستقل ورود ---"]
+    for option in options or []:
+        rr = option.get("weighted_rr")
+        rr_text = f"{rr:.2f}" if isinstance(rr, (int, float)) else "نامشخص"
+        lines.append(
+            f"\\n{option['type']}: ورود {option['entry']:.8g} | "
+            f"حد ضرر {option['stop']:.8g} | "
+            f"TP1 {option['tp1']:.8g} ({option['tp1_r']:.2f}R) | "
+            f"TP2 {option['tp2']:.8g} ({option['tp2_r']:.2f}R) | "
+            f"R:R وزنی خالص {rr_text}\\n"
+            f"مبنای حد ضرر: {option.get('stop_basis', 'نامشخص')} | "
+            f"مبنای اهداف: {option.get('target_basis', 'نامشخص')}"
+        )
+    return "".join(lines) + "\\n"
+
+
 def format_signal(signal):
     return (
         f"OURBIT | {signal['symbol']} | #{signal['side']}\n"
@@ -3610,6 +3661,7 @@ def format_signal(signal):
         f"قیمت ورود پیشنهادی: {signal['entry']:.8g}\n"
         f"قیمت بازار هنگام تحلیل: {signal.get('live_price_at_signal', signal['entry']):.8g}\n"
         f"دلیل انتخاب روش ورود: {signal.get('execution_reason', 'بر اساس قیمت و ساختار')}\n"
+        f"{format_execution_options(signal.get('execution_options', []))}"
         f"فاصله ورود از بسته‌شدن کندل سیگنال: {signal.get('entry_drift_atr', 0):.2f} ATR\n"
         f"حد ضرر: {signal['stop']:.8g}\n"
         f"مبنای حد ضرر: {signal.get('stop_basis', 'ATR fallback')}\n"
