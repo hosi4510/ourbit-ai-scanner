@@ -139,8 +139,8 @@
         }
       },
       "tp1_hit": true,
-      "outcome_checked_through_ms": 1798611240000,
-      "outcome_last_checked_at": "2026-12-30T06:14:41.091855+00:00",
+      "outcome_checked_through_ms": 1798615800000,
+      "outcome_last_checked_at": "2026-12-30T07:30:23.249002+00:00",
       "tp1_hit_time": 1798568520000,
       "tp1_alerted": true
     },
@@ -293,8 +293,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798611240000,
-      "outcome_last_checked_at": "2026-12-30T06:14:41.422128+00:00"
+      "outcome_checked_through_ms": 1798615800000,
+      "outcome_last_checked_at": "2026-12-30T07:30:23.927619+00:00"
     }
   ],
   "closed": [
@@ -15216,24 +15216,24 @@
   "notification_outbox": [],
   "analytics": {
     "overall": {
-      "closed_records": 263,
-      "scored_records": 177,
+      "closed_records": 262,
+      "scored_records": 176,
       "unscored_records": 86,
       "wins": 39,
-      "losses": 138,
+      "losses": 137,
       "breakeven": 0,
-      "win_rate_pct": 22.03,
+      "win_rate_pct": 22.16,
       "win_rate_95ci_pct": [
-        16.56,
-        28.7
+        16.65,
+        28.85
       ],
-      "average_r": -0.5243,
+      "average_r": -0.5214,
       "average_win_r": 1.3689,
-      "average_loss_r": -1.0593,
-      "payoff_ratio": 1.2923,
-      "net_r": -92.7978,
-      "profit_factor": 0.3652,
-      "max_drawdown_r": 92.7978
+      "average_loss_r": -1.0595,
+      "payoff_ratio": 1.292,
+      "net_r": -91.7625,
+      "profit_factor": 0.3678,
+      "max_drawdown_r": 91.7625
     },
     "by_side": {
       "LONG": {
@@ -15257,24 +15257,24 @@
         "max_drawdown_r": 17.7042
       },
       "SHORT": {
-        "closed_records": 178,
-        "scored_records": 109,
+        "closed_records": 177,
+        "scored_records": 108,
         "unscored_records": 69,
         "wins": 14,
-        "losses": 95,
+        "losses": 94,
         "breakeven": 0,
-        "win_rate_pct": 12.84,
+        "win_rate_pct": 12.96,
         "win_rate_95ci_pct": [
-          7.81,
-          20.41
+          7.88,
+          20.59
         ],
-        "average_r": -0.7778,
+        "average_r": -0.7755,
         "average_win_r": 1.1088,
-        "average_loss_r": -1.0559,
-        "payoff_ratio": 1.0501,
-        "net_r": -84.7845,
-        "profit_factor": 0.1548,
-        "max_drawdown_r": 84.7845
+        "average_loss_r": -1.0561,
+        "payoff_ratio": 1.0499,
+        "net_r": -83.7492,
+        "profit_factor": 0.1564,
+        "max_drawdown_r": 83.7492
       }
     }
   },
