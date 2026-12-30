@@ -199,6 +199,27 @@ class SameCandleResolutionTests(unittest.TestCase):
 
 
 
+    def test_short_countertrend_to_btc_and_4h_can_pass_with_1h_and_15m_retest(self):
+        sr = {"breakout": "شکست حمایت با تثبیت کندلی",
+              "retest": "پولبک موفق", "short_points": 12}
+        allowed, reason, cap = scanner.higher_timeframe_direction_gate(
+            "SHORT", "نزولی (LH/LL)", "صعودی (HH/HL)",
+            "صعودی", sr, structure="سقف و کف پایین‌تر",
+            dow_15m="ترکیبی/درحال‌تغییر"
+        )
+        self.assertTrue(allowed)
+        self.assertIn("پولبک معتبر 15m", reason)
+        self.assertEqual(cap, 69)
+
+    def test_short_countertrend_to_4h_still_rejected_without_15m_retest(self):
+        sr = {"breakout": "بدون شکست معتبر",
+              "retest": "بدون بازآزمایی", "short_points": 0}
+        allowed, _, _ = scanner.higher_timeframe_direction_gate(
+            "SHORT", "نزولی (LH/LL)", "صعودی (HH/HL)",
+            "صعودی", sr, structure="سقف و کف پایین‌تر"
+        )
+        self.assertFalse(allowed)
+
 class DedicatedShortValidationGateTests(unittest.TestCase):
     def setUp(self):
         self.args = {
@@ -229,11 +250,11 @@ class DedicatedShortValidationGateTests(unittest.TestCase):
         self.assertTrue(allowed)
         self.assertIn("rejection", reason)
 
-    def test_short_against_bullish_15m_dow_is_rejected_even_with_retest(self):
+    def test_confirmed_short_support_retest_can_override_lagging_bullish_15m_dow(self):
         args = dict(self.args, dow_15m="صعودی (HH/HL)")
         allowed, reason = scanner.short_validation_gate(**args)
-        self.assertFalse(allowed)
-        self.assertIn("15m", reason)
+        self.assertTrue(allowed)
+        self.assertIn("trigger/rejection", reason)
 
     def test_neutral_15m_can_pass_with_confirmed_support_break_and_retest(self):
         args = dict(self.args, dow_15m="ترکیبی/درحال‌تغییر",
