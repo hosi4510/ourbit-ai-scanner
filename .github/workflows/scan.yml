@@ -71,7 +71,7 @@ jobs:
           MIN_RELATIVE_VOLUME: "0.55"
           NO_SIGNAL_HEARTBEAT_HOURS: "6"
           MAX_ENTRY_DRIFT_ATR: "0.75"
-          ACCOUNT_EQUITY_USDT: "30"
+          ACCOUNT_EQUITY_USDT: "100"
           RISK_PERCENT: "1.0"
           MIN_LEVERAGE: "10"
           MAX_MARGIN_FRACTION: "0.20"
