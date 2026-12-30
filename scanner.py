@@ -1166,6 +1166,66 @@ def long_reclaim_confirmation(current, ema_value, atr_value, bullish_close_stren
     )
 
 
+def short_bottom_reversal_guard(candles, atr_value, entry, sr_by_timeframe,
+                                average_volume, volume_multiplier=1.15,
+                                max_support_distance_atr=0.55):
+    """Flag SHORT entries exposed to a nearby support plus confirmed bullish pressure.
+
+    This is intentionally a conjunction, not a blanket support-distance veto:
+    a nearby support alone does not block a SHORT. A clear bullish impulse or
+    two-candle recovery with meaningful volume is also required.
+    """
+    if not candles or len(candles) < 3 or atr_value <= 0 or entry <= 0:
+        return False, None
+
+    supports = []
+    for timeframe, details in (sr_by_timeframe or {}).items():
+        if not isinstance(details, dict):
+            continue
+        level = number(details.get("support"), float("nan"))
+        if math.isfinite(level) and 0 < level < entry:
+            distance_atr = (entry - level) / atr_value
+            if distance_atr <= max_support_distance_atr:
+                supports.append((distance_atr, timeframe, level))
+    if not supports:
+        return False, None
+
+    recent = candles[-3:]
+    previous, current = recent[-2], recent[-1]
+    candle_range = max(number(current.get("high")) - number(current.get("low")), 1e-12)
+    body_ratio = abs(number(current.get("close")) - number(current.get("open"))) / candle_range
+    close_strength = (number(current.get("close")) - number(current.get("low"))) / candle_range
+    volume = number(current.get("volume"))
+    avg_volume = number(average_volume)
+    bullish_impulse = (
+        number(current.get("close")) > number(current.get("open"))
+        and body_ratio >= 0.55
+        and close_strength >= 0.72
+        and number(current.get("close")) > number(previous.get("high"))
+        and avg_volume > 0
+        and volume >= avg_volume * volume_multiplier
+    )
+    prior = recent[-3]
+    two_candle_recovery = (
+        number(previous.get("close")) > number(previous.get("open"))
+        and number(current.get("close")) > number(current.get("open"))
+        and number(current.get("close")) > number(previous.get("close"))
+        and number(current.get("low")) > number(previous.get("low"))
+        and number(current.get("close")) > number(prior.get("open"))
+        and avg_volume > 0
+        and volume >= avg_volume
+    )
+    if not (bullish_impulse or two_candle_recovery):
+        return False, None
+
+    distance_atr, timeframe, level = min(supports, key=lambda item: item[0])
+    pattern = "کندل صعودی پرقدرت با حجم بالا" if bullish_impulse else "بازیابی صعودی دوکندلی"
+    return True, (
+        f"SHORT متوقف شد: {pattern} نزدیک حمایت {timeframe} "
+        f"({level:.8g}؛ فاصله {distance_atr:.2f} ATR)"
+    )
+
+
 def short_validation_gate(entry, vwap_value, adx_value, rsi_value,
                             btc_bias, dow_15m, dow_1h, dow_4h,
                             sr_15m, short_reclaim, volume_ok,
@@ -2350,6 +2410,14 @@ def analyze(symbol, performance=None):
         if not short_allowed:
             logging.info("%s SHORT rejected by dedicated validation: %s", symbol, short_reason)
             return record_analysis_rejection("short_validation_gate")
+        reversal_risk, reversal_reason = short_bottom_reversal_guard(
+            m15, current_atr, entry,
+            {"15m": sr_15m, "1h": sr_1h, "4h": sr_4h},
+            avg_volume,
+        )
+        if reversal_risk:
+            logging.info("%s %s", symbol, reversal_reason)
+            return record_analysis_rejection("short_bottom_reversal_near_support")
 
     # If the 15m setup is explicitly based on a confirmed S/R breakout,
     # do not enter after price has reclaimed the broken level.
