@@ -3635,21 +3635,23 @@ def send_telegram(text, alert_id=None):
         raise
 
 
-def format_execution_options(options):
-    lines = ["\\n--- پلن‌های مستقل ورود ---"]
+def format_execution_options(options, execution_reason=''):
+    lines = ["\n--- پلن‌های مستقل ورود ---"]
     for option in options or []:
         rr = option.get("weighted_rr")
         rr_text = f"{rr:.2f}" if isinstance(rr, (int, float)) else "نامشخص"
         lines.append(
-            f"\\n{option['type']}: ورود {option['entry']:.8g} | "
+            f"\n{option['type']}: ورود {option['entry']:.8g} | "
             f"حد ضرر {option['stop']:.8g} | "
             f"TP1 {option['tp1']:.8g} ({option['tp1_r']:.2f}R) | "
             f"TP2 {option['tp2']:.8g} ({option['tp2_r']:.2f}R) | "
-            f"R:R وزنی خالص {rr_text}\\n"
+            f"R:R وزنی خالص {rr_text}\n"
             f"مبنای حد ضرر: {option.get('stop_basis', 'نامشخص')} | "
             f"مبنای اهداف: {option.get('target_basis', 'نامشخص')}"
         )
-    return "".join(lines) + "\\n"
+    if not any(item.get("type") == "LIMIT" for item in (options or [])):
+        lines.append(f"\nLIMIT: ناحیه معتبر پیدا نشد؛ {execution_reason}")
+    return "".join(lines) + "\n"
 
 
 def format_signal(signal):
@@ -3661,7 +3663,7 @@ def format_signal(signal):
         f"قیمت ورود پیشنهادی: {signal['entry']:.8g}\n"
         f"قیمت بازار هنگام تحلیل: {signal.get('live_price_at_signal', signal['entry']):.8g}\n"
         f"دلیل انتخاب روش ورود: {signal.get('execution_reason', 'بر اساس قیمت و ساختار')}\n"
-        f"{format_execution_options(signal.get('execution_options', []))}"
+        f"{format_execution_options(signal.get('execution_options', []), signal.get('execution_reason', ''))}"
         f"فاصله ورود از بسته‌شدن کندل سیگنال: {signal.get('entry_drift_atr', 0):.2f} ATR\n"
         f"حد ضرر: {signal['stop']:.8g}\n"
         f"مبنای حد ضرر: {signal.get('stop_basis', 'ATR fallback')}\n"
