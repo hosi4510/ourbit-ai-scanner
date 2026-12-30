@@ -68,5 +68,57 @@ class LongCountertrendContinuationTests(unittest.TestCase):
         ))
 
 
+
+class ShortBottomReversalGuardTests(unittest.TestCase):
+    def setUp(self):
+        self.support = {"15m": {"support": 0.995}, "1h": {"support": None}}
+        self.candles = [
+            {"open": 0.996, "high": 1.000, "low": 0.992, "close": 0.997, "volume": 80},
+            {"open": 0.997, "high": 0.999, "low": 0.994, "close": 0.998, "volume": 90},
+            {"open": 1.000, "high": 1.012, "low": 0.998, "close": 1.010, "volume": 150},
+        ]
+
+    def test_blocks_bullish_high_volume_impulse_near_support(self):
+        blocked, reason = scanner.short_bottom_reversal_guard(
+            self.candles, 0.01, 1.0, self.support, 100
+        )
+        self.assertTrue(blocked)
+        self.assertIn("نزدیک حمایت", reason)
+
+    def test_does_not_block_near_support_without_bullish_pressure(self):
+        candles = [dict(c) for c in self.candles]
+        candles[-1].update({"open": 1.008, "close": 1.002, "volume": 80})
+        blocked, reason = scanner.short_bottom_reversal_guard(
+            candles, 0.01, 1.0, self.support, 100
+        )
+        self.assertFalse(blocked)
+        self.assertIsNone(reason)
+
+    def test_does_not_block_bullish_impulse_when_support_is_far(self):
+        far_support = {"15m": {"support": 0.970}}
+        blocked, _ = scanner.short_bottom_reversal_guard(
+            self.candles, 0.01, 1.0, far_support, 100
+        )
+        self.assertFalse(blocked)
+
+    def test_does_not_block_without_valid_atr_or_candles(self):
+        blocked, _ = scanner.short_bottom_reversal_guard(
+            self.candles, 0, 1.0, self.support, 100
+        )
+        self.assertFalse(blocked)
+        blocked, _ = scanner.short_bottom_reversal_guard(
+            [], 0.01, 1.0, self.support, 100
+        )
+        self.assertFalse(blocked)
+
+    def test_does_not_block_support_proximity_alone(self):
+        candles = [dict(c) for c in self.candles]
+        candles[-1].update({"open": 1.009, "close": 1.003, "volume": 90})
+        blocked, _ = scanner.short_bottom_reversal_guard(
+            candles, 0.01, 1.0, self.support, 100
+        )
+        self.assertFalse(blocked)
+
+
 if __name__ == "__main__":
     unittest.main()
