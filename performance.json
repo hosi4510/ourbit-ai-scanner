@@ -149,8 +149,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798640220000,
-      "outcome_last_checked_at": "2026-12-30T14:17:00.966327+00:00"
+      "outcome_checked_through_ms": 1798643280000,
+      "outcome_last_checked_at": "2026-12-30T15:08:42.013269+00:00"
     },
     {
       "symbol": "RVN_USDT",
@@ -297,8 +297,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798640220000,
-      "outcome_last_checked_at": "2026-12-30T14:17:01.341235+00:00"
+      "outcome_checked_through_ms": 1798643280000,
+      "outcome_last_checked_at": "2026-12-30T15:08:42.399350+00:00"
     }
   ],
   "closed": [
