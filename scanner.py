@@ -1185,7 +1185,9 @@ def short_validation_gate(entry, vwap_value, adx_value, rsi_value,
     if not (
         str(dow_15m).startswith("نزولی")
         or confirmed_ema_rejection
-        or (confirmed_retest and not str(dow_15m).startswith("صعودی"))
+        # A completed support-break/retest is stronger evidence than a lagging
+        # 15m Dow label, but the 1h/4h and structure checks below still apply.
+        or confirmed_retest
         or neutral_15m_strong_close
     ):
         return False, "SHORT نیازمند ساختار نزولی 15m، شکست و پولبک حمایت، یا کندل نزولی قوی است"
@@ -1367,6 +1369,17 @@ def higher_timeframe_direction_gate(side, dow_1h, dow_4h, btc_bias, sr_15m,
             return (
                 False,
                 "LONG خلاف جهت داو 4h؛ نیازمند روند صعودی 1h و پولبک معتبر 15m",
+                0,
+            )
+        # Mirror the independently-confirmed reversal allowance for SHORT:
+        # a bearish 1h trend plus a scored 15m support retest can qualify even
+        # while BTC/4h remain bullish. Keep the score capped at 69.
+        if side == "SHORT" and str(btc_bias).startswith("صعودی"):
+            if one_hour_aligned and confirmed_15m_retest:
+                return True, "SHORT خلاف جهت داو 4h با پولبک معتبر 15m و روند نزولی 1h؛ سقف کیفیت 69", 69
+            return (
+                False,
+                "SHORT خلاف جهت داو 4h؛ نیازمند روند نزولی 1h و پولبک معتبر حمایت در 15m",
                 0,
             )
         if not (one_hour_aligned and confirmed_15m_retest and btc_aligned):
@@ -2124,11 +2137,11 @@ def analyze(symbol, performance=None):
 
     side = None
     if (bullish and current["close"] > e15_20 and
-            38 <= current_rsi <= 75 and
+            36 <= current_rsi <= 75 and
             (long_breakout or long_reclaim or long_pullback or long_continuation) and volume_ok and not_overextended):
         side = "LONG"
     elif (bearish and current["close"] < e15_20 and
-            25 <= current_rsi <= 62 and
+            25 <= current_rsi <= 65 and
             (short_breakout or short_reclaim or short_pullback) and volume_ok and not_overextended):
         side = "SHORT"
     if side != "SHORT" and short_shadow_reason:
@@ -2154,9 +2167,9 @@ def analyze(symbol, performance=None):
 
     for diagnostic_side, bias, price_side, rsi_ok, trigger in (
         ("LONG", bullish, current["close"] > e15_20,
-         38 <= current_rsi <= 75, long_breakout or long_reclaim or long_pullback or long_continuation),
+         36 <= current_rsi <= 75, long_breakout or long_reclaim or long_pullback or long_continuation),
         ("SHORT", bearish, current["close"] < e15_20,
-         25 <= current_rsi <= 62, short_breakout or short_reclaim or short_pullback),
+         25 <= current_rsi <= 65, short_breakout or short_reclaim or short_pullback),
     ):
         record_analysis_funnel(
             diagnostic_side, bias=bias, price_side=price_side, rsi=rsi_ok,
@@ -2171,8 +2184,8 @@ def analyze(symbol, performance=None):
             short_bias=bearish,
             long_above_ema15=current["close"] > e15_20,
             short_below_ema15=current["close"] < e15_20,
-            long_rsi_ok=38 <= current_rsi <= 75,
-            short_rsi_ok=25 <= current_rsi <= 62,
+            long_rsi_ok=36 <= current_rsi <= 75,
+            short_rsi_ok=25 <= current_rsi <= 65,
             long_trigger=long_breakout or long_reclaim or long_pullback or long_continuation,
             short_trigger=short_breakout or short_reclaim or short_pullback,
             volume_ok=volume_ok,
@@ -2183,7 +2196,7 @@ def analyze(symbol, performance=None):
             "rsi=%.1f long_rsi_ok=%s short_rsi_ok=%s long_trigger=%s short_trigger=%s "
             "volume_ok=%s (min_relative=%.2f) not_overextended=%s",
             symbol, bullish, bearish, current["close"] > e15_20, current["close"] < e15_20,
-            current_rsi, 38 <= current_rsi <= 75, 25 <= current_rsi <= 62,
+            current_rsi, 36 <= current_rsi <= 75, 25 <= current_rsi <= 65,
             long_breakout or long_reclaim or long_pullback or long_continuation, short_breakout or short_reclaim or short_pullback,
             volume_ok, MIN_RELATIVE_VOLUME, not_overextended
         )

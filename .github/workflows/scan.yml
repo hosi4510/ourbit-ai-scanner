@@ -68,7 +68,7 @@ jobs:
           TELEGRAM_TEST_ONLY: ${{ inputs.telegram_test }}
           SAMPLE_SIGNAL_TEST: ${{ inputs.sample_signal_test }}
           MAX_SYMBOLS_PER_RUN: "500"
-          MIN_RELATIVE_VOLUME: "0.65"
+          MIN_RELATIVE_VOLUME: "0.55"
           NO_SIGNAL_HEARTBEAT_HOURS: "6"
           MAX_ENTRY_DRIFT_ATR: "0.75"
           ACCOUNT_EQUITY_USDT: "30"
