@@ -139,10 +139,160 @@
         }
       },
       "tp1_hit": true,
-      "outcome_checked_through_ms": 1798590300000,
-      "outcome_last_checked_at": "2026-12-30T00:25:16.675987+00:00",
+      "outcome_checked_through_ms": 1798594560000,
+      "outcome_last_checked_at": "2026-12-30T01:36:48.004693+00:00",
       "tp1_hit_time": 1798568520000,
       "tp1_alerted": true
+    },
+    {
+      "symbol": "BIGTIME_USDT",
+      "side": "SHORT",
+      "entry": 0.004207,
+      "stop": 0.0042859000000000005,
+      "tp1": 0.004088649999999999,
+      "tp2": 0.0040257464285714285,
+      "candle_time": 1798593300,
+      "created_at": "2026-12-30T01:39:17.552734+00:00",
+      "quality_score": 69,
+      "quality_grade": "C",
+      "weighted_rr": 1.8186,
+      "analysis_valid_until_ms": 1798603200000,
+      "raw_quality_score": 69,
+      "risk_budget": 0.3,
+      "rsi": 39.39499991179547,
+      "adx": 27.36724541997005,
+      "atr_pct": 0.006044347855614784,
+      "btc_bias": "نزولی",
+      "structure": "سقف و کف پایین‌تر",
+      "dow_15m": "ترکیبی/درحال‌تغییر",
+      "dow_1h": "نزولی (LH/LL)",
+      "dow_4h": "صعودی (HH/HL)",
+      "entry_drift_atr": 0.668539325842718,
+      "tp1_r": 1.4999999999999944,
+      "tp2_r": 2.2972569255839,
+      "stop_basis": "15m swing high + volatility buffer; min 6.3571429e-05",
+      "target_basis": "TP1 جایگزین 1.5R پیش از مانع ساختاری 4h؛ TP2 ساختاری از 4h (با سقف 1.5R/2.5R)",
+      "reasons": [
+        "الگوهای کندلی: doji, inside_bar",
+        "عدم تعادل سه‌کندلی FVG: bearish",
+        "کیفیت ضعیف کندل شکست: بسته‌شدن ضعیف کندل شکست؛ سایه برگشتی بلند",
+        "حجم نسبی: 1.51x؛ OBV: bearish؛ CMF: -0.13103381402121306",
+        "شکست سطح در 15m: شکست حمایت با تثبیت دوکندلی",
+        "بازآزمایی موفق در 15m",
+        "شکست سطح در 1h: شکست حمایت با تثبیت دوکندلی",
+        "بازآزمایی موفق در 1h",
+        "هشدار شکست ناموفق/جعلی در 4h: شکست جعلی مقاومت (سایه و برگشت)",
+        "داو 1h هم‌جهت",
+        "داو 4h مخالف",
+        "هم‌جهت با VWAP",
+        "قدرت روند مناسب و دارای تأیید جهت",
+        "ساختار بازار 15m هم‌جهت",
+        "جهت بیت‌کوین هم‌سو",
+        "تارگت دوم/سطح ساختاری کامل نیست؛ امتیاز اندکی کاهش یافت",
+        "پولبک موفق؛ تأیید مثبت کیفیت نقطه ورود",
+        "حجم مناسب برای تأیید حرکت",
+        "بسته‌شدن کندل در موقعیت ضعیف دامنه",
+        "سایه برگشتی بلند در کندل محرک",
+        "تقویت کیفیت SHORT: شکست حمایت و پولبک موفق در 15m و 1h",
+        "سقف امتیاز اعمال شد: چند داده بازار در دسترس نیست",
+        "معامله خلاف جهت داو 4h با تأییدهای مکمل؛ سقف کیفیت 69",
+        "کالیبراسیون تاریخی هنوز فعال نشد: فقط 16 نتیجه در بازه امتیاز مشابه؛ حداقل 20 لازم است"
+      ],
+      "advanced_context": {
+        "regime": {
+          "regime": "trending",
+          "trend": "bearish",
+          "atr_pct": 0.006020021645021637
+        },
+        "patterns": {
+          "patterns": [
+            "doji",
+            "inside_bar"
+          ],
+          "long_points": 0,
+          "short_points": 0
+        },
+        "liquidity_sweep": {
+          "signal": "none",
+          "level": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "fvg": {
+          "direction": "bearish",
+          "lower": 0.004249,
+          "upper": 0.004264,
+          "long_points": 0,
+          "short_points": 2
+        },
+        "order_block_proxy": {
+          "direction": "none",
+          "lower": null,
+          "upper": null,
+          "long_points": 0,
+          "short_points": 0
+        },
+        "volume": {
+          "relative_volume": 1.5140897704778427,
+          "obv_trend": "bearish",
+          "cmf": -0.13103381402121306,
+          "long_points": 0,
+          "short_points": 3
+        },
+        "long_points": 0,
+        "short_points": 5
+      },
+      "research_features": {
+        "schema": "ourbit_research_features_v1",
+        "side": "SHORT",
+        "regime": "trending",
+        "price_structure": {
+          "market_structure": "سقف و کف پایین‌تر",
+          "aligned": true,
+          "opposed": false,
+          "breakout_states": {
+            "15m": "break_retest",
+            "1h": "break_retest",
+            "4h": "failed"
+          }
+        },
+        "trend": {
+          "dow_states": {
+            "15m": "mixed_or_unknown",
+            "1h": "aligned",
+            "4h": "opposed"
+          },
+          "aligned_timeframes": 1,
+          "opposed_timeframes": 1
+        },
+        "momentum_volatility": {
+          "rsi_15m": 39.39499991179547,
+          "adx_15m": 27.36724541997005,
+          "atr_pct": 0.006044347855614784
+        },
+        "volume_participation": {
+          "relative_volume": 1.5140897704778427,
+          "obv_trend": "bearish",
+          "cmf": -0.13103381402121306
+        },
+        "ohlcv_pattern_proxies": {
+          "patterns": [
+            "doji",
+            "inside_bar"
+          ],
+          "liquidity_sweep": "none",
+          "fvg_direction": "bearish",
+          "order_block_proxy_direction": "none"
+        },
+        "entry_execution": {
+          "vwap_aligned": true,
+          "entry_drift_atr": 0.668539325842718,
+          "tp1_r": 1.4999999999999944,
+          "tp2_r": 2.2972569255839,
+          "target_basis": "TP1 جایگزین 1.5R پیش از مانع ساختاری 4h؛ TP2 ساختاری از 4h (با سقف 1.5R/2.5R)"
+        }
+      },
+      "tp1_hit": false
     }
   ],
   "closed": [
