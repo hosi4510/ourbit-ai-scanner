@@ -1,5 +1,7 @@
 import unittest
+from unittest.mock import patch
 
+import scanner
 from scanner import format_execution_options, validate_execution_option
 
 
@@ -32,6 +34,7 @@ class ExecutionOptionsFormattingTests(unittest.TestCase):
         self.assertGreater(result["weighted_rr"], 0.70)
         self.assertAlmostEqual(result["risk_budget"], 1.0)
         self.assertLessEqual(result["margin"], 20.0)
+        self.assertAlmostEqual(result["estimated_total_loss"], 1.0)
 
     def test_validates_short_plan_in_the_correct_direction(self):
         result = validate_execution_option("SHORT", {
@@ -64,6 +67,34 @@ class ExecutionOptionsFormattingTests(unittest.TestCase):
         self.assertFalse(result["valid"])
         self.assertEqual(result["validation_reason"], "tp1_r_below_minimum")
 
+    def test_rejects_duplicate_targets(self):
+        result = validate_execution_option("LONG", {
+            "entry": 100.0, "stop": 98.0, "tp1": 103.0, "tp2": 103.0,
+            "target_basis": "structure",
+        })
+        self.assertFalse(result["valid"])
+        self.assertEqual(result["validation_reason"], "levels_not_in_trade_direction")
+
+    def test_rejects_invalid_risk_configuration(self):
+        with patch.object(scanner, "RISK_PERCENT", 150.0):
+            result = validate_execution_option("LONG", {
+                "entry": 100.0, "stop": 98.0, "tp1": 103.0, "tp2": 105.0,
+                "target_basis": "structure",
+            })
+        self.assertFalse(result["valid"])
+        self.assertEqual(result["validation_reason"], "invalid_risk_or_margin_configuration")
+
+    def test_formats_independent_sizing_for_valid_plan(self):
+        option = {
+            "type": "MARKET", "entry": 100.0, "stop": 98.0,
+            "tp1": 103.0, "tp2": 105.0, "tp1_r": 1.5, "tp2_r": 2.5,
+            "weighted_rr": 1.8, "valid": True, "risk_budget": 1.0,
+            "estimated_total_loss": 1.0, "notional": 46.51,
+            "margin": 4.65, "leverage": 10,
+        }
+        message = format_execution_options([option])
+        self.assertIn("ریسک هدف: 1.00 USDT", message)
+        self.assertIn("اهرم برآوردی: 10x", message)
     def test_explains_when_no_valid_limit_zone_exists(self):
         message = format_execution_options(
             [{"type": "MARKET", "entry": 100.0, "stop": 98.0,
