@@ -3664,13 +3664,14 @@ def validate_execution_option(side, option):
     config_values = (
         ACCOUNT_EQUITY, RISK_PERCENT, MAX_MARGIN_FRACTION,
         EST_ROUND_TRIP_COST, EST_MAINTENANCE_MARGIN,
-        LIQUIDATION_BUFFER_MULTIPLIER,
+        LIQUIDATION_BUFFER_MULTIPLIER, MIN_TP1_R, MIN_WEIGHTED_RR,
     )
     if (not all(math.isfinite(number(value, float("nan"))) for value in config_values)
             or ACCOUNT_EQUITY <= 0 or not 0 < RISK_PERCENT <= 100
             or not 0 < MAX_MARGIN_FRACTION <= 1 or MIN_LEVERAGE < 1
             or EST_ROUND_TRIP_COST < 0 or EST_MAINTENANCE_MARGIN < 0
-            or LIQUIDATION_BUFFER_MULTIPLIER <= 0):
+            or LIQUIDATION_BUFFER_MULTIPLIER <= 0 or MIN_TP1_R <= 0
+            or MIN_WEIGHTED_RR < 0):
         return {"valid": False, "validation_reason": "invalid_risk_or_margin_configuration"}
 
     if tp1_r < MIN_TP1_R:
