@@ -45,6 +45,8 @@ class ResearchReplayTests(unittest.TestCase):
         self.assertIn("LONG", report["side_performance"])
         self.assertIn("SHORT", report["side_performance"])
         self.assertIn("double_costs", report["cost_stress"])
+        self.assertIn("Min15", report["timeframe_performance"])
+        self.assertIn("Min60", report["timeframe_performance"])
         self.assertEqual(report["cost_stress"]["double_costs"]["summary"]["filled_trades"], 0)
 
 
