@@ -244,6 +244,27 @@ class DedicatedShortValidationGateTests(unittest.TestCase):
         self.assertTrue(allowed)
         self.assertIn("VWAP", reason)
 
+    def test_low_volume_short_without_15m_retest_is_rejected(self):
+        args = dict(self.args, relative_volume=0.85,
+                    sr_15m={"breakout": "شکست حمایت با تثبیت دوکندلی",
+                            "retest": "بدون بازآزمایی", "short_points": 10})
+        allowed, reason = scanner.short_validation_gate(**args)
+        self.assertFalse(allowed)
+        self.assertIn("حجم نسبی", reason)
+
+    def test_low_volume_short_with_confirmed_15m_retest_remains_eligible(self):
+        args = dict(self.args, relative_volume=0.85)
+        allowed, _ = scanner.short_validation_gate(**args)
+        self.assertTrue(allowed)
+
+    def test_ranging_low_adx_short_without_retest_is_rejected(self):
+        args = dict(self.args, regime="ranging", adx_value=17.0,
+                    sr_15m={"breakout": "شکست حمایت با تثبیت کندلی",
+                            "retest": "بدون بازآزمایی", "short_points": 6})
+        allowed, reason = scanner.short_validation_gate(**args)
+        self.assertFalse(allowed)
+        self.assertIn("رژیم رنج", reason)
+
     def test_short_against_bullish_btc_can_pass_with_confirmed_support_retest(self):
         args = dict(self.args, btc_bias="صعودی")
         allowed, reason = scanner.short_validation_gate(**args)
