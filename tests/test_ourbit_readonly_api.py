@@ -67,6 +67,17 @@ class ReadOnlyApiTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             client._get("/api/v1/private/order/submit", {"symbol": "BTC_USDT"})
 
+    def test_open_orders_uses_contract_path_and_signed_pagination(self):
+        session = FakeSession()
+        client = OurbitReadOnlyClient("key", "secret", session=session,
+                                      clock_ms=lambda: 1700000000000)
+        client.open_orders("BTC_USDT", page_num=2, page_size=25)
+        url, params, headers, timeout = session.calls[0]
+        self.assertTrue(url.endswith("/api/v1/private/order/list/open_orders/BTC_USDT"))
+        self.assertEqual(params, {"page_num": 2, "page_size": 25})
+        self.assertEqual(headers["Signature"], signature_for_get(
+            "key", "secret", "1700000000000", params))
+
     def test_api_error_is_not_returned_as_success(self):
         session = FakeSession({"code": 1001, "msg": "bad signature"})
         client = OurbitReadOnlyClient("key", "secret", session=session)
