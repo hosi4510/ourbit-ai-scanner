@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from backtest_v2 import TradePlan
+from capital_v2 import bootstrap_equity_paths
 from portfolio_v2 import PortfolioPlan, PortfolioSummary, simulate_portfolio
 from strategy_v2_price_action import StrategyConfig, detect_setup
 
@@ -126,6 +127,18 @@ def evaluate_snapshot(
     stressed = run_case(fee_rate * 2, spread_bps * 2, slippage_bps * 2)
     trades = baseline["accepted_trades"]
     summary = PortfolioSummary(**baseline["summary"])
+    net_r_sample = [float(trade.result.net_r or 0.0) for trade in trades]
+    bootstrap = (
+        asdict(bootstrap_equity_paths(
+            net_r_sample,
+            initial_equity_usdt=initial_equity_usdt,
+            risk_fraction=risk_fraction,
+            trials=2000,
+            trades_per_trial=max(1, len(net_r_sample)),
+            seed=20270101,
+        ))
+        if net_r_sample else None
+    )
     long_plans = sum(p.plan.side == "LONG" for p in plans)
     short_plans = sum(p.plan.side == "SHORT" for p in plans)
     return {
@@ -160,6 +173,11 @@ def evaluate_snapshot(
             "short": short_plans,
         },
         "portfolio_summary": asdict(summary),
+        "bootstrap_sensitivity": {
+            "method": "iid_resampling_of_accepted_trade_net_r",
+            "summary": bootstrap,
+            "warning": "Sensitivity analysis only. Resampling assumes exchangeable independent outcomes and cannot establish future profitability; accepted trades are a small, capacity-selected sample.",
+        },
         "side_performance": baseline["by_side"],
         "timeframe_performance": baseline["by_timeframe"],
         "cost_stress": {
@@ -201,6 +219,7 @@ def evaluate_snapshot(
             "Funding, queue position, partial fills and maker/taker fee differences are not modeled.",
             "The detector and fixed 2R exit are research hypotheses, not production signal rules.",
             "Double-cost stress is a sensitivity scenario, not a forecast of actual execution costs.",
+            "Bootstrap ranges resample accepted trade net-R outcomes independently; serial dependence, regime shifts and selection bias are not captured.",
             "Side performance includes accepted portfolio trades only; capacity-rejected plans are not counted as wins or losses.",
         ],
     }
