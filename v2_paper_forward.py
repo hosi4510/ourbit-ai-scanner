@@ -15,6 +15,7 @@ import requests
 
 from research_v2_data import OurbitPublicClient
 from signal_v2 import SignalCandidate, build_candidate, format_telegram_preview
+from strategy_v2_price_action import detect_setup
 
 STATE_PATH = Path(os.getenv("V2_PAPER_STATE_FILE", "paper_state_v2.json"))
 MAX_MESSAGES = max(1, int(os.getenv("V2_MAX_MESSAGES_PER_RUN", "10")))
@@ -59,17 +60,37 @@ def collect_candidates(symbol_limit: int = 100, candle_count: int = 240,
     client = client or OurbitPublicClient()
     candidates: list[tuple[int, str, SignalCandidate]] = []
     errors: dict[str, str] = {}
+    diagnostics = {
+        "symbols_returned": 0,
+        "timeframes_checked": 0,
+        "candles_ok": 0,
+        "detector_no_setup": 0,
+        "setup_detected": 0,
+        "candidate_rejected_after_setup": 0,
+    }
     symbols = client.symbols(limit=symbol_limit)
+    diagnostics["symbols_returned"] = len(symbols)
     for symbol in symbols:
         for timeframe in ("Min15", "Min60"):
+            diagnostics["timeframes_checked"] += 1
             try:
                 candles = client.candles(symbol, timeframe, count=candle_count)
+                diagnostics["candles_ok"] += 1
+                setup = detect_setup(candles)
+                if setup is None:
+                    diagnostics["detector_no_setup"] += 1
+                    continue
+                diagnostics["setup_detected"] += 1
                 candidate = build_candidate(symbol, timeframe, candles)
-                if candidate is not None:
-                    candidates.append((int(candles[-1]["time"]), symbol, candidate))
+                if candidate is None:
+                    diagnostics["candidate_rejected_after_setup"] += 1
+                    continue
+                candidates.append((int(candles[-1]["time"]), symbol, candidate))
             except Exception as exc:
                 errors[f"{symbol}:{timeframe}"] = str(exc)
     candidates.sort(key=lambda item: (item[0], item[2].score), reverse=True)
+    # Aggregate counts only. Never print account data, credentials, or candle payloads.
+    print("V2_DIAGNOSTICS " + json.dumps(diagnostics, sort_keys=True))
     return candidates, errors
 
 
