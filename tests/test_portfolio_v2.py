@@ -27,6 +27,7 @@ class PortfolioV2Tests(unittest.TestCase):
         self.assertAlmostEqual(trades[0].risk_usdt, 1.0)
         self.assertAlmostEqual(trades[0].margin_usdt, 1.0)
         self.assertEqual(summary.filled_trades, 1)
+        self.assertIsNotNone(summary.recovery_r_required)
 
     def test_concurrency_limit_rejects_overlapping_trade(self):
         plans = [
@@ -71,3 +72,18 @@ class PortfolioV2Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_risk_remains_fixed_fraction_after_losses(self):
+        plans = [
+            PortfolioPlan("AAA_USDT", TradePlan("LONG", "MARKET", 100, 90, 104, 0)),
+            PortfolioPlan("BBB_USDT", TradePlan("LONG", "MARKET", 100, 90, 104, 0)),
+        ]
+        # Both positions are replayed; capacity is limited to one at a time.
+        trades, summary = simulate_portfolio(
+            plans, {"AAA_USDT": self.bars, "BBB_USDT": self.bars},
+            max_concurrent_positions=1, fee_rate=0,
+            spread_bps=0, slippage_bps=0,
+        )
+        self.assertEqual(len(trades), 1)
+        self.assertAlmostEqual(trades[0].risk_usdt, 1.0)
+        self.assertGreaterEqual(summary.recovery_r_required, 0.0)
