@@ -73,7 +73,7 @@ def simulate_portfolio(
     if max_concurrent_positions is not None and max_concurrent_positions < 1:
         raise ValueError("max_concurrent_positions must be positive or None")
 
-    candidates: list[tuple[int, PortfolioPlan, TradeResult, float]] = []
+    candidates: list[tuple[int, int, int, PortfolioPlan, TradeResult, float]] = []
     unfilled = 0
     for ordinal, item in enumerate(plans):
         if not item.symbol or item.symbol not in candles_by_symbol:
@@ -89,9 +89,9 @@ def simulate_portfolio(
         actual_entry = float(result.entry_price)\n        stop_fraction = abs(actual_entry - item.plan.stop) / actual_entry
         if stop_fraction <= 0:
             raise ValueError("Stop distance must be positive")
-        candidates.append((ordinal, item, result, stop_fraction))
+        entry_time = int(series[result.entry_index]["time"])\n        exit_time = int(series[result.exit_index]["time"])\n        if exit_time < entry_time:\n            raise ValueError("Exit timestamp precedes entry timestamp")\n        candidates.append((entry_time, ordinal, exit_time, item, result, stop_fraction))
 
-    candidates.sort(key=lambda x: (x[2].entry_index, x[0]))
+    candidates.sort(key=lambda x: (x[0], x[1]))
     equity = initial_equity_usdt
     peak_equity = equity
     max_dd = 0.0
@@ -121,7 +121,7 @@ def simulate_portfolio(
         risk_cash = equity * risk_fraction
         notional = risk_cash / stop_fraction
         margin = notional / leverage
-        margin_used = sum(p.margin_usdt for p in active)
+        margin_used = sum(p.margin_usdt for p, _ in active)
         margin_limit = equity * max_margin_fraction
         if ((max_concurrent_positions is not None and len(active) >= max_concurrent_positions)
                 or margin_used + margin > margin_limit):
@@ -131,7 +131,7 @@ def simulate_portfolio(
         pnl = float(result.net_r or 0.0) * risk_cash
         trade = PortfolioTrade(item.symbol, result, risk_cash, margin, pnl)
         accepted.append(trade)
-        active.append(trade)
+        active.append((trade, exit_time))
         peak_margin = max(peak_margin, margin_used + margin)
 
     # Close remaining positions at their modeled exit indices.
