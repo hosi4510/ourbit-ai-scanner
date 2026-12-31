@@ -21,7 +21,7 @@ jobs:
           python-version: "3.12"
       - name: Install dependencies
         run: pip install -r requirements.txt
-      - name: Compile scanner
-        run: python -m py_compile scanner.py
-      - name: Run unit tests
+      - name: Compile scanner and isolated V2 modules
+        run: python -m py_compile scanner.py strategy_v2_price_action.py research_v2_data.py
+      - name: Run unit tests, including V2 research tests
         run: python -m unittest discover -s tests -v
