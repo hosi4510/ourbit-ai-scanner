@@ -7,6 +7,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_DOWN
 from typing import Dict
+import json
+import os
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -116,12 +119,16 @@ class PaperExecutionRouter:
                 "Live execution is not implemented; refusing to start with live_trading_enabled=True"
             )
         self._orders: Dict[str, SizedOrder] = {}
+        self._intents: Dict[str, OrderIntent] = {}
 
     def submit(self, intent: OrderIntent, instrument: InstrumentRules | None = None) -> SizedOrder:
         if intent.signal_id in self._orders:
+            if self._intents[intent.signal_id] != intent:
+                raise ValueError("duplicate signal_id has mismatched intent")
             return self._orders[intent.signal_id]
         sized = size_order(intent, self.config, instrument)
         self._orders[intent.signal_id] = sized
+        self._intents[intent.signal_id] = intent
         return sized
 
     @property
@@ -161,9 +168,64 @@ class PaperOrderLifecycle:
     stop wins. A pending limit fill is not considered until its expiry timestamp.
     """
 
-    def __init__(self, router: PaperExecutionRouter | None = None):
+    def __init__(self, router: PaperExecutionRouter | None = None, state_path: str | Path | None = None):
         self.router = router or PaperExecutionRouter()
+        self.state_path = Path(state_path) if state_path is not None else None
         self.orders: Dict[str, PaperOrder] = {}
+        if self.state_path is not None and self.state_path.exists():
+            self._load_state()
+
+    @staticmethod
+    def _order_to_dict(order: PaperOrder) -> dict:
+        return {
+            "intent": {"signal_id": order.intent.signal_id, "symbol": order.intent.symbol, "side": order.intent.side, "entry": order.intent.entry, "stop": order.intent.stop, "equity": order.intent.equity},
+            "sized": {"quantity": order.sized.quantity, "notional": order.sized.notional, "margin": order.sized.margin, "planned_loss": order.sized.planned_loss},
+            "take_profit": order.take_profit, "expires_at": order.expires_at, "status": order.status.value,
+            "filled_at": order.filled_at, "closed_at": order.closed_at, "exit_price": order.exit_price, "realized_r": order.realized_r,
+        }
+
+    def _persist(self) -> None:
+        if self.state_path is None:
+            return
+        self.state_path.parent.mkdir(parents=True, exist_ok=True)
+        payload = {"schema": "ourbit-paper-orders-v1", "orders": [self._order_to_dict(o) for o in self.orders.values()]}
+        temporary = self.state_path.with_name(self.state_path.name + ".tmp")
+        try:
+            with temporary.open("w", encoding="utf-8") as handle:
+                json.dump(payload, handle, sort_keys=True, separators=(",", ":"), allow_nan=False)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, self.state_path)
+        finally:
+            if temporary.exists():
+                temporary.unlink()
+
+    def _load_state(self) -> None:
+        try:
+            payload = json.loads(self.state_path.read_text(encoding="utf-8"))
+            if payload.get("schema") != "ourbit-paper-orders-v1":
+                raise ValueError("unsupported paper state schema")
+            loaded: Dict[str, PaperOrder] = {}
+            for item in payload["orders"]:
+                intent = OrderIntent(**item["intent"])
+                intent.validate()
+                sized = SizedOrder(**item["sized"])
+                if min(sized.quantity, sized.notional, sized.margin, sized.planned_loss) < 0:
+                    raise ValueError("negative persisted sizing value")
+                order = PaperOrder(intent, sized, float(item["take_profit"]), int(item["expires_at"]), PaperOrderStatus(item["status"]), item.get("filled_at"), item.get("closed_at"), item.get("exit_price"), item.get("realized_r"))
+                if order.expires_at <= 0 or order.take_profit <= 0:
+                    raise ValueError("invalid persisted order prices or expiry")
+                if intent.signal_id in loaded:
+                    raise ValueError("duplicate signal_id in persisted paper state")
+                if (intent.side == "LONG" and order.take_profit <= intent.entry) or (intent.side == "SHORT" and order.take_profit >= intent.entry):
+                    raise ValueError("persisted target is on the wrong side")
+                loaded[intent.signal_id] = order
+            self.orders = loaded
+            for signal_id, order in loaded.items():
+                self.router._orders[signal_id] = order.sized
+                self.router._intents[signal_id] = order.intent
+        except Exception as exc:
+            raise RuntimeError(f"Cannot recover paper order state from {self.state_path}; refusing empty-state startup") from exc
 
     def create_limit(
         self,
@@ -186,6 +248,7 @@ class PaperOrderLifecycle:
         sized = self.router.submit(intent, instrument)
         order = PaperOrder(intent, sized, take_profit, expires_at)
         self.orders[intent.signal_id] = order
+        self._persist()
         return order
 
     def process_bar(self, signal_id: str, timestamp: int, low: float, high: float) -> PaperOrder:
@@ -204,11 +267,13 @@ class PaperOrderLifecycle:
         if order.status == PaperOrderStatus.PENDING:
             if timestamp > order.expires_at:
                 order.status = PaperOrderStatus.EXPIRED
+                self._persist()
                 return order
             touched = low <= intent.entry <= high
             if not touched:
                 if timestamp == order.expires_at:
                     order.status = PaperOrderStatus.EXPIRED
+                    self._persist()
                 return order
             order.status = PaperOrderStatus.OPEN
             order.filled_at = timestamp
@@ -227,6 +292,7 @@ class PaperOrderLifecycle:
             risk = abs(intent.entry - intent.stop)
             reward = abs(order.take_profit - intent.entry)
             order.realized_r = reward / risk
+        self._persist()
         return order
 
     def cancel(self, signal_id: str) -> PaperOrder:
@@ -235,4 +301,5 @@ class PaperOrderLifecycle:
         order = self.orders[signal_id]
         if order.status == PaperOrderStatus.PENDING:
             order.status = PaperOrderStatus.CANCELLED
+            self._persist()
         return order
