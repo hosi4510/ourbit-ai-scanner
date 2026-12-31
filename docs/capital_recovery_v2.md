@@ -1,0 +1,33 @@
+# V2 capital recovery guard
+
+## Purpose
+
+The capital guard reports the net-R multiple a future trade would need to
+recover the current equity drawdown. It is integrated into the portfolio replay
+and does not read or modify legacy scanner state.
+
+## Rules
+
+- Risk is a fixed fraction of current equity, subject to a hard cap.
+- A loss never increases the next trade's risk fraction.
+- The recovery requirement is informational: drawdown in USDT divided by the
+  next trade's planned risk in USDT.
+- Position sizing continues to respect the portfolio's leverage and margin
+  budget.
+- This is not a promise that one winner can recover a loss streak. A setup must
+  independently justify its target; the engine must not manufacture an
+  unrealistic target multiple to force recovery.
+
+## Example
+
+After fourteen losses of 1 USDT each from a 100 USDT starting balance, equity
+is 86 USDT. At 1% risk of current equity, the next planned risk is 0.86 USDT.
+The next winner would need about 16.28 net R to recover the 14 USDT drawdown
+in one trade. A 2R winner would not do that. The guard reports the requirement
+instead of escalating risk or leverage.
+
+## Safety and scope
+
+Research/backtest only. This module does not place orders, enable automated
+trading, or change the production scanner. It must be validated over multiple
+independent market windows before any production consideration.
