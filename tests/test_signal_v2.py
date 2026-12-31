@@ -28,6 +28,30 @@ class SignalV2Tests(unittest.TestCase):
         self.assertGreater(candidate.target_2, candidate.target_1)
         self.assertEqual(candidate.status, "PAPER_CANDIDATE")
 
+    def test_accepts_one_candle_after_confirmation_if_structure_holds(self):
+        candles = bullish_setup_candles()
+        candles.append({"open": 102.7, "high": 103.2, "low": 102.4,
+                        "close": 103.0, "volume": 11.0})
+        candidate = build_candidate("BTC_USDT", "Min15", candles)
+        self.assertIsNotNone(candidate)
+        self.assertEqual(candidate.displacement_index, len(candles) - 2)
+        self.assertEqual(candidate.entry, candles[-1]["close"])
+
+    def test_rejects_recent_setup_if_structure_is_lost(self):
+        candles = bullish_setup_candles()
+        candles.append({"open": 102.7, "high": 103.0, "low": 99.8,
+                        "close": 100.5, "volume": 11.0})
+        self.assertIsNone(build_candidate("BTC_USDT", "Min15", candles))
+
+    def test_rejects_confirmation_older_than_configured_window(self):
+        candles = bullish_setup_candles()
+        candles.extend([
+            {"open": 102.7, "high": 103.2, "low": 102.4, "close": 103.0, "volume": 11.0},
+            {"open": 103.0, "high": 103.3, "low": 102.7, "close": 103.1, "volume": 11.0},
+            {"open": 103.1, "high": 103.4, "low": 102.8, "close": 103.2, "volume": 11.0},
+        ])
+        self.assertIsNone(build_candidate("BTC_USDT", "Min15", candles, max_confirmation_age=2))
+
     def test_rejects_non_usdt_or_unsupported_timeframe(self):
         candles = bullish_setup_candles()
         self.assertIsNone(build_candidate("BTC_USDC", "Min15", candles))
