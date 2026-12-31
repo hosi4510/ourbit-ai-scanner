@@ -11,6 +11,7 @@ from urllib.parse import quote
 import requests
 
 from advanced_analysis import advanced_market_context
+from price_action_strategy import evaluate_price_action
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
@@ -2067,6 +2068,7 @@ def analyze(symbol, performance=None):
     e1_20, e1_50 = ema(c1, 20), ema(c1, 50)
     e15_20 = ema(c15, 20)
     current, previous = m15[-1], m15[-2]
+    price_action_setup = evaluate_price_action(m15, h1)
     current_rsi = rsi(c15)
     current_atr = atr(m15)
     current_adx = adx(m15)
@@ -2152,15 +2154,9 @@ def analyze(symbol, performance=None):
         not_overextended
     )
 
-    side = None
-    if (bullish and current["close"] > e15_20 and
-            36 <= current_rsi <= 75 and
-            (long_breakout or long_reclaim or long_pullback or long_continuation) and volume_ok and not_overextended):
-        side = "LONG"
-    elif (bearish and current["close"] < e15_20 and
-            25 <= current_rsi <= 65 and
-            (short_breakout or short_reclaim or short_pullback) and volume_ok and not_overextended):
-        side = "SHORT"
+    # Primary direction comes from confirmed closed-candle price action.
+    # Indicators remain context/diagnostics, not setup triggers.
+    side = price_action_setup["side"] if price_action_setup else None
     if side != "SHORT" and short_shadow_reason:
         recorded = record_directional_near_miss_shadow_candidate(
             performance, symbol, current, m15, h1, h4, current_atr,
@@ -2223,14 +2219,14 @@ def analyze(symbol, performance=None):
     # long above 65, needs a fresh directional 15m structure confirmation.
     # This is deliberately symmetric and is a setup-quality gate, not a claim
     # that RSI alone predicts reversals.
-    if side == "SHORT" and current_rsi < 35:
+    if not price_action_setup and side == "SHORT" and current_rsi < 35:
         logging.info(
             "%s SHORT rejected: RSI %.1f is in the downside-exhaustion zone; "
             "wait for a reset/retest instead of chasing the move",
             symbol, current_rsi
         )
         return record_analysis_rejection("short_rsi_exhaustion")
-    if side == "LONG" and current_rsi > 70:
+    if not price_action_setup and side == "LONG" and current_rsi > 70:
         logging.info(
             "%s LONG rejected: RSI %.1f is in the upside-exhaustion zone; "
             "wait for a reset/retest instead of chasing the move",
@@ -2242,7 +2238,7 @@ def analyze(symbol, performance=None):
     # Permit it only when RSI has recovered from exhaustion and the 15m
     # breakout itself has a confirmed retest. Higher-timeframe signals alone
     # cannot override an opposing immediate swing structure.
-    if side == "SHORT" and dow_15m.startswith("صعودی"):
+    if not price_action_setup and side == "SHORT" and dow_15m.startswith("صعودی"):
         confirmed_short_retest = (
             "حمایت" in sr_15m["breakout"]
             and "پولبک موفق" in sr_15m["retest"]
@@ -2261,7 +2257,7 @@ def analyze(symbol, performance=None):
                 symbol, current_rsi, confirmed_short_retest, confirmed_short_reclaim
             )
             return record_analysis_rejection("15m_dow_conflict_short")
-    if side == "LONG" and dow_15m.startswith("نزولی"):
+    if not price_action_setup and side == "LONG" and dow_15m.startswith("نزولی"):
         confirmed_long_retest = (
             "مقاومت" in sr_15m["breakout"]
             and "پولبک موفق" in sr_15m["retest"]
@@ -2293,41 +2289,40 @@ def analyze(symbol, performance=None):
     dow_15m_opposed = dow_15m.startswith(opposing_trend)
     dow_1h_opposed = dow_1h.startswith(opposing_trend)
 
-    btc_gate_allowed, btc_gate_reason = btc_countertrend_gate(
-        side, btc_bias, structure, long_reclaim, short_reclaim,
-        dow_15m, dow_1h, sr_15m, dow_4h=dow_4h
-    )
-    if not btc_gate_allowed:
-        logging.info("%s rejected: %s", symbol, btc_gate_reason)
-        return record_analysis_rejection("btc_countertrend_gate")
-
-    htf_allowed, htf_gate_reason, htf_score_cap = higher_timeframe_direction_gate(
-        side, dow_1h, dow_4h, btc_bias, sr_15m,
-        long_reclaim=long_reclaim, structure=structure, dow_15m=dow_15m
-    )
-    if not htf_allowed:
-        logging.info("%s rejected: %s", symbol, htf_gate_reason)
-        return record_analysis_rejection("higher_timeframe_direction_gate")
-
-    break_conflict_allowed, break_conflict_reason = higher_timeframe_break_conflict_gate(
-        side, dow_15m, dow_1h, btc_bias, sr_1h
-    )
-    if not break_conflict_allowed:
-        logging.info("%s rejected: %s", symbol, break_conflict_reason)
-        return record_analysis_rejection("confirmed_1h_break_context_conflict")
+    if not price_action_setup:
+        btc_gate_allowed, btc_gate_reason = btc_countertrend_gate(
+            side, btc_bias, structure, long_reclaim, short_reclaim,
+            dow_15m, dow_1h, sr_15m, dow_4h=dow_4h
+        )
+        if not btc_gate_allowed:
+            logging.info("%s rejected: %s", symbol, btc_gate_reason)
+            return record_analysis_rejection("btc_countertrend_gate")
+        htf_allowed, htf_gate_reason, htf_score_cap = higher_timeframe_direction_gate(
+            side, dow_1h, dow_4h, btc_bias, sr_15m,
+            long_reclaim=long_reclaim, structure=structure, dow_15m=dow_15m
+        )
+        if not htf_allowed:
+            logging.info("%s rejected: %s", symbol, htf_gate_reason)
+            return record_analysis_rejection("higher_timeframe_direction_gate")
+        break_conflict_allowed, break_conflict_reason = higher_timeframe_break_conflict_gate(
+            side, dow_15m, dow_1h, btc_bias, sr_1h
+        )
+        if not break_conflict_allowed:
+            logging.info("%s rejected: %s", symbol, break_conflict_reason)
+            return record_analysis_rejection("confirmed_1h_break_context_conflict")
 
     # Use OURBIT's latest ticker price as the entry reference.
     # Put the stop beyond a confirmed market swing with an ATR buffer.
     entry = get_live_price(symbol)
     entry_drift_atr = abs(entry - current["close"]) / current_atr
-    if entry_drift_atr > MAX_ENTRY_DRIFT_ATR:
+    if not price_action_setup and entry_drift_atr > MAX_ENTRY_DRIFT_ATR:
         logging.info(
             "%s rejected: live price drift %.2f ATR exceeds %.2f ATR from the signal candle close",
             symbol, entry_drift_atr, MAX_ENTRY_DRIFT_ATR
         )
         return record_analysis_rejection("entry_drift_exceeded")
 
-    if side == "SHORT":
+    if side == "SHORT" and not price_action_setup:
         short_allowed, short_reason = short_validation_gate(
             entry, current_vwap, current_adx, current_rsi,
             btc_bias, dow_15m, dow_1h, dow_4h, sr_15m,
@@ -2360,16 +2355,25 @@ def analyze(symbol, performance=None):
             )
             return record_analysis_rejection("breakout_level_invalidated")
 
-    sr_gate_ok, sr_gate_reason, sr_obstacle_penalty, sr_obstacle = support_resistance_entry_gate(
-        side, entry,
-        {"15m": current_atr, "1h": atr(h1), "4h": atr(h4)},
-        {"15m": sr_15m, "1h": sr_1h, "4h": sr_4h},
-    )
-    if not sr_gate_ok:
-        logging.info("%s %s rejected by S/R entry gate: %s", symbol, side, sr_gate_reason)
-        return record_analysis_rejection("opposing_support_resistance_or_fakeout")
+    if price_action_setup:
+        sr_gate_ok, sr_gate_reason, sr_obstacle_penalty, sr_obstacle = True, "", 0, None
+    else:
+        sr_gate_ok, sr_gate_reason, sr_obstacle_penalty, sr_obstacle = support_resistance_entry_gate(
+            side, entry,
+            {"15m": current_atr, "1h": atr(h1), "4h": atr(h4)},
+            {"15m": sr_15m, "1h": sr_1h, "4h": sr_4h},
+        )
+        if not sr_gate_ok:
+            logging.info("%s %s rejected by S/R entry gate: %s", symbol, side, sr_gate_reason)
+            return record_analysis_rejection("opposing_support_resistance_or_fakeout")
     live_entry_price = entry
-    execution_plan = choose_execution_plan(side, live_entry_price, e15_20, current_vwap, current_atr, {"15m": sr_15m, "1h": sr_1h, "4h": sr_4h})
+    execution_plan = (
+        {"type": "MARKET", "entry": live_entry_price,
+         "reason": "تأیید ساختار قیمت؛ ورود بازار تا زمان تعریف پولبک معتبر"}
+        if price_action_setup else
+        choose_execution_plan(side, live_entry_price, e15_20, current_vwap, current_atr,
+                              {"15m": sr_15m, "1h": sr_1h, "4h": sr_4h})
+    )
     entry = execution_plan["entry"]
     stop, stop_basis = structure_aware_stop(m15, h1, entry, side, current_atr, atr(h1))
     risk = abs(entry - stop)
