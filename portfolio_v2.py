@@ -136,7 +136,7 @@ def simulate_portfolio(
             capacity_rejections += 1
             continue
 
-        pnl = float(result.net_r or 0.0) * risk_cash
+        planned_risk_per_unit = abs(item.plan.entry - item.plan.stop)\n        actual_risk_per_unit = abs(actual_entry - item.plan.stop)\n        pnl = (float(result.net_r or 0.0) * planned_risk_per_unit\n               * risk_cash / actual_risk_per_unit)
         trade = PortfolioTrade(item.symbol, result, risk_cash, margin, pnl)
         accepted.append(trade)
         active.append((trade, exit_time))
