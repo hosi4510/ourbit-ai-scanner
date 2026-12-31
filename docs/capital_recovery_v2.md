@@ -46,3 +46,18 @@ scenarios, not estimates of the strategy's actual losing-streak frequency.
 Research/backtest only. This module does not place orders, enable automated
 trading, or change the production scanner. It must be validated over multiple
 independent market windows before any production consideration.
+
+
+## Bootstrap risk-path analysis
+
+The new `bootstrap_equity_paths` helper resamples a supplied set of completed
+net-R outcomes with replacement, applies fixed-fraction compounding, and
+reports median and 5th/95th percentile final equity, median and 95th percentile
+maximum drawdown, and the fraction of paths reaching a configurable ruin
+threshold. A fixed seed makes runs reproducible.
+
+This analysis must use a sufficiently large, out-of-sample set of actual V2
+trade outcomes before interpreting its statistics. It is not valid to feed it
+hand-picked or legacy trade outcomes. Bootstrap resampling also assumes
+exchangeable observations and does not model regime shifts or serial
+correlation, so its outputs are sensitivity estimates rather than forecasts.
