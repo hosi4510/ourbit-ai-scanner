@@ -136,7 +136,8 @@ def simulate_portfolio(
             capacity_rejections += 1
             continue
 
-        actual_entry = float(result.entry_price)\n        planned_risk_per_unit = abs(item.plan.entry - item.plan.stop)
+        actual_entry = float(result.entry_price)
+        planned_risk_per_unit = abs(item.plan.entry - item.plan.stop)
         actual_risk_per_unit = abs(float(result.entry_price) - item.plan.stop)
         pnl = (float(result.net_r or 0.0) * planned_risk_per_unit
                * risk_cash / actual_risk_per_unit)
