@@ -8,6 +8,7 @@ on:
       - "advanced_analysis.py"
       - "price_action_strategy.py"
       - "strategy_evolution.py"
+      - "research_walk_forward.py"
       - "tests/**"
       - ".github/workflows/scan.yml"
   pull_request:
@@ -61,6 +62,9 @@ jobs:
 
       - name: Run scanner and research unit tests
         run: python -m unittest discover -s tests -v
+
+      - name: Run preliminary genetic walk-forward research
+        run: python research_walk_forward.py
 
       - name: Run scanner (safe mode unless ENABLE_SIGNALS=true)
         if: github.event_name != 'pull_request'
