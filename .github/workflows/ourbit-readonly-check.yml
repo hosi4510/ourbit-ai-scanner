@@ -1,0 +1,32 @@
+name: OURBIT Read-only API Check
+
+on:
+  workflow_dispatch:
+    inputs:
+      symbol:
+        description: "USDT-M contract to inspect (for example BTC_USDT)"
+        required: true
+        default: "BTC_USDT"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  read-only-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Verify signed read-only OURBIT API access
+        env:
+          OURBIT_API_KEY: ${{ secrets.OURBIT_API_KEY }}
+          OURBIT_API_SECRET: ${{ secrets.OURBIT_API_SECRET }}
+        run: python ourbit_readonly_check.py --symbol "${{ inputs.symbol }}"
