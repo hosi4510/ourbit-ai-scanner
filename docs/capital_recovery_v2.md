@@ -26,6 +26,21 @@ The next winner would need about 16.28 net R to recover the 14 USDT drawdown
 in one trade. A 2R winner would not do that. The guard reports the requirement
 instead of escalating risk or leverage.
 
+## Consecutive-loss scenarios
+
+With 1% risk of current equity and each loss equal to the full planned risk,
+the modeled recovery requirement evolves as follows:
+
+| Consecutive losses | Equity after losses | Drawdown | Next planned risk | Net R needed to recover |
+|---:|---:|---:|---:|---:|
+| 5 | 95.10 USDT | 4.90 USDT | 0.95 USDT | 5.15R |
+| 10 | 90.44 USDT | 9.56 USDT | 0.90 USDT | 10.57R |
+| 14 | 86.87 USDT | 13.13 USDT | 0.87 USDT | 15.11R |
+
+A 2R winner after the 14-loss sequence reduces the drawdown but does not
+restore the account to its prior peak. These are deterministic arithmetic
+scenarios, not estimates of the strategy's actual losing-streak frequency.
+
 ## Safety and scope
 
 Research/backtest only. This module does not place orders, enable automated
