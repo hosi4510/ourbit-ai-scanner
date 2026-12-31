@@ -21,14 +21,19 @@ class DataAdapterTests(unittest.TestCase):
 
     def test_candles_drop_open_bar_and_sort(self):
         client = OurbitPublicClient(session=Mock())
-        client.get = Mock(return_value=[
-            [1700000900000, 10, 12, 9, 11, 5],
-            [1700000000000, 10, 11, 9, 10, 4],
-            [1700001800000, 11, 13, 10, 12, 6],
-        ])
-        # 15m step; now places the third candle in the future/open interval.
-        candles = client.candles("ABC_USDT", "Min15", count=20, now_ms=1700002000000)
-        self.assertEqual([c["time"] for c in candles], [1700000000000, 1700000900000])
+        base = 1700000000000
+        closed = [
+            [base + i * 900000, 10, 12, 9, 11, 5]
+            for i in reversed(range(30))
+        ]
+        now = base + 30 * 900000 + 300000
+        open_bar = [base + 30 * 900000, 11, 13, 10, 12, 6]
+        client.get = Mock(return_value=closed + [open_bar])
+        candles = client.candles("ABC_USDT", "Min15", count=20, now_ms=now)
+        self.assertEqual(len(candles), 20)
+        times = [c["time"] for c in candles]
+        self.assertEqual(times, sorted(times))
+        self.assertNotIn(open_bar[0], times)
 
     def test_symbols_filters_non_usdt_contracts(self):
         client = OurbitPublicClient(session=Mock())
