@@ -43,17 +43,35 @@ def build_candidate(
     target_1_r: float = 1.5,
     target_2_r: float = 2.5,
     stop_buffer_fraction: float = 0.0005,
+    max_confirmation_age: int = 2,
 ) -> SignalCandidate | None:
-    """Create a candidate only when the newest completed candle confirms setup."""
+    """Build a fresh candidate if confirmation is recent and structure still holds.
+
+    A setup confirmed one or two completed candles ago is not discarded solely
+    because the displacement candle is no longer the newest candle. The latest
+    close must still hold beyond the displacement structure level.
+    """
     if not symbol.endswith("_USDT") or timeframe not in ("Min15", "Min60"):
         return None
     if target_1_r <= 0 or target_2_r <= target_1_r or stop_buffer_fraction < 0:
         raise ValueError("Invalid target or stop-buffer configuration")
+    if max_confirmation_age < 0:
+        raise ValueError("max_confirmation_age must be non-negative")
     setup = detect_setup(candles, config)
-    if setup is None or setup.displacement_index != len(candles) - 1:
+    if setup is None:
+        return None
+    confirmation_age = len(candles) - 1 - setup.displacement_index
+    if confirmation_age > max_confirmation_age:
         return None
 
     entry = float(candles[-1]["close"])
+    # Do not publish a stale setup after price has closed back through the
+    # structure level that the displacement was meant to break.
+    if setup.side == "LONG" and entry <= setup.structure_level:
+        return None
+    if setup.side == "SHORT" and entry >= setup.structure_level:
+        return None
+
     buffer = max(entry * stop_buffer_fraction, 1e-12)
     if setup.side == "LONG":
         stop = setup.sweep_extreme - buffer
@@ -97,7 +115,7 @@ def build_candidate(
 def format_telegram_preview(candidate: SignalCandidate) -> str:
     """Format a clearly marked preview. This function does not send a message."""
     side = "LONG" if candidate.side == "LONG" else "SHORT"
-    return "\n".join((
+    return "\\n".join((
         "OURBIT V2 | " + candidate.symbol + " | #" + side,
         "وضعیت: آزمایشی، فقط هشدار کاغذی",
         "تایم‌فریم: " + candidate.timeframe,
