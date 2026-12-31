@@ -85,18 +85,21 @@ def monitor(*, state_path: Path = STATE_PATH, client: OurbitPublicClient | None 
                 elif event == "SL":
                     trade["status"] = "CLOSED_SL"
                     counts["sl"] += 1
-                save_state(state, state_path)
+                if not dry_run:
+                    save_state(state, state_path)
             trade["last_checked_candle_time"] = candle_time
             if trade["status"] == "OPEN":
                 kept.append(trade)
-            save_state(state, state_path)
+            if not dry_run:
+                save_state(state, state_path)
         except Exception as exc:
             counts["errors"] += 1
             print(f"MONITOR_ERROR {trade.get('symbol')}:{trade.get('timeframe')} {type(exc).__name__}: {exc}")
             kept.append(trade)
     state["active"] = kept
     state["events"] = state["events"][-10000:]
-    save_state(state, state_path)
+    if not dry_run:
+        save_state(state, state_path)
     print("V2_PAPER_MONITOR " + json.dumps(counts, sort_keys=True))
     return counts
 
