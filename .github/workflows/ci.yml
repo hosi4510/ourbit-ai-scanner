@@ -22,7 +22,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
       - name: Compile scanner and isolated V2 modules
-        run: python -m py_compile scanner.py strategy_v2_price_action.py research_v2_data.py backtest_v2.py portfolio_v2.py
+        run: python -m py_compile scanner.py strategy_v2_price_action.py research_v2_data.py backtest_v2.py portfolio_v2.py research_v2_replay.py
       - name: Run unit tests, including V2 research tests
         run: python -m unittest discover -s tests -v
 
@@ -42,11 +42,17 @@ jobs:
       - name: Collect a small fresh OURBIT V2 snapshot
         continue-on-error: true
         run: python research_v2_data.py --symbols 10 --candles 60 --output v2_market_snapshot.json
-      - name: Upload fresh snapshot for research
+      - name: Replay strategy on fresh snapshot
+        if: hashFiles('v2_market_snapshot.json') != ''
+        continue-on-error: true
+        run: python research_v2_replay.py --input v2_market_snapshot.json --output v2_replay_report.json
+      - name: Upload fresh snapshot and replay report
         if: always() && hashFiles('v2_market_snapshot.json') != ''
         uses: actions/upload-artifact@v4
         with:
           name: ourbit-v2-fresh-snapshot-${{ github.run_id }}
-          path: v2_market_snapshot.json
+          path: |
+            v2_market_snapshot.json
+            v2_replay_report.json
           if-no-files-found: warn
           retention-days: 7
