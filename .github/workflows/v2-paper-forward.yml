@@ -1,0 +1,67 @@
+name: OURBIT V2 Forward Paper Alerts
+
+on:
+  workflow_dispatch:
+    inputs:
+      symbols:
+        description: "Maximum active USDT-M contracts to scan"
+        required: false
+        default: "100"
+        type: string
+      candles:
+        description: "Closed candles per timeframe"
+        required: false
+        default: "240"
+        type: string
+      send_telegram:
+        description: "Send PAPER-labelled alerts to Telegram (requires repository secrets)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ourbit-v2-paper-forward
+  cancel-in-progress: false
+
+jobs:
+  paper-forward:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Compile V2 paper path
+        run: python -m py_compile strategy_v2_price_action.py signal_v2.py research_v2_data.py v2_paper_forward.py
+      - name: Run V2 unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Collect and evaluate fresh market data (dry run)
+        if: ${{ !inputs.send_telegram }}
+        env:
+          OURBIT_BASE_URL: https://futures.ourbit.com
+        run: python v2_paper_forward.py --dry-run --symbols "${{ inputs.symbols }}" --candles "${{ inputs.candles }}"
+      - name: Send PAPER alerts to Telegram
+        if: ${{ inputs.send_telegram }}
+        env:
+          OURBIT_BASE_URL: https://futures.ourbit.com
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python v2_paper_forward.py --symbols "${{ inputs.symbols }}" --candles "${{ inputs.candles }}"
+      - name: Persist V2 paper deduplication state
+        if: ${{ inputs.send_telegram }}
+        run: |
+          git add -f paper_state_v2.json
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Update V2 paper alert deduplication state"
+            git push
+          fi
