@@ -1,0 +1,36 @@
+import unittest
+
+from capital_v2 import CapitalGuard, required_net_r_to_recover
+
+
+class CapitalV2Tests(unittest.TestCase):
+    def test_fourteen_one_percent_losses_need_about_fifteen_r_to_recover(self):
+        guard = CapitalGuard(initial_equity_usdt=100, risk_fraction=0.01)
+        for _ in range(14):
+            guard.record_pnl(-1.0)
+        self.assertAlmostEqual(guard.equity_usdt, 86.0)
+        self.assertAlmostEqual(guard.next_risk_usdt, 0.86)
+        self.assertAlmostEqual(guard.recovery_r_required, 14.0 / 0.86)
+
+    def test_loss_streak_does_not_increase_risk_fraction(self):
+        guard = CapitalGuard(initial_equity_usdt=100, risk_fraction=0.01)
+        guard.record_pnl(-1)
+        guard.record_pnl(-1)
+        self.assertAlmostEqual(guard.next_risk_usdt / guard.equity_usdt, 0.01)
+
+    def test_recovery_r_is_zero_at_equity_peak(self):
+        guard = CapitalGuard()
+        self.assertEqual(guard.recovery_r_required, 0.0)
+
+    def test_recovery_calculation(self):
+        self.assertEqual(required_net_r_to_recover(14, 1), 14)
+        with self.assertRaises(ValueError):
+            required_net_r_to_recover(14, 0)
+
+    def test_rejects_base_risk_above_hard_cap(self):
+        with self.assertRaises(ValueError):
+            CapitalGuard(risk_fraction=0.02, max_risk_fraction=0.01)
+
+
+if __name__ == "__main__":
+    unittest.main()
