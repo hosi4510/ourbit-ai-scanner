@@ -1,42 +1,34 @@
 # Genetic strategy research lab
 
-This module is an isolated research component, not a live signal generator. It evolves
-entry filters for precomputed OURBIT setup records. It does not train a neural network,
-read books, or prove a strategy is profitable.
+This component is isolated from live alerts and order execution.
 
-## Input contract
+## Existing OURBIT data adapter
 
-Provide chronological records with these fields:
-- `side`: LONG or SHORT
-- `setup_score`, `net_rr`, `relative_volume`, `entry_quality`
-- `structure_aligned`, `confirmed_trigger`
-- `net_r`: realized outcome after exit, net of fees, spread, slippage and funding
+`record_to_row` maps existing `performance.json` records into causal entry features:
+raw quality score, weighted R:R, relative volume, aligned timeframe count, structure
+alignment and a confirmed breakout/retest state. The realized `estimated_r` is used
+only as the outcome label, never as an entry filter.
 
-All features must be computed only from information available at the entry timestamp.
-The realized `net_r` is an outcome label and must never be used as an entry feature.
-Records must include both sides and be ordered oldest to newest.
+## Critical limitation of current outcomes
 
-## Evolution and validation
+The current scanner labels these records `tracking_type=signal_path_only` and
+`execution_status=not_verified`. They are reconstructed signal-path outcomes, not
+verified exchange fills. They can support preliminary research, but they cannot prove
+realized trading performance. Fees, slippage, funding, limit-order non-fills and
+intrabar ambiguity must be modelled conservatively. Do not mix verified and
+unverified outcomes.
 
-A genetic population mutates and crosses six entry-filter genes. Fitness combines
-expectancy in R, capped profit factor and drawdown. The chronological data is split
-60% train, 20% validation and 20% untouched test. Evolution uses train only;
-validation chooses the champion; test is reported once and never selects genes.
-The module is deterministic for a fixed seed.
+## Validation
+
+The genetic search evolves on chronological training data, chooses candidates on a
+later validation partition, and reports an untouched test partition. The expanding
+walk-forward routine then fits on past records and scores later unseen chunks.
+Metrics are reported overall and separately for LONG and SHORT. Small side-specific
+samples are marked insufficient rather than interpreted as evidence.
 
 ## Promotion gate
 
-Do not connect evolved rules to Telegram production alerts based on one split.
-Require multiple rolling walk-forward folds, adequate trade counts for LONG and SHORT
-separately, positive net expectancy after realistic costs, controlled drawdown,
-stability across market regimes, and a forward shadow/paper period. Record all tested
-variants to monitor multiple-testing bias. No automatic main-branch promotion.
-
-## Example
-
-```python
-from strategy_evolution import evolve_strategy
-
-result = evolve_strategy(records, generations=24, population_size=36)
-print(result["genes"], result["train"], result["validation"], result["test"])
-```
+Do not enable evolved filters in production until the strategy passes multiple
+walk-forward folds, has adequate samples on both sides, positive net expectancy
+after realistic costs, controlled drawdown and stable results across market regimes.
+Then run a forward shadow/paper period. No automatic main-branch promotion.
