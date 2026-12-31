@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Mapping, Sequence
 
 from backtest_v2 import TradePlan, TradeResult, simulate_trade
+from capital_v2 import CapitalGuard
 
 
 @dataclass(frozen=True)
@@ -42,6 +43,7 @@ class PortfolioSummary:
     max_drawdown_usdt: float
     max_drawdown_pct: float
     peak_margin_usdt: float
+    recovery_r_required: float | None
 
 
 def simulate_portfolio(
@@ -99,6 +101,11 @@ def simulate_portfolio(
         candidates.append((entry_time, ordinal, exit_time, item, result, stop_fraction))
 
     candidates.sort(key=lambda x: (x[0], x[1]))
+    capital = CapitalGuard(
+        initial_equity_usdt=initial_equity_usdt,
+        risk_fraction=risk_fraction,
+        max_risk_fraction=risk_fraction,
+    )
     equity = initial_equity_usdt
     peak_equity = equity
     max_dd = 0.0
@@ -119,11 +126,12 @@ def simulate_portfolio(
 
         for exit_time_key in sorted(k for k in realized if k < entry_time):
             for position in realized.pop(exit_time_key):
-                equity += position.pnl_usdt
+                capital.record_pnl(position.pnl_usdt)
+                equity = capital.equity_usdt
                 peak_equity = max(peak_equity, equity)
                 max_dd = max(max_dd, peak_equity - equity)
 
-        risk_cash = equity * risk_fraction
+        risk_cash = capital.next_risk_usdt
         notional = risk_cash / stop_fraction
         margin = notional / leverage
         margin_used = sum(position.margin_usdt for position, _ in active)
@@ -147,7 +155,8 @@ def simulate_portfolio(
         peak_margin = max(peak_margin, margin_used + margin)
 
     for position, _ in sorted(active, key=lambda item: item[1]):
-        equity += position.pnl_usdt
+        capital.record_pnl(position.pnl_usdt)
+        equity = capital.equity_usdt
         peak_equity = max(peak_equity, equity)
         max_dd = max(max_dd, peak_equity - equity)
 
@@ -168,5 +177,6 @@ def simulate_portfolio(
         max_drawdown_usdt=max_dd,
         max_drawdown_pct=(max_dd / peak_equity * 100.0) if peak_equity else 0.0,
         peak_margin_usdt=peak_margin,
+        recovery_r_required=capital.recovery_r_required,
     )
     return accepted, summary
