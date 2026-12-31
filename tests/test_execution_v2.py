@@ -5,6 +5,7 @@ from execution_v2 import (
     OrderIntent,
     PaperExecutionRouter,
     size_order,
+    InstrumentRules,
 )
 
 
@@ -56,6 +57,23 @@ class ExecutionV2Tests(unittest.TestCase):
         invalid = OrderIntent("sig-bad", "BTC_USD", "LONG", 100.0, 98.0, 100.0)
         with self.assertRaises(ValueError):
             size_order(invalid, ExecutionConfig())
+
+    def test_quantity_is_rounded_down_to_exchange_step(self):
+        rules = InstrumentRules(quantity_step=0.001, minimum_quantity=0.001)
+        sized = size_order(self.intent, ExecutionConfig(), rules)
+        self.assertAlmostEqual(sized.quantity, 0.5)
+        self.assertLessEqual(sized.planned_loss, 1.0)
+
+    def test_below_minimum_quantity_is_rejected(self):
+        tiny = OrderIntent("sig-tiny", "BTC_USDT", "LONG", 100.0, 99.0, 0.01)
+        rules = InstrumentRules(quantity_step=0.001, minimum_quantity=0.01)
+        with self.assertRaisesRegex(ValueError, "minimum quantity"):
+            size_order(tiny, ExecutionConfig(), rules)
+
+    def test_minimum_notional_is_enforced(self):
+        rules = InstrumentRules(quantity_step=0.001, minimum_quantity=0.001, minimum_notional=1000)
+        with self.assertRaisesRegex(ValueError, "minimum notional"):
+            size_order(self.intent, ExecutionConfig(), rules)
 
 
 if __name__ == "__main__":
