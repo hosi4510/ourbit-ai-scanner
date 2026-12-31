@@ -140,8 +140,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798726980000,
-      "outcome_last_checked_at": "2026-12-31T14:23:03.765922+00:00"
+      "outcome_checked_through_ms": 1798729980000,
+      "outcome_last_checked_at": "2026-12-31T15:13:45.597169+00:00"
     },
     {
       "symbol": "AERO_USDT",
@@ -283,8 +283,8 @@
         }
       },
       "tp1_hit": false,
-      "outcome_checked_through_ms": 1798726980000,
-      "outcome_last_checked_at": "2026-12-31T14:23:04.003767+00:00"
+      "outcome_checked_through_ms": 1798729980000,
+      "outcome_last_checked_at": "2026-12-31T15:13:45.955890+00:00"
     }
   ],
   "closed": [
