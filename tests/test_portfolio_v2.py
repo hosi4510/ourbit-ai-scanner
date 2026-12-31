@@ -4,18 +4,17 @@ from backtest_v2 import TradePlan
 from portfolio_v2 import PortfolioPlan, simulate_portfolio
 
 
-def candle(o, h, low, c):
-    return {"open": o, "high": h, "low": low, "close": c}
+def candle(o, h, low, c, t=1):
+    return {"time": t, "open": o, "high": h, "low": low, "close": c}
 
 
 class PortfolioV2Tests(unittest.TestCase):
     def setUp(self):
-        # Entry on bar 1; target/stop resolution occurs on bar 3.
         self.bars = [
-            candle(100, 101, 99, 100),
-            candle(100, 101, 99, 100),
-            candle(100, 102, 98, 101),
-            candle(100, 106, 99, 105),
+            candle(100, 101, 99, 100, 1),
+            candle(100, 101, 99, 100, 2),
+            candle(100, 102, 98, 101, 3),
+            candle(100, 106, 99, 105, 4),
         ]
 
     def test_sizes_from_equity_and_stop_distance(self):
@@ -53,11 +52,17 @@ class PortfolioV2Tests(unittest.TestCase):
         self.assertEqual(summary.filled_trades, 0)
 
     def test_unfilled_limit_is_reported_not_counted_as_loss(self):
-        bars = [candle(100, 101, 99, 100), candle(102, 104, 101, 103)]
+        bars = [candle(100, 101, 99, 100, 1), candle(102, 104, 101, 103, 2)]
         plan = PortfolioPlan("AAA_USDT", TradePlan("LONG", "LIMIT", 100, 90, 110, 0))
         _, summary = simulate_portfolio([plan], {"AAA_USDT": bars})
         self.assertEqual(summary.unfilled_orders, 1)
         self.assertEqual(summary.losses, 0)
+
+    def test_missing_timestamps_rejected(self):
+        bars = [{"open": 100, "high": 101, "low": 99, "close": 100}]
+        plan = PortfolioPlan("AAA_USDT", TradePlan("LONG", "MARKET", 100, 90, 104, 0))
+        with self.assertRaises(ValueError):
+            simulate_portfolio([plan], {"AAA_USDT": bars})
 
     def test_invalid_equity_rejected(self):
         with self.assertRaises(ValueError):
