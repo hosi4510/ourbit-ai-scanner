@@ -8,7 +8,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import time
 from pathlib import Path
 from typing import Any
 
@@ -36,8 +35,7 @@ def load_state(path: Path = STATE_PATH) -> dict[str, Any]:
 
 def save_state(state: dict[str, Any], path: Path = STATE_PATH) -> None:
     temporary = path.with_suffix(path.suffix + ".tmp")
-    path.write_text(json.dumps(state, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    temporary.write_text(temporary.read_text(encoding="utf-8") if temporary.exists() else path.read_text(encoding="utf-8"), encoding="utf-8")
+    temporary.write_text(json.dumps(state, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     temporary.replace(path)
 
 
