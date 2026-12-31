@@ -22,7 +22,7 @@ TELEGRAM_TEST_ONLY = os.getenv("TELEGRAM_TEST_ONLY", "false").lower() == "true"
 MAX_SYMBOLS = int(os.getenv("MAX_SYMBOLS_PER_RUN", "500"))
 MAX_ENTRY_DRIFT_ATR = float(os.getenv("MAX_ENTRY_DRIFT_ATR", "0.75"))
 MIN_RELATIVE_VOLUME = float(os.getenv("MIN_RELATIVE_VOLUME", "0.90"))
-NO_SIGNAL_HEARTBEAT_HOURS = max(1.0, float(os.getenv("NO_SIGNAL_HEARTBEAT_HOURS", "6")))
+NO_SIGNAL_HEARTBEAT_HOURS = max(1.0, float(os.getenv("NO_SIGNAL_HEARTBEAT_HOURS", "24")))
 SIGNAL_COOLDOWN_MINUTES = int(os.getenv("SIGNAL_COOLDOWN_MINUTES", "60"))
 DISABLED_SIGNAL_SIDES = {
     side.strip().upper()
