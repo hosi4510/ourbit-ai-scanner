@@ -127,3 +127,112 @@ class PaperExecutionRouter:
     @property
     def order_count(self) -> int:
         return len(self._orders)
+
+
+from enum import Enum
+
+
+class PaperOrderStatus(str, Enum):
+    PENDING = "PENDING"
+    OPEN = "OPEN"
+    CANCELLED = "CANCELLED"
+    CLOSED_TP = "CLOSED_TP"
+    CLOSED_SL = "CLOSED_SL"
+    EXPIRED = "EXPIRED"
+
+
+@dataclass
+class PaperOrder:
+    intent: OrderIntent
+    sized: SizedOrder
+    take_profit: float
+    expires_at: int
+    status: PaperOrderStatus = PaperOrderStatus.PENDING
+    filled_at: int | None = None
+    closed_at: int | None = None
+    exit_price: float | None = None
+    realized_r: float | None = None
+
+
+class PaperOrderLifecycle:
+    """Deterministic OHLC paper lifecycle; never routes orders to an exchange.
+
+    Conservative bar policy: if stop and target are both touched in one bar,
+    stop wins. A pending limit fill is not considered until its expiry timestamp.
+    """
+
+    def __init__(self, router: PaperExecutionRouter | None = None):
+        self.router = router or PaperExecutionRouter()
+        self.orders: Dict[str, PaperOrder] = {}
+
+    def create_limit(
+        self,
+        intent: OrderIntent,
+        take_profit: float,
+        expires_at: int,
+        instrument: InstrumentRules | None = None,
+    ) -> PaperOrder:
+        intent.validate()
+        if expires_at <= 0:
+            raise ValueError("expires_at must be a positive timestamp")
+        if take_profit <= 0:
+            raise ValueError("take_profit must be positive")
+        if (intent.side == "LONG" and take_profit <= intent.entry) or (
+            intent.side == "SHORT" and take_profit >= intent.entry
+        ):
+            raise ValueError("take_profit must be on the profit side of entry")
+        if intent.signal_id in self.orders:
+            return self.orders[intent.signal_id]
+        sized = self.router.submit(intent, instrument)
+        order = PaperOrder(intent, sized, take_profit, expires_at)
+        self.orders[intent.signal_id] = order
+        return order
+
+    def process_bar(self, signal_id: str, timestamp: int, low: float, high: float) -> PaperOrder:
+        if signal_id not in self.orders:
+            raise KeyError("unknown paper order")
+        if timestamp <= 0 or low <= 0 or high < low:
+            raise ValueError("invalid bar timestamp or price range")
+        order = self.orders[signal_id]
+        if order.status in {
+            PaperOrderStatus.CANCELLED, PaperOrderStatus.EXPIRED,
+            PaperOrderStatus.CLOSED_TP, PaperOrderStatus.CLOSED_SL,
+        }:
+            return order
+
+        intent = order.intent
+        if order.status == PaperOrderStatus.PENDING:
+            if timestamp > order.expires_at:
+                order.status = PaperOrderStatus.EXPIRED
+                return order
+            touched = low <= intent.entry <= high
+            if not touched:
+                if timestamp == order.expires_at:
+                    order.status = PaperOrderStatus.EXPIRED
+                return order
+            order.status = PaperOrderStatus.OPEN
+            order.filled_at = timestamp
+
+        stop_hit = low <= intent.stop if intent.side == "LONG" else high >= intent.stop
+        target_hit = high >= order.take_profit if intent.side == "LONG" else low <= order.take_profit
+        if stop_hit:
+            order.status = PaperOrderStatus.CLOSED_SL
+            order.exit_price = intent.stop
+            order.closed_at = timestamp
+            order.realized_r = -1.0
+        elif target_hit:
+            order.status = PaperOrderStatus.CLOSED_TP
+            order.exit_price = order.take_profit
+            order.closed_at = timestamp
+            risk = abs(intent.entry - intent.stop)
+            reward = abs(order.take_profit - intent.entry)
+            order.realized_r = reward / risk
+        return order
+
+    def cancel(self, signal_id: str) -> PaperOrder:
+        if signal_id not in self.orders:
+            raise KeyError("unknown paper order")
+        order = self.orders[signal_id]
+        if order.status == PaperOrderStatus.PENDING:
+            order.status = PaperOrderStatus.CANCELLED
+        return order
