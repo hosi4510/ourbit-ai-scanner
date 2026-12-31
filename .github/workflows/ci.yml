@@ -22,7 +22,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
       - name: Compile scanner and isolated V2 modules
-        run: python -m py_compile scanner.py strategy_v2_price_action.py research_v2_data.py backtest_v2.py portfolio_v2.py capital_v2.py research_v2_replay.py execution_v2.py
+        run: python -m py_compile scanner.py strategy_v2_price_action.py research_v2_data.py backtest_v2.py portfolio_v2.py capital_v2.py research_v2_replay.py execution_v2.py signal_v2.py
       - name: Run unit tests, including V2 research tests
         run: python -m unittest discover -s tests -v
 
