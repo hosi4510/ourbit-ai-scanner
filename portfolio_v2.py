@@ -1,8 +1,7 @@
 """Capital- and concurrency-aware portfolio replay for OURBIT V2.
 
 Research only. Consumes the single-trade replay engine and never places orders.
-All plans are evaluated against their own symbol candle series, then admitted
-chronologically under risk, margin, and concurrency constraints.
+Cross-symbol concurrency is aligned by candle timestamps, not local row indexes.
 """
 from __future__ import annotations
 
@@ -59,12 +58,11 @@ def simulate_portfolio(
     slippage_bps: float = 2.0,
     max_bars: int = 96,
 ) -> tuple[list[PortfolioTrade], PortfolioSummary]:
-    """Replay trades with fixed fractional risk and a shared margin budget.
+    """Replay trades under fractional-risk, margin and concurrency limits.
 
-    A position reserves estimated initial margin until its exit candle. When
-    multiple positions exit on the same candle, all are realized before new
-    entries on that candle. Capacity-rejected plans are not silently counted as
-    losses. Results are ordered by entry time then original plan order.
+    Candle timestamps must be present because each symbol can have missing bars;
+    comparing local row indexes across symbols would produce false overlaps.
+    Exits on a timestamp are realized before new entries at that timestamp.
     """
     if initial_equity_usdt <= 0 or not 0 < risk_fraction <= 1:
         raise ValueError("Equity must be positive and risk_fraction in (0, 1]")
@@ -78,42 +76,49 @@ def simulate_portfolio(
     for ordinal, item in enumerate(plans):
         if not item.symbol or item.symbol not in candles_by_symbol:
             raise ValueError(f"Missing candle series for symbol: {item.symbol}")
+        series = candles_by_symbol[item.symbol]
+        if any("time" not in candle for candle in series):
+            raise ValueError(f"Timestamped candles required for portfolio replay: {item.symbol}")
         result = simulate_trade(
-            item.plan, candles_by_symbol[item.symbol], fee_rate=fee_rate,
-            spread_bps=spread_bps, slippage_bps=slippage_bps, max_bars=max_bars,
+            item.plan, series, fee_rate=fee_rate, spread_bps=spread_bps,
+            slippage_bps=slippage_bps, max_bars=max_bars,
         )
         if result.status == "UNFILLED":
             unfilled += 1
             continue
         assert result.entry_index is not None and result.exit_index is not None
-        actual_entry = float(result.entry_price)\n        stop_fraction = abs(actual_entry - item.plan.stop) / actual_entry
+        assert result.entry_price is not None
+        actual_entry = float(result.entry_price)
+        stop_fraction = abs(actual_entry - item.plan.stop) / actual_entry
         if stop_fraction <= 0:
             raise ValueError("Stop distance must be positive")
-        entry_time = int(series[result.entry_index]["time"])\n        exit_time = int(series[result.exit_index]["time"])\n        if exit_time < entry_time:\n            raise ValueError("Exit timestamp precedes entry timestamp")\n        candidates.append((entry_time, ordinal, exit_time, item, result, stop_fraction))
+        entry_time = int(series[result.entry_index]["time"])
+        exit_time = int(series[result.exit_index]["time"])
+        if exit_time < entry_time:
+            raise ValueError("Exit timestamp precedes entry timestamp")
+        candidates.append((entry_time, ordinal, exit_time, item, result, stop_fraction))
 
     candidates.sort(key=lambda x: (x[0], x[1]))
     equity = initial_equity_usdt
     peak_equity = equity
     max_dd = 0.0
-    active: list[PortfolioTrade] = []
+    active: list[tuple[PortfolioTrade, int]] = []
     accepted: list[PortfolioTrade] = []
     capacity_rejections = 0
     peak_margin = 0.0
     realized: dict[int, list[PortfolioTrade]] = {}
 
-    for _, item, result, stop_fraction in candidates:
-        entry_i = int(result.entry_index)
-        # Release positions that have exited before this entry candle.
-        still_active = []
-        for position in active:
-            if int(position.result.exit_index) <= entry_i:
-                realized.setdefault(int(position.result.exit_index), []).append(position)
+    for entry_time, _, exit_time, item, result, stop_fraction in candidates:
+        still_active: list[tuple[PortfolioTrade, int]] = []
+        for position, position_exit_time in active:
+            if position_exit_time <= entry_time:
+                realized.setdefault(position_exit_time, []).append(position)
             else:
-                still_active.append(position)
+                still_active.append((position, position_exit_time))
         active = still_active
-        # Realize all exits up to this entry index in chronological order.
-        for exit_i in sorted(k for k in realized if k <= entry_i):
-            for position in realized.pop(exit_i):
+
+        for exit_time_key in sorted(k for k in realized if k <= entry_time):
+            for position in realized.pop(exit_time_key):
                 equity += position.pnl_usdt
                 peak_equity = max(peak_equity, equity)
                 max_dd = max(max_dd, peak_equity - equity)
@@ -121,10 +126,13 @@ def simulate_portfolio(
         risk_cash = equity * risk_fraction
         notional = risk_cash / stop_fraction
         margin = notional / leverage
-        margin_used = sum(p.margin_usdt for p, _ in active)
+        margin_used = sum(position.margin_usdt for position, _ in active)
         margin_limit = equity * max_margin_fraction
-        if ((max_concurrent_positions is not None and len(active) >= max_concurrent_positions)
-                or margin_used + margin > margin_limit):
+        concurrency_full = (
+            max_concurrent_positions is not None
+            and len(active) >= max_concurrent_positions
+        )
+        if concurrency_full or margin_used + margin > margin_limit:
             capacity_rejections += 1
             continue
 
@@ -134,18 +142,16 @@ def simulate_portfolio(
         active.append((trade, exit_time))
         peak_margin = max(peak_margin, margin_used + margin)
 
-    # Close remaining positions at their modeled exit indices.
-    for position in sorted(active, key=lambda p: int(p.result.exit_index)):
+    for position, _ in sorted(active, key=lambda item: item[1]):
         equity += position.pnl_usdt
         peak_equity = max(peak_equity, equity)
         max_dd = max(max_dd, peak_equity - equity)
 
-    wins = sum(p.pnl_usdt > 0 for p in accepted)
-    losses = sum(p.pnl_usdt < 0 for p in accepted)
-    final_equity = equity
+    wins = sum(position.pnl_usdt > 0 for position in accepted)
+    losses = sum(position.pnl_usdt < 0 for position in accepted)
     summary = PortfolioSummary(
         initial_equity_usdt=initial_equity_usdt,
-        final_equity_usdt=final_equity,
+        final_equity_usdt=equity,
         total_plans=len(plans),
         filled_trades=len(accepted),
         unfilled_orders=unfilled,
@@ -153,8 +159,8 @@ def simulate_portfolio(
         wins=wins,
         losses=losses,
         win_rate=wins / len(accepted) if accepted else 0.0,
-        total_pnl_usdt=final_equity - initial_equity_usdt,
-        return_pct=(final_equity / initial_equity_usdt - 1.0) * 100.0,
+        total_pnl_usdt=equity - initial_equity_usdt,
+        return_pct=(equity / initial_equity_usdt - 1.0) * 100.0,
         max_drawdown_usdt=max_dd,
         max_drawdown_pct=(max_dd / peak_equity * 100.0) if peak_equity else 0.0,
         peak_margin_usdt=peak_margin,
