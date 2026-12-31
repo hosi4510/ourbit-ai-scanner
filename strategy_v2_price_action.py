@@ -13,9 +13,8 @@ Side = Literal["LONG", "SHORT"]
 
 @dataclass(frozen=True)
 class StrategyConfig:
-    # Balanced defaults: retain sweep/reclaim + displacement + structure shift,
-    # but allow a realistic confirmation window rather than requiring everything
-    # to happen in only the last four candles.
+    # Balanced defaults: preserve the full price-action sequence while allowing
+    # enough completed candles for sweep and confirmation to develop.
     range_lookback: int = 20
     structure_lookback: int = 5
     sweep_buffer_fraction: float = 0.0001
@@ -83,11 +82,10 @@ def detect_setup(candles: Sequence[Mapping[str, float]], config: StrategyConfig 
         avg_body = sum(abs(float(c["close"]) - float(c["open"])) for c in preceding) / max(1, len(preceding))
         body_threshold = max(avg_body * config.displacement_body_multiple, 1e-12)
 
-        # A wick must take the prior range extreme and the candle must reclaim it.
+        # Sweep wick beyond the range, followed by a close back inside.
         if float(sweep["low"]) < prior_low * (1 - config.sweep_buffer_fraction) and float(sweep["close"]) > prior_low:
             for j in range(sweep_i + 1, last + 1):
-                start = max(sweep_i + 1, j - config.structure_lookback)
-                structure = max(float(c["high"]) for c in candles[start:j])
+                structure = max(float(c["high"]) for c in candles[max(0, j-config.structure_lookback):j])
                 candle = candles[j]
                 body = abs(float(candle["close"]) - float(candle["open"]))
                 if float(candle["close"]) > float(candle["open"]) and body >= body_threshold and float(candle["close"]) > structure:
@@ -97,8 +95,7 @@ def detect_setup(candles: Sequence[Mapping[str, float]], config: StrategyConfig 
 
         if float(sweep["high"]) > prior_high * (1 + config.sweep_buffer_fraction) and float(sweep["close"]) < prior_high:
             for j in range(sweep_i + 1, last + 1):
-                start = max(sweep_i + 1, j - config.structure_lookback)
-                structure = min(float(c["low"]) for c in candles[start:j])
+                structure = min(float(c["low"]) for c in candles[max(0, j-config.structure_lookback):j])
                 candle = candles[j]
                 body = abs(float(candle["close"]) - float(candle["open"]))
                 if float(candle["close"]) < float(candle["open"]) and body >= body_threshold and float(candle["close"]) < structure:
