@@ -64,10 +64,14 @@ class OurbitReadOnlyClient:
             "/api/v1/private/account/risk_limit",
             "/api/v1/private/position/leverage",
             "/api/v1/private/position/list/history_positions",
-            "/api/v1/private/order/list/open_orders",
         }
-        if path not in allowed:
+        is_open_orders = path.startswith("/api/v1/private/order/list/open_orders/")
+        if path not in allowed and not is_open_orders:
             raise ValueError("Endpoint is not in the read-only allow-list")
+        if is_open_orders:
+            symbol_in_path = path.rsplit("/", 1)[-1]
+            if not symbol_in_path.endswith("_USDT") or "/" in symbol_in_path:
+                raise ValueError("Only USDT-M open-order paths are allowed")
         timestamp = str(self.clock_ms())
         headers = {
             "ApiKey": self.api_key,
@@ -109,6 +113,6 @@ class OurbitReadOnlyClient:
         if page_num < 1 or not 1 <= page_size <= 100:
             raise ValueError("Invalid pagination")
         return self._get(
-            "/api/v1/private/order/list/open_orders",
-            {"symbol": symbol, "page_num": page_num, "page_size": page_size},
+            f"/api/v1/private/order/list/open_orders/{symbol}",
+            {"page_num": page_num, "page_size": page_size},
         )
