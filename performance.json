@@ -145,8 +145,8 @@
         }
       },
       "tp1_hit": true,
-      "outcome_checked_through_ms": 1798674660000,
-      "outcome_last_checked_at": "2026-12-30T23:51:16.323905+00:00",
+      "outcome_checked_through_ms": 1798676700000,
+      "outcome_last_checked_at": "2026-12-31T00:25:55.687417+00:00",
       "tp1_hit_time": 1798654380000,
       "tp1_alerted": true
     }
