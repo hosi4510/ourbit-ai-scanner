@@ -44,6 +44,20 @@ class StrategyV2Tests(unittest.TestCase):
         self.assertEqual(setup.sweep_index, 8)
         self.assertEqual(setup.displacement_index, 9)
 
+    def test_default_config_accepts_confirmation_after_several_bars(self):
+        candles = base(20)
+        candles.append({"open": 100.0, "high": 101.0, "low": 98.8, "close": 99.2})
+        candles.extend([
+            {"open": 100.0, "high": 101.0, "low": 99.0, "close": 100.0}
+            for _ in range(7)
+        ])
+        candles.append({"open": 100.0, "high": 103.0, "low": 99.8, "close": 102.5})
+        setup = detect_setup(candles)
+        self.assertIsNotNone(setup)
+        self.assertEqual(setup.side, "LONG")
+        self.assertEqual(setup.sweep_index, 20)
+        self.assertEqual(setup.displacement_index, len(candles) - 1)
+
     def test_config_is_exposed(self):
         cfg = StrategyConfig(range_lookback=10, structure_lookback=4, max_sweep_age=2)
         self.assertEqual(cfg.range_lookback, 10)
