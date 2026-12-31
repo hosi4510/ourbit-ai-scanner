@@ -1,8 +1,7 @@
-"""Research-only genetic strategy selector for precomputed, causal setup records.
+"""Genetic strategy research using causal OURBIT signal snapshots.
 
-Each row represents a setup generated using information available at its entry
-time. Features must be frozen at entry; net_r is the subsequently observed,
-cost-adjusted outcome. This module never places orders and never promotes rules.
+This module is research-only. The historical outcomes currently in performance.json
+are signal-path estimates, not verified fills. Results must be labelled accordingly.
 """
 from __future__ import annotations
 
@@ -14,7 +13,7 @@ GENES = {
     "min_score": (40.0, 90.0),
     "min_rr": (0.8, 3.0),
     "min_relative_volume": (0.5, 2.0),
-    "min_entry_quality": (30.0, 90.0),
+    "min_aligned_timeframes": (0.0, 3.0),
     "require_structure_alignment": (0.0, 1.0),
     "require_confirmed_trigger": (0.0, 1.0),
 }
@@ -27,34 +26,59 @@ def _finite(value: Any) -> bool:
         return False
 
 
+def record_to_row(record: dict[str, Any]) -> dict[str, Any] | None:
+    """Convert existing performance.json records without inventing features."""
+    features = record.get("research_features") or {}
+    structure = features.get("price_structure") or {}
+    trend = features.get("trend") or {}
+    volume = features.get("volume_participation") or {}
+    execution = features.get("entry_execution") or {}
+    breakout = structure.get("breakout_states") or {}
+    trigger_states = {"break_retest", "two_close_hold"}
+    try:
+        row = {
+            "side": str(record.get("side", "")).upper(),
+            "setup_score": float(record.get("raw_quality_score", record.get("quality_score"))),
+            "net_rr": float(record.get("weighted_rr")),
+            "relative_volume": float(volume.get("relative_volume")),
+            "aligned_timeframes": float(trend.get("aligned_timeframes", 0)),
+            "structure_aligned": bool(structure.get("aligned", False)),
+            "confirmed_trigger": any(state in trigger_states for state in breakout.values()),
+            "net_r": float(record.get("estimated_r")),
+            "timestamp": float(record.get("candle_time", 0)),
+            "tracking_type": record.get("tracking_type", "unknown"),
+            "execution_status": record.get("execution_status", "unknown"),
+        }
+    except (TypeError, ValueError):
+        return None
+    if not _valid_row(row):
+        return None
+    return row
+
+
 def _valid_row(row: dict[str, Any]) -> bool:
     required = ("side", "setup_score", "net_rr", "relative_volume",
-                "entry_quality", "structure_aligned", "confirmed_trigger", "net_r")
+                "aligned_timeframes", "structure_aligned", "confirmed_trigger", "net_r", "timestamp")
     if not all(key in row for key in required):
         return False
     if str(row["side"]).upper() not in ("LONG", "SHORT"):
         return False
     return all(_finite(row[key]) for key in
-               ("setup_score", "net_rr", "relative_volume", "entry_quality", "net_r"))
+               ("setup_score", "net_rr", "relative_volume", "aligned_timeframes", "net_r", "timestamp"))
 
 
 def accepts(genes: dict[str, float], row: dict[str, Any]) -> bool:
-    """Apply only entry-time features; realized net_r is never a filter input."""
+    """Apply entry-time features only; never inspect realized net_r."""
     if not _valid_row(row):
         return False
-    if float(row["setup_score"]) < genes["min_score"]:
-        return False
-    if float(row["net_rr"]) < genes["min_rr"]:
-        return False
-    if float(row["relative_volume"]) < genes["min_relative_volume"]:
-        return False
-    if float(row["entry_quality"]) < genes["min_entry_quality"]:
-        return False
-    if genes["require_structure_alignment"] >= 0.5 and not bool(row["structure_aligned"]):
-        return False
-    if genes["require_confirmed_trigger"] >= 0.5 and not bool(row["confirmed_trigger"]):
-        return False
-    return True
+    return not (
+        float(row["setup_score"]) < genes["min_score"]
+        or float(row["net_rr"]) < genes["min_rr"]
+        or float(row["relative_volume"]) < genes["min_relative_volume"]
+        or float(row["aligned_timeframes"]) < genes["min_aligned_timeframes"]
+        or (genes["require_structure_alignment"] >= 0.5 and not bool(row["structure_aligned"]))
+        or (genes["require_confirmed_trigger"] >= 0.5 and not bool(row["confirmed_trigger"]))
+    )
 
 
 def _metrics(rows: list[dict[str, Any]], genes: dict[str, float],
@@ -66,17 +90,16 @@ def _metrics(rows: list[dict[str, Any]], genes: dict[str, float],
     wins = sum(value for value in selected if value > 0)
     losses = -sum(value for value in selected if value < 0)
     pf = wins / losses if losses > 0 else (10.0 if wins > 0 else 0.0)
-    equity = peak = 0.0
-    max_dd = 0.0
+    equity = peak = max_dd = 0.0
     for value in selected:
         equity += value
         peak = max(peak, equity)
         max_dd = max(max_dd, peak - equity)
     expectancy = sum(selected) / len(selected)
-    # Reward positive expectancy and PF; penalize drawdown and tiny samples.
     fitness = expectancy + 0.12 * min(pf, 4.0) - 0.08 * max_dd
-    return {"trades": len(selected), "expectancy_r": expectancy,
-            "profit_factor": pf, "max_drawdown_r": max_dd, "fitness": fitness}
+    return {"trades": len(selected), "expectancy_r": round(expectancy, 4),
+            "profit_factor": round(pf, 4), "max_drawdown_r": round(max_dd, 4),
+            "net_r": round(sum(selected), 4), "fitness": round(fitness, 4)}
 
 
 def _random_genes(rng: random.Random) -> dict[str, float]:
@@ -106,13 +129,8 @@ def evolve_strategy(rows: list[dict[str, Any]], *, generations: int = 24,
                     population_size: int = 36, seed: int = 4510,
                     min_train_trades: int = 12, min_eval_trades: int = 5
                     ) -> dict[str, Any]:
-    """Evolve entry filters on chronological train data; select on validation.
-
-    The final chronological test partition is evaluated exactly once after
-    selection. Caller must supply records in chronological order, with features
-    computed strictly at entry and net_r after exit, net of realistic costs.
-    """
-    clean = [row for row in rows if _valid_row(row)]
+    """Evolve on first 60%, select on next 20%, report untouched final 20%."""
+    clean = sorted((row for row in rows if _valid_row(row)), key=lambda row: row["timestamp"])
     if len(clean) < 30:
         raise ValueError("At least 30 valid chronological setup records are required.")
     if generations < 1 or population_size < 6:
@@ -126,30 +144,62 @@ def evolve_strategy(rows: list[dict[str, Any]], *, generations: int = 24,
     rng = random.Random(seed)
     population = [_random_genes(rng) for _ in range(population_size)]
     for _ in range(generations):
-        ranked = sorted(
-            population,
-            key=lambda genes: _metrics(train, genes, min_train_trades)["fitness"],
-            reverse=True,
-        )
+        ranked = sorted(population,
+                        key=lambda genes: _metrics(train, genes, min_train_trades)["fitness"],
+                        reverse=True)
         elite_count = max(2, population_size // 5)
         next_population = [dict(item) for item in ranked[:elite_count]]
         while len(next_population) < population_size:
-            parent_a = rng.choice(ranked[:max(2, population_size // 2)])
-            parent_b = rng.choice(ranked[:max(2, population_size // 2)])
-            child = _crossover(parent_a, parent_b, rng)
-            next_population.append(_mutate(child, rng))
+            pool = ranked[:max(2, population_size // 2)]
+            next_population.append(_mutate(_crossover(rng.choice(pool), rng.choice(pool), rng), rng))
         population = next_population
 
-    # Validation selects the candidate; the test set does not influence evolution.
-    champion = max(
-        population,
-        key=lambda genes: _metrics(validation, genes, min_eval_trades)["fitness"],
-    )
+    champion = max(population,
+                   key=lambda genes: _metrics(validation, genes, min_eval_trades)["fitness"])
     return {
         "genes": champion,
         "train": _metrics(train, champion, min_train_trades),
         "validation": _metrics(validation, champion, min_eval_trades),
         "test": _metrics(test, champion, min_eval_trades),
         "split_sizes": {"train": len(train), "validation": len(validation), "test": len(test)},
-        "warning": "Research result only. Test performance is not a guarantee; use walk-forward and paper trading before any production change.",
     }
+
+
+def walk_forward_evaluate(rows: list[dict[str, Any]], *, folds: int = 3,
+                          generations: int = 18, population_size: int = 30,
+                          min_train_trades: int = 12, min_eval_trades: int = 5
+                          ) -> dict[str, Any]:
+    """Expanding-window walk-forward: each fold tests only later unseen records."""
+    clean = sorted((row for row in rows if _valid_row(row)), key=lambda row: row["timestamp"])
+    if folds < 2 or len(clean) < 60:
+        raise ValueError("Walk-forward requires >=60 records and at least 2 folds.")
+    first_test = int(len(clean) * 0.55)
+    remaining = len(clean) - first_test
+    fold_size = remaining // folds
+    results = []
+    for index in range(folds):
+        test_start = first_test + index * fold_size
+        test_end = len(clean) if index == folds - 1 else first_test + (index + 1) * fold_size
+        history, future = clean[:test_start], clean[test_start:test_end]
+        if len(history) < 30 or len(future) < min_eval_trades:
+            continue
+        evolved = evolve_strategy(history, generations=generations,
+                                  population_size=population_size,
+                                  seed=4510 + index,
+                                  min_train_trades=min_train_trades,
+                                  min_eval_trades=min_eval_trades)
+        per_side = {}
+        for side in ("LONG", "SHORT"):
+            side_rows = [row for row in future if row["side"] == side]
+            per_side[side] = _metrics(side_rows, evolved["genes"], min_eval_trades)
+        results.append({
+            "fold": index + 1, "history_records": len(history),
+            "future_records": len(future),
+            "future_all": _metrics(future, evolved["genes"], min_eval_trades),
+            "future_by_side": per_side,
+            "genes": evolved["genes"],
+        })
+    if len(results) < 2:
+        raise ValueError("Not enough usable folds with the configured minimum sample.")
+    return {"folds": results, "fold_count": len(results),
+            "warning": "Walk-forward evaluates historical signal-path estimates, not verified exchange fills."}
