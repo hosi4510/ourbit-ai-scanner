@@ -1,4 +1,6 @@
 import unittest
+import tempfile
+from pathlib import Path
 
 from execution_v2 import (
     ExecutionConfig,
@@ -116,6 +118,51 @@ class ExecutionV2Tests(unittest.TestCase):
         life.process_bar("sig-short", 110, 95.5, 99.0)
         self.assertEqual(order.status, PaperOrderStatus.CLOSED_TP)
         self.assertAlmostEqual(order.realized_r, 2.0)
+
+
+
+    def test_paper_order_state_survives_restart_and_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "paper-orders.json"
+            first = PaperOrderLifecycle(state_path=path)
+            created = first.create_limit(self.intent, 104.0, 200)
+            first.process_bar("sig-001", 110, 99.5, 101.0)
+            self.assertEqual(created.status, PaperOrderStatus.OPEN)
+            recovered = PaperOrderLifecycle(state_path=path)
+            restored = recovered.orders["sig-001"]
+            self.assertEqual(restored.status, PaperOrderStatus.OPEN)
+            self.assertEqual(restored.filled_at, 110)
+            self.assertEqual(recovered.router.order_count, 1)
+            duplicate = recovered.create_limit(self.intent, 104.0, 200)
+            self.assertEqual(duplicate.status, PaperOrderStatus.OPEN)
+            self.assertEqual(recovered.router.order_count, 1)
+            recovered.process_bar("sig-001", 120, 102.0, 104.2)
+            restarted_again = PaperOrderLifecycle(state_path=path)
+            self.assertEqual(restarted_again.orders["sig-001"].status, PaperOrderStatus.CLOSED_TP)
+            self.assertAlmostEqual(restarted_again.orders["sig-001"].realized_r, 2.0)
+
+    def test_duplicate_signal_with_different_parameters_is_rejected(self):
+        life = PaperOrderLifecycle()
+        life.create_limit(self.intent, 104.0, 200)
+        changed = OrderIntent("sig-001", "BTC_USDT", "LONG", 101.0, 98.0, 100.0)
+        with self.assertRaisesRegex(ValueError, "mismatched"):
+            life.create_limit(changed, 105.0, 201)
+
+    def test_corrupt_persisted_state_fails_closed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "paper-orders.json"
+            path.write_text("{not valid json", encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "refusing empty-state startup"):
+                PaperOrderLifecycle(state_path=path)
+
+    def test_cancel_state_is_persisted(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "paper-orders.json"
+            life = PaperOrderLifecycle(state_path=path)
+            life.create_limit(self.intent, 104.0, 200)
+            life.cancel("sig-001")
+            recovered = PaperOrderLifecycle(state_path=path)
+            self.assertEqual(recovered.orders["sig-001"].status, PaperOrderStatus.CANCELLED)
 
 
 if __name__ == "__main__":
