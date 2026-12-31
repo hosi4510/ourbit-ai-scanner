@@ -66,6 +66,7 @@ Each concept must have:
 - [Research protocol](research_protocol.md): how an idea moves from reading to production.
 - [Implementation roadmap](roadmap.md): staged work and acceptance gates.
 - [Technical audit findings](audit_findings.md): verified data-quality, entry, outcome-tracking and scheduling findings.
+- [Evidence-based trading curriculum](evidence_based_curriculum.md): market structure, mechanics, indicators, execution, risk, statistics and prioritized experiments.
 
 ## Current baseline observations
 
