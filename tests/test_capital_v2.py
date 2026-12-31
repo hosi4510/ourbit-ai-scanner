@@ -27,6 +27,24 @@ class CapitalV2Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             required_net_r_to_recover(14, 0)
 
+    def test_five_ten_fourteen_consecutive_one_percent_losses(self):
+        expected = {5: 5.1535712813, 10: 10.5727355322, 14: 15.1084684728}
+        for count, required_r in expected.items():
+            guard = CapitalGuard(initial_equity_usdt=100, risk_fraction=0.01)
+            for _ in range(count):
+                guard.record_pnl(-guard.next_risk_usdt)
+            self.assertAlmostEqual(guard.equity_usdt, 100 * (0.99 ** count))
+            self.assertAlmostEqual(guard.recovery_r_required, required_r, places=8)
+
+    def test_two_r_win_does_not_magically_erase_long_loss_streak(self):
+        guard = CapitalGuard(initial_equity_usdt=100, risk_fraction=0.01)
+        for _ in range(14):
+            guard.record_pnl(-guard.next_risk_usdt)
+        drawdown_before = guard.drawdown_usdt
+        guard.record_pnl(2 * guard.next_risk_usdt)
+        self.assertGreater(guard.drawdown_usdt, 0)
+        self.assertLess(guard.drawdown_usdt, drawdown_before)
+
     def test_rejects_base_risk_above_hard_cap(self):
         with self.assertRaises(ValueError):
             CapitalGuard(risk_fraction=0.02, max_risk_fraction=0.01)
