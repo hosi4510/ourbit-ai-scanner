@@ -244,7 +244,10 @@ class PaperOrderLifecycle:
         ):
             raise ValueError("take_profit must be on the profit side of entry")
         if intent.signal_id in self.orders:
-            return self.orders[intent.signal_id]
+            existing = self.orders[intent.signal_id]
+            if existing.intent != intent or existing.take_profit != take_profit or existing.expires_at != expires_at:
+                raise ValueError("duplicate signal_id has mismatched order parameters")
+            return existing
         sized = self.router.submit(intent, instrument)
         order = PaperOrder(intent, sized, take_profit, expires_at)
         self.orders[intent.signal_id] = order
