@@ -165,10 +165,21 @@ def api_get(path, params=None):
 
 
 def unwrap(payload):
+    """Unwrap OURBIT response envelopes, including resultList-style endpoints."""
     if isinstance(payload, dict):
-        for key in ("data", "result", "list", "rows"):
+        envelope_keys = (
+            "data", "result", "list", "rows", "resultList", "result_list",
+            "records", "history", "dataList", "items",
+        )
+        for key in envelope_keys:
             value = payload.get(key)
             if value is not None:
+                # A nested object may itself be an envelope, e.g.
+                # {"data": {"resultList": [...]}}. Do not recurse into row objects.
+                if isinstance(value, dict) and any(
+                    candidate in value for candidate in envelope_keys
+                ):
+                    return unwrap(value)
                 return value
     return payload
 
@@ -176,11 +187,13 @@ def unwrap(payload):
 def as_rows(payload):
     value = unwrap(payload)
     if isinstance(value, list):
-        return value
+        return [row for row in value if row is not None]
     if isinstance(value, dict):
-        for key in ("list", "rows", "ticker", "items"):
-            if isinstance(value.get(key), list):
-                return value[key]
+        for key in ("list", "rows", "ticker", "items", "resultList",
+                    "result_list", "records", "history", "dataList"):
+            rows = value.get(key)
+            if isinstance(rows, list):
+                return [row for row in rows if row is not None]
         # OURBIT futures K-line endpoint can return parallel arrays.
         columns = ("time", "open", "high", "low", "close", "vol")
         if all(isinstance(value.get(key), list) for key in columns):
@@ -1154,6 +1167,66 @@ def long_reclaim_confirmation(current, ema_value, atr_value, bullish_close_stren
     )
 
 
+def short_bottom_reversal_guard(candles, atr_value, entry, sr_by_timeframe,
+                                average_volume, volume_multiplier=1.15,
+                                max_support_distance_atr=0.55):
+    """Flag SHORT entries exposed to a nearby support plus confirmed bullish pressure.
+
+    This is intentionally a conjunction, not a blanket support-distance veto:
+    a nearby support alone does not block a SHORT. A clear bullish impulse or
+    two-candle recovery with meaningful volume is also required.
+    """
+    if not candles or len(candles) < 3 or atr_value <= 0 or entry <= 0:
+        return False, None
+
+    supports = []
+    for timeframe, details in (sr_by_timeframe or {}).items():
+        if not isinstance(details, dict):
+            continue
+        level = number(details.get("support"), float("nan"))
+        if math.isfinite(level) and 0 < level < entry:
+            distance_atr = (entry - level) / atr_value
+            if distance_atr <= max_support_distance_atr:
+                supports.append((distance_atr, timeframe, level))
+    if not supports:
+        return False, None
+
+    recent = candles[-3:]
+    previous, current = recent[-2], recent[-1]
+    candle_range = max(number(current.get("high")) - number(current.get("low")), 1e-12)
+    body_ratio = abs(number(current.get("close")) - number(current.get("open"))) / candle_range
+    close_strength = (number(current.get("close")) - number(current.get("low"))) / candle_range
+    volume = number(current.get("volume"))
+    avg_volume = number(average_volume)
+    bullish_impulse = (
+        number(current.get("close")) > number(current.get("open"))
+        and body_ratio >= 0.55
+        and close_strength >= 0.72
+        and number(current.get("close")) > number(previous.get("high"))
+        and avg_volume > 0
+        and volume >= avg_volume * volume_multiplier
+    )
+    prior = recent[-3]
+    two_candle_recovery = (
+        number(previous.get("close")) > number(previous.get("open"))
+        and number(current.get("close")) > number(current.get("open"))
+        and number(current.get("close")) > number(previous.get("close"))
+        and number(current.get("low")) > number(previous.get("low"))
+        and number(current.get("close")) > number(prior.get("open"))
+        and avg_volume > 0
+        and volume >= avg_volume
+    )
+    if not (bullish_impulse or two_candle_recovery):
+        return False, None
+
+    distance_atr, timeframe, level = min(supports, key=lambda item: item[0])
+    pattern = "کندل صعودی پرقدرت با حجم بالا" if bullish_impulse else "بازیابی صعودی دوکندلی"
+    return True, (
+        f"SHORT متوقف شد: {pattern} نزدیک حمایت {timeframe} "
+        f"({level:.8g}؛ فاصله {distance_atr:.2f} ATR)"
+    )
+
+
 def short_validation_gate(entry, vwap_value, adx_value, rsi_value,
                             btc_bias, dow_15m, dow_1h, dow_4h,
                             sr_15m, short_reclaim, volume_ok,
@@ -2055,6 +2128,25 @@ def long_continuation_confirmation(current, previous, ema20, atr_value,
     )
 
 
+def long_countertrend_reclaim_confirmation(long_reclaim, long_pullback,
+                                              long_continuation, dow_1h, dow_4h,
+                                              structure, rsi_value):
+    """Allow a clean LONG reclaim/continuation to lead a 15m Dow turn.
+
+    At least one higher timeframe must be bullish; a clearly bearish 15m
+    swing structure or overbought RSI still blocks the override.
+    """
+    higher_timeframe_bullish = (
+        str(dow_1h).startswith("صعودی") or str(dow_4h).startswith("صعودی")
+    )
+    return bool(
+        (long_reclaim or long_pullback or long_continuation)
+        and higher_timeframe_bullish
+        and structure != "سقف و کف پایین‌تر"
+        and number(rsi_value) <= 68
+    )
+
+
 def analyze(symbol, performance=None):
     # Multi-timeframe trend + conservative 15m breakout confirmation.
     h4 = get_candles(symbol, "Hour4", 220)
@@ -2265,11 +2357,9 @@ def analyze(symbol, performance=None):
         )
         # A clean EMA20 reclaim can lead the 15m Dow turn when either higher
         # timeframe confirms the bullish structure. Requiring 1h alone was too restrictive.
-        confirmed_long_reclaim = (
-            long_reclaim
-            and (dow_1h.startswith("صعودی") or dow_4h.startswith("صعودی"))
-            and structure != "سقف و کف پایین‌تر"
-            and current_rsi <= 68
+        confirmed_long_reclaim = long_countertrend_reclaim_confirmation(
+            long_reclaim, long_pullback, long_continuation,
+            dow_1h, dow_4h, structure, current_rsi
         )
         if current_rsi > 72 or not (confirmed_long_retest or confirmed_long_reclaim):
             logging.info(
@@ -2334,6 +2424,14 @@ def analyze(symbol, performance=None):
         if not short_allowed:
             logging.info("%s SHORT rejected by dedicated validation: %s", symbol, short_reason)
             return record_analysis_rejection("short_validation_gate")
+        reversal_risk, reversal_reason = short_bottom_reversal_guard(
+            m15, current_atr, entry,
+            {"15m": sr_15m, "1h": sr_1h, "4h": sr_4h},
+            avg_volume,
+        )
+        if reversal_risk:
+            logging.info("%s %s", symbol, reversal_reason)
+            return record_analysis_rejection("short_bottom_reversal_near_support")
 
     # If the 15m setup is explicitly based on a confirmed S/R breakout,
     # do not enter after price has reclaimed the broken level.
@@ -2618,10 +2716,10 @@ def analyze(symbol, performance=None):
         )
         long_reclaim_override = (
             side == "LONG"
-            and (long_reclaim or long_pullback)
-            and (dow_1h.startswith("صعودی") or dow_4h.startswith("صعودی"))
-            and structure != "سقف و کف پایین‌تر"
-            and current_rsi <= 68
+            and long_countertrend_reclaim_confirmation(
+                long_reclaim, long_pullback, long_continuation,
+                dow_1h, dow_4h, structure, current_rsi
+            )
         )
         short_reclaim_override = (
             side == "SHORT"
