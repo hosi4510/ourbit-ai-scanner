@@ -106,7 +106,7 @@ def simulate_portfolio(
         # Release positions that have exited before this entry candle.
         still_active = []
         for position in active:
-            if int(position.result.exit_index) < entry_i:
+            if int(position.result.exit_index) <= entry_i:
                 realized.setdefault(int(position.result.exit_index), []).append(position)
             else:
                 still_active.append(position)
