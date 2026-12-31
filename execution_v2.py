@@ -1,13 +1,11 @@
 """Fail-closed execution boundary for OURBIT V2 research.
 
-This module deliberately contains no exchange order-placement implementation.
-It provides deterministic risk sizing and an idempotent paper execution ledger.
-Live execution must be implemented against verified OURBIT API documentation
-and separately reviewed before this boundary can be extended.
+No exchange order-placement implementation is present. Sizing is paper-only.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal, ROUND_DOWN
 from typing import Dict
 
 
@@ -52,6 +50,18 @@ class OrderIntent:
 
 
 @dataclass(frozen=True)
+class InstrumentRules:
+    """Exchange metadata snapshot; values must come from verified contract metadata."""
+    quantity_step: float
+    minimum_quantity: float
+    minimum_notional: float = 0.0
+
+    def validate(self) -> None:
+        if self.quantity_step <= 0 or self.minimum_quantity < 0 or self.minimum_notional < 0:
+            raise ValueError("instrument quantity and notional rules are invalid")
+
+
+@dataclass(frozen=True)
 class SizedOrder:
     quantity: float
     notional: float
@@ -59,8 +69,12 @@ class SizedOrder:
     planned_loss: float
 
 
-def size_order(intent: OrderIntent, config: ExecutionConfig) -> SizedOrder:
-    """Size by stop-loss risk, then cap notional by the margin budget."""
+def size_order(
+    intent: OrderIntent,
+    config: ExecutionConfig,
+    instrument: InstrumentRules | None = None,
+) -> SizedOrder:
+    """Size by stop-loss risk, cap margin, then round down to contract quantity step."""
     intent.validate()
     config.validate()
     risk_budget = intent.equity * config.risk_fraction
@@ -68,11 +82,26 @@ def size_order(intent: OrderIntent, config: ExecutionConfig) -> SizedOrder:
     quantity_by_risk = risk_budget / stop_distance
     max_margin = intent.equity * config.max_margin_fraction
     max_notional = max_margin * config.leverage
-    quantity_by_margin = max_notional / intent.entry
-    quantity = min(quantity_by_risk, quantity_by_margin)
+    raw_quantity = min(quantity_by_risk, max_notional / intent.entry)
+
+    if instrument is not None:
+        instrument.validate()
+        step = Decimal(str(instrument.quantity_step))
+        raw = Decimal(str(raw_quantity))
+        quantity = (raw / step).to_integral_value(rounding=ROUND_DOWN) * step
+        quantity = float(quantity)
+        if quantity < instrument.minimum_quantity:
+            raise ValueError("risk-sized quantity is below exchange minimum quantity")
+    else:
+        quantity = raw_quantity
+
     notional = quantity * intent.entry
+    if instrument is not None and notional < instrument.minimum_notional:
+        raise ValueError("risk-sized notional is below exchange minimum notional")
     margin = notional / config.leverage
     planned_loss = quantity * stop_distance
+    if planned_loss > risk_budget + max(1e-10, risk_budget * 1e-10):
+        raise ValueError("rounded quantity exceeds the configured risk budget")
     return SizedOrder(quantity, notional, margin, planned_loss)
 
 
@@ -88,10 +117,10 @@ class PaperExecutionRouter:
             )
         self._orders: Dict[str, SizedOrder] = {}
 
-    def submit(self, intent: OrderIntent) -> SizedOrder:
+    def submit(self, intent: OrderIntent, instrument: InstrumentRules | None = None) -> SizedOrder:
         if intent.signal_id in self._orders:
             return self._orders[intent.signal_id]
-        sized = size_order(intent, self.config)
+        sized = size_order(intent, self.config, instrument)
         self._orders[intent.signal_id] = sized
         return sized
 
