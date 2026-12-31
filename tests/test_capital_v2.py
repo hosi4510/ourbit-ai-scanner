@@ -1,6 +1,6 @@
 import unittest
 
-from capital_v2 import CapitalGuard, required_net_r_to_recover
+from capital_v2 import (CapitalGuard, bootstrap_equity_paths, required_net_r_to_recover)
 
 
 class CapitalV2Tests(unittest.TestCase):
@@ -44,6 +44,30 @@ class CapitalV2Tests(unittest.TestCase):
         guard.record_pnl(2 * guard.next_risk_usdt)
         self.assertGreater(guard.drawdown_usdt, 0)
         self.assertLess(guard.drawdown_usdt, drawdown_before)
+
+    def test_bootstrap_is_reproducible_and_reports_ranges(self):
+        args = dict(net_r_results=[-1.0, 1.5, 2.0], trials=250,
+                    trades_per_trial=40, seed=7)
+        first = bootstrap_equity_paths(**args)
+        second = bootstrap_equity_paths(**args)
+        self.assertEqual(first, second)
+        self.assertLessEqual(first.p05_final_equity_usdt,
+                             first.median_final_equity_usdt)
+        self.assertLessEqual(first.median_final_equity_usdt,
+                             first.p95_final_equity_usdt)
+        self.assertGreaterEqual(first.ruin_probability, 0.0)
+        self.assertLessEqual(first.ruin_probability, 1.0)
+
+    def test_bootstrap_rejects_empty_or_invalid_inputs(self):
+        with self.assertRaises(ValueError):
+            bootstrap_equity_paths([])
+        with self.assertRaises(ValueError):
+            bootstrap_equity_paths([-1, 2], trials=0)
+
+    def test_zero_r_outcomes_preserve_equity(self):
+        result = bootstrap_equity_paths([0.0], trials=10, trades_per_trial=20)
+        self.assertEqual(result.median_final_equity_usdt, 100.0)
+        self.assertEqual(result.median_max_drawdown_pct, 0.0)
 
     def test_rejects_base_risk_above_hard_cap(self):
         with self.assertRaises(ValueError):
