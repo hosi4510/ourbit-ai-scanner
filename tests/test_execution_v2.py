@@ -6,6 +6,8 @@ from execution_v2 import (
     PaperExecutionRouter,
     size_order,
     InstrumentRules,
+    PaperOrderLifecycle,
+    PaperOrderStatus,
 )
 
 
@@ -74,6 +76,46 @@ class ExecutionV2Tests(unittest.TestCase):
         rules = InstrumentRules(quantity_step=0.001, minimum_quantity=0.001, minimum_notional=1000)
         with self.assertRaisesRegex(ValueError, "minimum notional"):
             size_order(self.intent, ExecutionConfig(), rules)
+
+    def test_limit_order_fills_then_hits_target(self):
+        life = PaperOrderLifecycle()
+        order = life.create_limit(self.intent, take_profit=104.0, expires_at=200)
+        life.process_bar("sig-001", timestamp=100, low=101.0, high=103.0)
+        self.assertEqual(order.status, PaperOrderStatus.PENDING)
+        life.process_bar("sig-001", timestamp=110, low=99.5, high=101.0)
+        self.assertEqual(order.status, PaperOrderStatus.OPEN)
+        life.process_bar("sig-001", timestamp=120, low=102.0, high=104.2)
+        self.assertEqual(order.status, PaperOrderStatus.CLOSED_TP)
+        self.assertAlmostEqual(order.realized_r, 2.0)
+
+    def test_stop_wins_when_stop_and_target_hit_same_bar(self):
+        life = PaperOrderLifecycle()
+        order = life.create_limit(self.intent, take_profit=104.0, expires_at=200)
+        life.process_bar("sig-001", 110, 97.5, 104.5)
+        self.assertEqual(order.status, PaperOrderStatus.CLOSED_SL)
+        self.assertEqual(order.realized_r, -1.0)
+
+    def test_unfilled_limit_expires(self):
+        life = PaperOrderLifecycle()
+        order = life.create_limit(self.intent, take_profit=104.0, expires_at=110)
+        life.process_bar("sig-001", 110, 101.0, 103.0)
+        self.assertEqual(order.status, PaperOrderStatus.EXPIRED)
+
+    def test_pending_order_can_be_cancelled(self):
+        life = PaperOrderLifecycle()
+        order = life.create_limit(self.intent, take_profit=104.0, expires_at=200)
+        life.cancel("sig-001")
+        self.assertEqual(order.status, PaperOrderStatus.CANCELLED)
+
+    def test_short_lifecycle_uses_mirrored_prices(self):
+        short = OrderIntent("sig-short", "ETH_USDT", "SHORT", 100.0, 102.0, 100.0)
+        life = PaperOrderLifecycle()
+        order = life.create_limit(short, take_profit=96.0, expires_at=200)
+        life.process_bar("sig-short", 100, 99.0, 100.5)
+        self.assertEqual(order.status, PaperOrderStatus.OPEN)
+        life.process_bar("sig-short", 110, 95.5, 99.0)
+        self.assertEqual(order.status, PaperOrderStatus.CLOSED_TP)
+        self.assertAlmostEqual(order.realized_r, 2.0)
 
 
 if __name__ == "__main__":
