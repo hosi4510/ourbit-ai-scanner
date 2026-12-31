@@ -25,3 +25,28 @@ jobs:
         run: python -m py_compile scanner.py strategy_v2_price_action.py research_v2_data.py backtest_v2.py portfolio_v2.py
       - name: Run unit tests, including V2 research tests
         run: python -m unittest discover -s tests -v
+
+  fresh-market-snapshot:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install public data dependency
+        run: pip install -r requirements.txt
+      - name: Collect a small fresh OURBIT V2 snapshot
+        continue-on-error: true
+        run: python research_v2_data.py --symbols 10 --candles 60 --output v2_market_snapshot.json
+      - name: Upload fresh snapshot for research
+        if: always() && hashFiles('v2_market_snapshot.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ourbit-v2-fresh-snapshot-${{ github.run_id }}
+          path: v2_market_snapshot.json
+          if-no-files-found: warn
+          retention-days: 7
