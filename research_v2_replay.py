@@ -79,7 +79,43 @@ def evaluate_snapshot(
     slippage_bps: float = 2.0,
 ) -> dict[str, Any]:
     plans, series_map = build_plans(snapshot, target_r=target_r)
-    trades, summary = simulate_portfolio(
+    def run_case(fee: float, spread: float, slippage: float) -> dict[str, Any]:
+        case_trades, case_summary = simulate_portfolio(
+            plans, series_map,
+            initial_equity_usdt=initial_equity_usdt,
+            risk_fraction=risk_fraction,
+            leverage=leverage,
+            max_margin_fraction=max_margin_fraction,
+            fee_rate=fee,
+            spread_bps=spread,
+            slippage_bps=slippage,
+        )
+        by_side: dict[str, dict[str, Any]] = {}
+        for side in ("LONG", "SHORT"):
+            selected = [trade for trade in case_trades if trade.result.side == side]
+            pnls = [trade.pnl_usdt for trade in selected]
+            wins = sum(value > 0 for value in pnls)
+            by_side[side] = {
+                "filled": len(selected),
+                "wins": wins,
+                "losses": sum(value < 0 for value in pnls),
+                "win_rate": wins / len(selected) if selected else 0.0,
+                "total_pnl_usdt": sum(pnls),
+                "average_net_r": (
+                    sum(float(t.result.net_r or 0.0) for t in selected) / len(selected)
+                    if selected else None
+                ),
+            }
+        return {
+            "summary": asdict(case_summary),
+            "by_side": by_side,
+            "accepted_trades": case_trades,
+        }
+
+    baseline = run_case(fee_rate, spread_bps, slippage_bps)
+    stressed = run_case(fee_rate * 2, spread_bps * 2, slippage_bps * 2)
+    trades = baseline["accepted_trades"]
+    summary = simulate_portfolio(
         plans, series_map,
         initial_equity_usdt=initial_equity_usdt,
         risk_fraction=risk_fraction,
@@ -88,7 +124,7 @@ def evaluate_snapshot(
         fee_rate=fee_rate,
         spread_bps=spread_bps,
         slippage_bps=slippage_bps,
-    )
+    )[1]
     long_plans = sum(p.plan.side == "LONG" for p in plans)
     short_plans = sum(p.plan.side == "SHORT" for p in plans)
     return {
@@ -123,6 +159,22 @@ def evaluate_snapshot(
             "short": short_plans,
         },
         "portfolio_summary": asdict(summary),
+        "side_performance": baseline["by_side"],
+        "cost_stress": {
+            "baseline": {
+                "fee_rate_per_side": fee_rate,
+                "spread_bps": spread_bps,
+                "slippage_bps": slippage_bps,
+                "summary": baseline["summary"],
+            },
+            "double_costs": {
+                "fee_rate_per_side": fee_rate * 2,
+                "spread_bps": spread_bps * 2,
+                "slippage_bps": slippage_bps * 2,
+                "summary": stressed["summary"],
+                "by_side": stressed["by_side"],
+            },
+        },
         "trades": [
             {
                 "series": trade.symbol,
@@ -145,6 +197,8 @@ def evaluate_snapshot(
             "The current snapshot contains only the symbols and history collected by the workflow.",
             "Funding, queue position, partial fills and maker/taker fee differences are not modeled.",
             "The detector and fixed 2R exit are research hypotheses, not production signal rules.",
+            "Double-cost stress is a sensitivity scenario, not a forecast of actual execution costs.",
+            "Side performance includes accepted portfolio trades only; capacity-rejected plans are not counted as wins or losses.",
         ],
     }
 
