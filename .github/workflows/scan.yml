@@ -6,12 +6,16 @@ on:
     paths:
       - "scanner.py"
       - "advanced_analysis.py"
+      - "price_action_strategy.py"
+      - "strategy_evolution.py"
       - "tests/**"
       - ".github/workflows/scan.yml"
   pull_request:
     paths:
       - "scanner.py"
       - "advanced_analysis.py"
+      - "price_action_strategy.py"
+      - "strategy_evolution.py"
       - "tests/**"
       - ".github/workflows/scan.yml"
   workflow_dispatch:
@@ -52,10 +56,10 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Validate scanner syntax
-        run: python -m py_compile scanner.py
+      - name: Validate scanner and research module syntax
+        run: python -m py_compile scanner.py strategy_evolution.py
 
-      - name: Run scanner unit tests
+      - name: Run scanner and research unit tests
         run: python -m unittest discover -s tests -v
 
       - name: Run scanner (safe mode unless ENABLE_SIGNALS=true)
