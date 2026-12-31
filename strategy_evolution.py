@@ -27,23 +27,43 @@ def _finite(value: Any) -> bool:
 
 
 def record_to_row(record: dict[str, Any]) -> dict[str, Any] | None:
-    """Convert existing performance.json records without inventing features."""
+    """Convert current and legacy performance records using observed entry-time fields."""
     features = record.get("research_features") or {}
     structure = features.get("price_structure") or {}
     trend = features.get("trend") or {}
     volume = features.get("volume_participation") or {}
-    execution = features.get("entry_execution") or {}
     breakout = structure.get("breakout_states") or {}
-    trigger_states = {"break_retest", "two_close_hold"}
+    advanced = record.get("advanced_context") or {}
+    advanced_volume = advanced.get("volume") or {}
+    relative_volume = volume.get("relative_volume", advanced_volume.get("relative_volume"))
+    tp1_r, tp2_r = record.get("tp1_r"), record.get("tp2_r")
+    weighted_rr = record.get("weighted_rr")
+    if weighted_rr is None and _finite(tp1_r) and _finite(tp2_r):
+        weighted_rr = (float(tp1_r) + float(tp2_r)) / 2.0
+    side = str(record.get("side", "")).upper()
+    aligned_count = trend.get("aligned_timeframes")
+    if aligned_count is None:
+        dow = (record.get("dow_15m", ""), record.get("dow_1h", ""), record.get("dow_4h", ""))
+        aligned_word = "صعودی" if side == "LONG" else "نزولی"
+        aligned_count = sum(aligned_word in str(value) for value in dow)
+    aligned = structure.get("aligned")
+    if aligned is None:
+        market_structure = str(record.get("structure", ""))
+        aligned = ("سقف و کف بالاتر" in market_structure if side == "LONG"
+                   else "سقف و کف پایین‌تر" in market_structure)
+    confirmed = any(state in {"break_retest", "two_close_hold"} for state in breakout.values())
+    if not breakout:
+        reasons = " ".join(str(value) for value in record.get("reasons", []))
+        confirmed = "بازآزمایی موفق" in reasons or "پولبک موفق" in reasons or "تثبیت دوکندلی" in reasons
     try:
         row = {
-            "side": str(record.get("side", "")).upper(),
+            "side": side,
             "setup_score": float(record.get("raw_quality_score", record.get("quality_score"))),
-            "net_rr": float(record.get("weighted_rr")),
-            "relative_volume": float(volume.get("relative_volume")),
-            "aligned_timeframes": float(trend.get("aligned_timeframes", 0)),
-            "structure_aligned": bool(structure.get("aligned", False)),
-            "confirmed_trigger": any(state in trigger_states for state in breakout.values()),
+            "net_rr": float(weighted_rr),
+            "relative_volume": float(relative_volume),
+            "aligned_timeframes": float(aligned_count),
+            "structure_aligned": bool(aligned),
+            "confirmed_trigger": bool(confirmed),
             "net_r": float(record.get("estimated_r")),
             "timestamp": float(record.get("candle_time", 0)),
             "tracking_type": record.get("tracking_type", "unknown"),
@@ -54,7 +74,6 @@ def record_to_row(record: dict[str, Any]) -> dict[str, Any] | None:
     if not _valid_row(row):
         return None
     return row
-
 
 def _valid_row(row: dict[str, Any]) -> bool:
     required = ("side", "setup_score", "net_rr", "relative_volume",
