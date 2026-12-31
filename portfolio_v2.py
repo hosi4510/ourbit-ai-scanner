@@ -62,7 +62,7 @@ def simulate_portfolio(
 
     Candle timestamps must be present because each symbol can have missing bars;
     comparing local row indexes across symbols would produce false overlaps.
-    Exits on a timestamp are realized before new entries at that timestamp.
+    Exits are released only when their candle timestamp is strictly earlier than a new entry timestamp; same-candle ordering is treated as overlapping.
     """
     if initial_equity_usdt <= 0 or not 0 < risk_fraction <= 1:
         raise ValueError("Equity must be positive and risk_fraction in (0, 1]")
@@ -111,13 +111,13 @@ def simulate_portfolio(
     for entry_time, _, exit_time, item, result, stop_fraction in candidates:
         still_active: list[tuple[PortfolioTrade, int]] = []
         for position, position_exit_time in active:
-            if position_exit_time <= entry_time:
+            if position_exit_time < entry_time:
                 realized.setdefault(position_exit_time, []).append(position)
             else:
                 still_active.append((position, position_exit_time))
         active = still_active
 
-        for exit_time_key in sorted(k for k in realized if k <= entry_time):
+        for exit_time_key in sorted(k for k in realized if k < entry_time):
             for position in realized.pop(exit_time_key):
                 equity += position.pnl_usdt
                 peak_equity = max(peak_equity, equity)
@@ -136,8 +136,8 @@ def simulate_portfolio(
             capacity_rejections += 1
             continue
 
-        planned_risk_per_unit = abs(item.plan.entry - item.plan.stop)
-        actual_risk_per_unit = abs(actual_entry - item.plan.stop)
+        actual_entry = float(result.entry_price)\n        planned_risk_per_unit = abs(item.plan.entry - item.plan.stop)
+        actual_risk_per_unit = abs(float(result.entry_price) - item.plan.stop)
         pnl = (float(result.net_r or 0.0) * planned_risk_per_unit
                * risk_cash / actual_risk_per_unit)
         trade = PortfolioTrade(item.symbol, result, risk_cash, margin, pnl)
