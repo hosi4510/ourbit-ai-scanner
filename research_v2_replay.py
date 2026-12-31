@@ -90,12 +90,10 @@ def evaluate_snapshot(
             spread_bps=spread,
             slippage_bps=slippage,
         )
-        by_side: dict[str, dict[str, Any]] = {}
-        for side in ("LONG", "SHORT"):
-            selected = [trade for trade in case_trades if trade.result.side == side]
+        def summarize(selected: list[Any]) -> dict[str, Any]:
             pnls = [trade.pnl_usdt for trade in selected]
             wins = sum(value > 0 for value in pnls)
-            by_side[side] = {
+            return {
                 "filled": len(selected),
                 "wins": wins,
                 "losses": sum(value < 0 for value in pnls),
@@ -106,9 +104,21 @@ def evaluate_snapshot(
                     if selected else None
                 ),
             }
+
+        by_side = {
+            side: summarize([trade for trade in case_trades if trade.result.side == side])
+            for side in ("LONG", "SHORT")
+        }
+        by_timeframe = {
+            timeframe: summarize([
+                trade for trade in case_trades if trade.symbol.endswith(f":{timeframe}")
+            ])
+            for timeframe in ("Min15", "Min60")
+        }
         return {
             "summary": asdict(case_summary),
             "by_side": by_side,
+            "by_timeframe": by_timeframe,
             "accepted_trades": case_trades,
         }
 
@@ -151,6 +161,7 @@ def evaluate_snapshot(
         },
         "portfolio_summary": asdict(summary),
         "side_performance": baseline["by_side"],
+        "timeframe_performance": baseline["by_timeframe"],
         "cost_stress": {
             "baseline": {
                 "fee_rate_per_side": fee_rate,
@@ -164,6 +175,7 @@ def evaluate_snapshot(
                 "slippage_bps": slippage_bps * 2,
                 "summary": stressed["summary"],
                 "by_side": stressed["by_side"],
+                "by_timeframe": stressed["by_timeframe"],
             },
         },
         "trades": [
