@@ -2401,9 +2401,46 @@ def analyze(symbol, performance=None):
         None,
     )
     if not primary_option or not primary_option["valid"]:
-        reason = primary_option.get("validation_reason", "missing_primary_plan") if primary_option else "missing_primary_plan"
-        logging.info("%s %s rejected: primary execution plan invalid: %s", symbol, side, reason)
-        return record_analysis_rejection("execution_plan_invalid_" + reason)
+        # A LIMIT pullback can have worse structural room than the current
+        # MARKET entry. Do not discard the entire setup when the independently
+        # validated alternative is safe: fall back to that plan explicitly.
+        fallback_option = next(
+            (item for item in execution_options
+             if item is not primary_option and item.get("valid")),
+            None,
+        )
+        if fallback_option:
+            rejected_reason = (
+                primary_option.get("validation_reason", "invalid_primary_plan")
+                if primary_option else "missing_primary_plan"
+            )
+            logging.info(
+                "%s %s primary %s plan rejected (%s); falling back to validated %s plan",
+                symbol, side, execution_plan["type"], rejected_reason,
+                fallback_option["type"],
+            )
+            execution_plan = {
+                "type": fallback_option["type"],
+                "entry": fallback_option["entry"],
+                "reason": (
+                    execution_plan.get("reason", "")
+                    + "; پلن اصلی نامعتبر بود، گزینه جایگزین پس از اعتبارسنجی انتخاب شد"
+                ),
+            }
+            entry = fallback_option["entry"]
+            stop = fallback_option["stop"]
+            tp1 = fallback_option["tp1"]
+            tp2 = fallback_option["tp2"]
+            tp1_r = fallback_option["tp1_r"]
+            tp2_r = fallback_option["tp2_r"]
+            weighted_rr = fallback_option["weighted_rr"]
+            stop_basis = fallback_option["stop_basis"]
+            target_basis = fallback_option["target_basis"]
+            primary_option = fallback_option
+        else:
+            reason = primary_option.get("validation_reason", "missing_primary_plan") if primary_option else "missing_primary_plan"
+            logging.info("%s %s rejected: primary execution plan invalid and no valid alternative: %s", symbol, side, reason)
+            return record_analysis_rejection("execution_plan_invalid_" + reason)
 
     if weighted_rr is None or weighted_rr < MIN_WEIGHTED_RR:
         logging.info("%s %s rejected: net weighted R:R %.2f is below minimum %.2f", symbol, side, number(weighted_rr, 0.0), MIN_WEIGHTED_RR)
