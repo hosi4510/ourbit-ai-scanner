@@ -21,7 +21,38 @@ jobs:
           python-version: "3.12"
       - name: Install dependencies
         run: pip install -r requirements.txt
-      - name: Compile scanner
-        run: python -m py_compile scanner.py
-      - name: Run unit tests
+      - name: Compile scanner and isolated V2 modules
+        run: python -m py_compile scanner.py strategy_v2_price_action.py research_v2_data.py backtest_v2.py portfolio_v2.py capital_v2.py research_v2_replay.py execution_v2.py signal_v2.py
+      - name: Run unit tests, including V2 research tests
         run: python -m unittest discover -s tests -v
+
+  fresh-market-snapshot:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install public data dependency
+        run: pip install -r requirements.txt
+      - name: Collect an expanded fresh OURBIT V2 snapshot
+        continue-on-error: true
+        run: python research_v2_data.py --symbols 30 --candles 240 --output v2_market_snapshot.json
+      - name: Replay strategy on fresh snapshot
+        if: hashFiles('v2_market_snapshot.json') != ''
+        continue-on-error: true
+        run: python research_v2_replay.py --input v2_market_snapshot.json --output v2_replay_report.json
+      - name: Upload fresh snapshot and replay report
+        if: always() && hashFiles('v2_market_snapshot.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ourbit-v2-fresh-snapshot-${{ github.run_id }}
+          path: |
+            v2_market_snapshot.json
+            v2_replay_report.json
+          if-no-files-found: warn
+          retention-days: 7
