@@ -1156,7 +1156,8 @@ def long_reclaim_confirmation(current, ema_value, atr_value, bullish_close_stren
 def short_validation_gate(entry, vwap_value, adx_value, rsi_value,
                             btc_bias, dow_15m, dow_1h, dow_4h,
                             sr_15m, short_reclaim, volume_ok,
-                            bearish_close_strength, structure="نامشخص"):
+                            bearish_close_strength, structure="نامشخص",
+                            regime="unknown", relative_volume=None):
     """Validate SHORT setups without requiring a rare S/R retest for every continuation."""
     breakout = str(sr_15m.get("breakout", ""))
     retest = str(sr_15m.get("retest", ""))
@@ -1205,6 +1206,22 @@ def short_validation_gate(entry, vwap_value, adx_value, rsi_value,
         return False, "SHORT بالای VWAP فقط با شکست حمایت و پولبک معتبر مجاز است"
     if not volume_ok:
         return False, "حجم کندل تأییدکننده برای SHORT کافی نیست"
+
+    # Recent OURBIT signal-path losses exposed two recurring weak SHORT cases:
+    # low-volume breaks without a 15m retest, and range/low-ADX breaks without
+    # a retest. Keep both directions enabled, but require the missing evidence
+    # before publishing these specific SHORT patterns.
+    relative = number(relative_volume, float("nan"))
+    if math.isfinite(relative) and relative < 0.90 and not confirmed_retest:
+        return False, (
+            f"SHORT با حجم نسبی {relative:.2f}x و بدون پولبک 15m معتبر رد شد"
+        )
+    if (str(regime) == "ranging" and number(adx_value, 0.0) < 18
+            and not confirmed_retest):
+        return False, (
+            "SHORT در رژیم رنج با ADX زیر 18 و بدون پولبک معتبر 15m رد شد"
+        )
+
     if not (confirmed_retest or confirmed_rejection or confirmed_ema_rejection
             or neutral_15m_strong_close):
         return False, "SHORT بدون trigger نزولی، پولبک یا rejection معتبر رد شد"
@@ -2315,7 +2332,9 @@ def analyze(symbol, performance=None):
             entry, current_vwap, current_adx, current_rsi,
             btc_bias, dow_15m, dow_1h, dow_4h, sr_15m,
             short_reclaim, volume_ok, bearish_close_strength,
-            structure=structure
+            structure=structure,
+            regime=advanced_context["regime"]["regime"],
+            relative_volume=relative_volume_ratio
         )
         if not short_allowed:
             logging.info("%s SHORT rejected by dedicated validation: %s", symbol, short_reason)
