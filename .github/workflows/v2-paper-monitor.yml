@@ -1,0 +1,57 @@
+name: OURBIT V2 PAPER TP SL Monitor
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Do not send Telegram messages"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ourbit-v2-paper-forward
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Compile and test V2 monitor
+        run: |
+          python -m py_compile v2_paper_monitor.py v2_paper_forward.py research_v2_data.py
+          python -m unittest discover -s tests -v
+      - name: Monitor PAPER targets and stop loss
+        env:
+          OURBIT_BASE_URL: https://futures.ourbit.com
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            python v2_paper_monitor.py --dry-run
+          else
+            python v2_paper_monitor.py
+          fi
+      - name: Persist PAPER monitoring state
+        run: |
+          git add -f paper_state_v2.json
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Update V2 PAPER TP SL monitoring state"
+            git push
+          fi

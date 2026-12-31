@@ -27,10 +27,14 @@ def signal_key(symbol: str, timeframe: str, candle_time: int, side: str) -> str:
 
 def load_state(path: Path = STATE_PATH) -> dict[str, Any]:
     if not path.exists():
-        return {"schema": "ourbit-v2-paper-state-1", "sent": []}
+        return {"schema": "ourbit-v2-paper-state-1", "sent": [], "active": [], "events": []}
     data = json.loads(path.read_text(encoding="utf-8"))
     if data.get("schema") != "ourbit-v2-paper-state-1" or not isinstance(data.get("sent"), list):
         raise ValueError("Unsupported or malformed V2 paper state; refusing to reset deduplication")
+    data.setdefault("active", [])
+    data.setdefault("events", [])
+    if not isinstance(data["active"], list) or not isinstance(data["events"], list):
+        raise ValueError("Malformed V2 paper monitoring state; refusing to reset")
     return data
 
 
@@ -116,6 +120,21 @@ def run(*, dry_run: bool = False, symbol_limit: int = 100, candle_count: int = 2
         attempted += 1
         sent.add(key)
         state["sent"].append(key)
+        state["active"].append({
+            "key": key,
+            "symbol": candidate.symbol,
+            "timeframe": candidate.timeframe,
+            "side": candidate.side,
+            "entry": candidate.entry,
+            "stop": candidate.stop,
+            "target_1": candidate.target_1,
+            "target_2": candidate.target_2,
+            "entry_candle_time": candle_time,
+            "last_checked_candle_time": candle_time,
+            "tp1_hit": False,
+            "tp2_hit": False,
+            "status": "OPEN",
+        })
         new_count += 1
         if not dry_run:
             save_state(state, state_path)
