@@ -13,11 +13,14 @@ Side = Literal["LONG", "SHORT"]
 
 @dataclass(frozen=True)
 class StrategyConfig:
+    # Balanced defaults: retain sweep/reclaim + displacement + structure shift,
+    # but allow a realistic confirmation window rather than requiring everything
+    # to happen in only the last four candles.
     range_lookback: int = 20
-    structure_lookback: int = 8
-    sweep_buffer_fraction: float = 0.0005
-    displacement_body_multiple: float = 1.25
-    max_sweep_age: int = 4
+    structure_lookback: int = 5
+    sweep_buffer_fraction: float = 0.0001
+    displacement_body_multiple: float = 1.0
+    max_sweep_age: int = 12
 
 
 @dataclass(frozen=True)
@@ -33,16 +36,16 @@ class Setup:
     score: int
 
 
+def _finite_positive(x: float) -> bool:
+    return x > 0 and x < float("inf")
+
+
 def _valid(c: Mapping[str, float]) -> bool:
     try:
         o, h, l, close = (float(c[k]) for k in ("open", "high", "low", "close"))
         return all(map(_finite_positive, (o, h, l, close))) and h >= max(o, l, close) and l <= min(o, h, close)
     except (KeyError, TypeError, ValueError):
         return False
-
-
-def _finite_positive(x: float) -> bool:
-    return x > 0 and x < float("inf")
 
 
 def _fvg(candles: Sequence[Mapping[str, float]], i: int, side: Side) -> tuple[float | None, float | None]:
@@ -57,52 +60,49 @@ def _fvg(candles: Sequence[Mapping[str, float]], i: int, side: Side) -> tuple[fl
 
 
 def detect_setup(candles: Sequence[Mapping[str, float]], config: StrategyConfig = StrategyConfig()) -> Setup | None:
-    """Detect the most recent completed sweep -> reclaim -> displacement -> structure shift."""
+    """Detect completed liquidity sweep -> reclaim -> displacement -> structure shift."""
     n = len(candles)
     minimum = max(config.range_lookback + 2, config.structure_lookback + 3, 5)
     if n < minimum or any(not _valid(c) for c in candles):
         return None
-    if config.range_lookback < 2 or config.structure_lookback < 2 or config.max_sweep_age < 1:
+    if (config.range_lookback < 2 or config.structure_lookback < 2
+            or config.max_sweep_age < 1 or config.sweep_buffer_fraction < 0
+            or config.displacement_body_multiple <= 0):
         return None
 
     last = n - 1
-    # Sweep must occur on a completed candle no older than max_sweep_age.
-    for sweep_i in range(last, max(-1, last - config.max_sweep_age - 1), -1):
-        start = max(0, sweep_i - config.range_lookback)
-        prior = candles[start:sweep_i]
-        if len(prior) < config.range_lookback:
+    first_sweep = max(config.range_lookback, last - config.max_sweep_age)
+    for sweep_i in range(last, first_sweep - 1, -1):
+        prior = candles[sweep_i - config.range_lookback:sweep_i]
+        if len(prior) != config.range_lookback:
             continue
         prior_low = min(float(c["low"]) for c in prior)
         prior_high = max(float(c["high"]) for c in prior)
         sweep = candles[sweep_i]
-        body = abs(float(sweep["close"]) - float(sweep["open"]))
         preceding = candles[max(0, sweep_i - 5):sweep_i]
         avg_body = sum(abs(float(c["close"]) - float(c["open"])) for c in preceding) / max(1, len(preceding))
+        body_threshold = max(avg_body * config.displacement_body_multiple, 1e-12)
 
+        # A wick must take the prior range extreme and the candle must reclaim it.
         if float(sweep["low"]) < prior_low * (1 - config.sweep_buffer_fraction) and float(sweep["close"]) > prior_low:
-            side: Side = "LONG"
-            extreme, level = float(sweep["low"]), prior_low
-            # A later bullish candle must displace and close above prior local highs.
             for j in range(sweep_i + 1, last + 1):
-                structure = max(float(c["high"]) for c in candles[max(0, j-config.structure_lookback):j])
-                c = candles[j]
-                bullish = float(c["close"]) > float(c["open"])
-                displaced = abs(float(c["close"]) - float(c["open"])) >= max(avg_body * config.displacement_body_multiple, 1e-12)
-                if bullish and displaced and float(c["close"]) > structure:
-                    lo, hi = _fvg(candles, j, side)
+                start = max(sweep_i + 1, j - config.structure_lookback)
+                structure = max(float(c["high"]) for c in candles[start:j])
+                candle = candles[j]
+                body = abs(float(candle["close"]) - float(candle["open"]))
+                if float(candle["close"]) > float(candle["open"]) and body >= body_threshold and float(candle["close"]) > structure:
+                    lo, hi = _fvg(candles, j, "LONG")
                     score = 60 + (15 if lo is not None else 0) + (10 if j == last else 0)
-                    return Setup(side, sweep_i, level, extreme, structure, j, lo, hi, min(score, 85))
+                    return Setup("LONG", sweep_i, prior_low, float(sweep["low"]), structure, j, lo, hi, min(score, 85))
 
         if float(sweep["high"]) > prior_high * (1 + config.sweep_buffer_fraction) and float(sweep["close"]) < prior_high:
-            side = "SHORT"
-            extreme, level = float(sweep["high"]), prior_high
             for j in range(sweep_i + 1, last + 1):
-                structure = min(float(c["low"]) for c in candles[max(0, j-config.structure_lookback):j])
-                c = candles[j]
-                bearish = float(c["close"]) < float(c["open"])
-                displaced = abs(float(c["close"]) - float(c["open"])) >= max(avg_body * config.displacement_body_multiple, 1e-12)
-                if bearish and displaced and float(c["close"]) < structure:
-                    lo, hi = _fvg(candles, j, side)
+                start = max(sweep_i + 1, j - config.structure_lookback)
+                structure = min(float(c["low"]) for c in candles[start:j])
+                candle = candles[j]
+                body = abs(float(candle["close"]) - float(candle["open"]))
+                if float(candle["close"]) < float(candle["open"]) and body >= body_threshold and float(candle["close"]) < structure:
+                    lo, hi = _fvg(candles, j, "SHORT")
                     score = 60 + (15 if lo is not None else 0) + (10 if j == last else 0)
-                    return Setup(side, sweep_i, level, extreme, structure, j, lo, hi, min(score, 85))
+                    return Setup("SHORT", sweep_i, prior_high, float(sweep["high"]), structure, j, lo, hi, min(score, 85))
     return None
