@@ -105,7 +105,11 @@ def simulate_trade(
     exit_price = None
     exit_index = None
     status = "TIME_EXIT"
-    for i in range(entry_index, end):
+    # A LIMIT fill can occur at any point inside its candle. OHLC cannot prove
+    # whether the target was touched before or after the fill, so begin exit
+    # checks on the following candle. MARKET entries occur at the open.
+    exit_start = entry_index if plan.order_type == "MARKET" else entry_index + 1
+    for i in range(exit_start, end):
         c = candles[i]
         o, h, low, close = (float(c[k]) for k in ("open", "high", "low", "close"))
         if plan.side == "LONG":
@@ -140,3 +144,79 @@ def simulate_trade(
         status, plan.side, entry_price, exit_price, entry_index, exit_index,
         gross_r, net_r, fees, exit_index - entry_index + 1,
     )
+
+
+@dataclass(frozen=True)
+class BacktestSummary:
+    total_plans: int
+    filled_trades: int
+    unfilled_orders: int
+    wins: int
+    losses: int
+    win_rate: float
+    average_net_r: float
+    total_net_r: float
+    profit_factor: float | None
+    max_drawdown_r: float
+    long_average_net_r: float | None
+    short_average_net_r: float | None
+
+
+def evaluate_plans(
+    plans: Sequence[TradePlan],
+    candles: Sequence[Mapping[str, float]],
+    *,
+    fee_rate: float = 0.0006,
+    spread_bps: float = 2.0,
+    slippage_bps: float = 2.0,
+    max_bars: int = 96,
+) -> tuple[list[TradeResult], BacktestSummary]:
+    """Evaluate plans independently in submission order and summarize net R.
+
+    This is trade-level research, not a capital-constrained portfolio simulator:
+    overlapping positions are not netted and position sizing is not modeled.
+    """
+    ordered = sorted(plans, key=lambda p: p.submitted_index)
+    results = [
+        simulate_trade(
+            p, candles, fee_rate=fee_rate, spread_bps=spread_bps,
+            slippage_bps=slippage_bps, max_bars=max_bars,
+        )
+        for p in ordered
+    ]
+    filled = [r for r in results if r.net_r is not None]
+    unfilled = len(results) - len(filled)
+    wins = sum(1 for r in filled if r.net_r is not None and r.net_r > 0)
+    losses = sum(1 for r in filled if r.net_r is not None and r.net_r < 0)
+    net_values = [float(r.net_r) for r in filled if r.net_r is not None]
+    total = sum(net_values)
+    avg = total / len(net_values) if net_values else 0.0
+    positive = sum(x for x in net_values if x > 0)
+    negative = -sum(x for x in net_values if x < 0)
+    pf = positive / negative if negative > 0 else (None if positive == 0 else float("inf"))
+
+    equity = peak = drawdown = 0.0
+    for value in net_values:
+        equity += value
+        peak = max(peak, equity)
+        drawdown = max(drawdown, peak - equity)
+
+    def side_avg(side: Side) -> float | None:
+        values = [float(r.net_r) for r in filled if r.side == side and r.net_r is not None]
+        return sum(values) / len(values) if values else None
+
+    summary = BacktestSummary(
+        total_plans=len(ordered),
+        filled_trades=len(filled),
+        unfilled_orders=unfilled,
+        wins=wins,
+        losses=losses,
+        win_rate=wins / len(filled) if filled else 0.0,
+        average_net_r=avg,
+        total_net_r=total,
+        profit_factor=pf,
+        max_drawdown_r=drawdown,
+        long_average_net_r=side_avg("LONG"),
+        short_average_net_r=side_avg("SHORT"),
+    )
+    return results, summary
