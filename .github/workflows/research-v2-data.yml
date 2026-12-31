@@ -1,0 +1,42 @@
+name: OURBIT V2 fresh market-data research
+
+on:
+  workflow_dispatch:
+    inputs:
+      symbols:
+        description: "Maximum active OURBIT USDT-M symbols"
+        required: false
+        default: "30"
+        type: string
+      candles:
+        description: "Closed candles per timeframe and symbol"
+        required: false
+        default: "240"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install public data dependency
+        run: pip install -r requirements.txt
+      - name: Collect fresh public OURBIT candles
+        run: |
+          python research_v2_data.py --symbols "${{ inputs.symbols }}" --candles "${{ inputs.candles }}" --output v2_market_snapshot.json
+      - name: Upload isolated V2 raw-data snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: ourbit-v2-ohlcv-${{ github.run_id }}
+          path: v2_market_snapshot.json
+          if-no-files-found: error
+          retention-days: 7
