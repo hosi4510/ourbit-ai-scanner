@@ -139,7 +139,9 @@
           "target_basis": "TP1 جایگزین 1.5R پیش از مانع ساختاری 4h؛ TP2 جایگزین 2.5R (سطح بعدی معتبر پیدا نشد)"
         }
       },
-      "tp1_hit": false
+      "tp1_hit": false,
+      "outcome_checked_through_ms": 1798701900000,
+      "outcome_last_checked_at": "2026-12-31T07:25:49.573723+00:00"
     }
   ],
   "closed": [
