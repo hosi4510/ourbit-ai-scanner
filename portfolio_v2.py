@@ -86,7 +86,7 @@ def simulate_portfolio(
             unfilled += 1
             continue
         assert result.entry_index is not None and result.exit_index is not None
-        stop_fraction = abs(item.plan.entry - item.plan.stop) / item.plan.entry
+        actual_entry = float(result.entry_price)\n        stop_fraction = abs(actual_entry - item.plan.stop) / actual_entry
         if stop_fraction <= 0:
             raise ValueError("Stop distance must be positive")
         candidates.append((ordinal, item, result, stop_fraction))
