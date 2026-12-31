@@ -42,6 +42,10 @@ class ResearchReplayTests(unittest.TestCase):
         report = evaluate_snapshot({"schema": "test", "symbols": {}})
         self.assertEqual(report["signal_plans"]["total"], 0)
         self.assertEqual(report["portfolio_summary"]["filled_trades"], 0)
+        self.assertIn("LONG", report["side_performance"])
+        self.assertIn("SHORT", report["side_performance"])
+        self.assertIn("double_costs", report["cost_stress"])
+        self.assertEqual(report["cost_stress"]["double_costs"]["summary"]["filled_trades"], 0)
 
 
 if __name__ == "__main__":
