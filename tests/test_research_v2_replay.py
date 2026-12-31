@@ -52,3 +52,16 @@ class ResearchReplayTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReplayBootstrapReportTests(unittest.TestCase):
+    def test_evaluate_snapshot_reports_bootstrap_sensitivity(self):
+        from research_v2_replay import evaluate_snapshot
+        report = evaluate_snapshot({"schema": "test", "symbols": {}})
+        self.assertEqual(
+            report["bootstrap_sensitivity"]["method"],
+            "iid_resampling_of_accepted_trade_net_r",
+        )
+        self.assertIsNone(report["bootstrap_sensitivity"]["summary"])
+        self.assertIn("cannot establish future profitability",
+                      report["bootstrap_sensitivity"]["warning"])
