@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from backtest_v2 import TradePlan
-from portfolio_v2 import PortfolioPlan, simulate_portfolio
+from portfolio_v2 import PortfolioPlan, PortfolioSummary, simulate_portfolio
 from strategy_v2_price_action import StrategyConfig, detect_setup
 
 
@@ -115,16 +115,7 @@ def evaluate_snapshot(
     baseline = run_case(fee_rate, spread_bps, slippage_bps)
     stressed = run_case(fee_rate * 2, spread_bps * 2, slippage_bps * 2)
     trades = baseline["accepted_trades"]
-    summary = simulate_portfolio(
-        plans, series_map,
-        initial_equity_usdt=initial_equity_usdt,
-        risk_fraction=risk_fraction,
-        leverage=leverage,
-        max_margin_fraction=max_margin_fraction,
-        fee_rate=fee_rate,
-        spread_bps=spread_bps,
-        slippage_bps=slippage_bps,
-    )[1]
+    summary = PortfolioSummary(**baseline["summary"])
     long_plans = sum(p.plan.side == "LONG" for p in plans)
     short_plans = sum(p.plan.side == "SHORT" for p in plans)
     return {
