@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import time
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,14 @@ from learning_v2 import learning_summary
 
 STATE_PATH = Path(os.getenv("V2_PAPER_STATE_FILE", "paper_state_v2.json"))
 MAX_MESSAGES = max(1, int(os.getenv("V2_MAX_MESSAGES_PER_RUN", "10")))
+TIMEFRAME_MS = {"Min15": 15 * 60_000, "Min60": 60 * 60_000}
+
+
+def signal_age_ms(candle_time: int, timeframe: str, now_ms: int) -> int:
+    """Age since the closed candle became available, not since it opened."""
+    if timeframe not in TIMEFRAME_MS:
+        raise ValueError(f"Unsupported timeframe: {timeframe}")
+    return max(0, int(now_ms) - (int(candle_time) + TIMEFRAME_MS[timeframe]))
 
 
 def signal_key(symbol: str, timeframe: str, candle_time: int, side: str) -> str:
@@ -69,8 +78,11 @@ def collect_candidates(symbol_limit: int = 100, candle_count: int = 240,
     """
     from concurrent.futures import ThreadPoolExecutor, as_completed
 
+    scan_started = time.perf_counter()
     source = client or OurbitPublicClient()
+    symbols_started = time.perf_counter()
     symbols = source.symbols(limit=symbol_limit)
+    symbols_fetch_ms = round((time.perf_counter() - symbols_started) * 1000)
     diagnostics = {
         "symbols_returned": len(symbols),
         "timeframes_checked": len(symbols) * 2,
@@ -126,15 +138,22 @@ def collect_candidates(symbol_limit: int = 100, candle_count: int = 240,
             diagnostics["setup_detected"] += 1
             candidates.append((candle_time, symbol, candidate))
     candidates.sort(key=lambda item: (item[0], item[2].score), reverse=True)
+    diagnostics["symbols_fetch_ms"] = symbols_fetch_ms
+    diagnostics["candle_fetch_and_evaluate_ms"] = round((time.perf_counter() - symbols_started) * 1000) - symbols_fetch_ms
+    diagnostics["collect_candidates_total_ms"] = round((time.perf_counter() - scan_started) * 1000)
     print("V2_DIAGNOSTICS " + json.dumps(diagnostics, sort_keys=True))
     print("V2_SCAN_ERRORS " + json.dumps({"count": len(errors)}, sort_keys=True))
     return candidates, errors
 
 def run(*, dry_run: bool = False, symbol_limit: int = 100, candle_count: int = 240,
         state_path: Path = STATE_PATH, token: str | None = None, chat_id: str | None = None) -> dict[str, int]:
+    run_started = time.perf_counter()
+    run_started_at_ms = int(time.time() * 1000)
     state = load_state(state_path)
     sent = set(str(item) for item in state["sent"])
     candidates, errors = collect_candidates(symbol_limit, candle_count)
+    scan_finished_at_ms = int(time.time() * 1000)
+    print("V2_TIMING " + json.dumps({"phase": "scan_complete", "run_started_at_ms": run_started_at_ms, "scan_finished_at_ms": scan_finished_at_ms, "scan_duration_ms": round((time.perf_counter() - run_started) * 1000), "candidate_count": len(candidates), "scan_error_count": len(errors)}, sort_keys=True))
     new_count = 0
     attempted = 0
     for candle_time, symbol, candidate in candidates:
@@ -144,11 +163,16 @@ def run(*, dry_run: bool = False, symbol_limit: int = 100, candle_count: int = 2
         if attempted >= MAX_MESSAGES:
             break
         message = format_telegram_preview(candidate)
+        send_started = time.perf_counter()
+        send_started_at_ms = int(time.time() * 1000)
+        age_ms = signal_age_ms(candle_time, candidate.timeframe, send_started_at_ms)
         if dry_run:
             print(message)
         else:
             send_telegram(message, token or os.getenv("TELEGRAM_BOT_TOKEN", ""),
                           chat_id or os.getenv("TELEGRAM_CHAT_ID", ""))
+        send_duration_ms = round((time.perf_counter() - send_started) * 1000)
+        print("V2_ALERT_TIMING " + json.dumps({"symbol": symbol, "timeframe": candidate.timeframe, "side": candidate.side, "candle_open_time_ms": candle_time, "candle_close_time_ms": candle_time + TIMEFRAME_MS[candidate.timeframe], "signal_age_at_send_ms": age_ms, "send_started_at_ms": send_started_at_ms, "send_duration_ms": send_duration_ms, "dry_run": dry_run}, sort_keys=True))
         attempted += 1
         sent.add(key)
         state["sent"].append(key)
@@ -180,6 +204,7 @@ def run(*, dry_run: bool = False, symbol_limit: int = 100, candle_count: int = 2
         save_state(state, state_path)
     learning = learning_summary(state)
     print("V2_LEARNING " + json.dumps(learning, sort_keys=True))
+    print("V2_TIMING " + json.dumps({"phase": "run_complete", "total_duration_ms": round((time.perf_counter() - run_started) * 1000), "alerts_attempted": attempted, "alerts_recorded": new_count, "dry_run": dry_run}, sort_keys=True))
     return {"symbols_scanned": symbol_limit, "candidates": len(candidates),
             "new_alerts": new_count, "errors": len(errors)}
 
