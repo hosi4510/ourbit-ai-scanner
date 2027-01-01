@@ -48,6 +48,26 @@ class DataAdapterTests(unittest.TestCase):
         ])
         self.assertEqual(client.symbols(limit=10), ["BTC_USDT"])
 
+    def test_symbol_audit_explains_universe_filtering(self):
+        client = OurbitPublicClient(session=Mock())
+        client.get = Mock(side_effect=[
+            [
+                {"symbol": "BTC_USDT", "quoteCoin": "USDT", "settleCoin": "USDT", "state": 0},
+                {"symbol": "XAU_USDT", "quoteCoin": "USD", "settleCoin": "USDT", "state": 0},
+                {"symbol": "OLD_USDT", "quoteCoin": "USDT", "settleCoin": "USDT", "state": 1},
+                {"symbol": "HIDE_USDT", "quoteCoin": "USDT", "settleCoin": "USDT", "state": 0, "isHidden": True},
+            ],
+            [{"symbol": "BTC_USDT", "last": "50000", "amount": "1000"}],
+        ])
+        selected, audit = client.symbol_audit(limit=10)
+        self.assertEqual(selected, ["BTC_USDT"])
+        self.assertEqual(audit["contract_rows_received"], 4)
+        self.assertEqual(audit["eligible_contracts"], 1)
+        self.assertEqual(audit["excluded_not_usdt_margined"], 1)
+        self.assertEqual(audit["excluded_inactive"], 1)
+        self.assertEqual(audit["excluded_hidden"], 1)
+        self.assertEqual(audit["selected_symbols"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
