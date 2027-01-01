@@ -10,6 +10,7 @@ This is an additive research layer inside the existing OURBIT V2 repository. It 
 
 1. `liquidity_sweep_structure_shift`: adapter around the existing V2 sweep, reclaim, displacement, and structure-shift detector.
 2. `breakout_retest`: a separate closed-candle range breakout and retest detector.
+3. `ema_trend_pullback`: a causal EMA 20/50 trend-aligned pullback and reclaim detector, evaluated independently for LONG and SHORT.
 
 Each vote includes its strategy ID, side, bounded heuristic score, stop reference, and evidence. The registry does not combine votes, create a trade, size positions, send Telegram messages, or place orders. This prevents an unvalidated research strategy from silently changing production signal behavior.
 
