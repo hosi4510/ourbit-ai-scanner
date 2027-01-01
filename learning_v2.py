@@ -12,7 +12,7 @@ MIN_CLOSED_SAMPLES = 20
 def build_learning_profile(state: dict[str, Any]) -> dict[str, Any]:
     groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for trade in state.get("history", []):
-        if trade.get("outcome") not in ("CLOSED_SL", "CLOSED_TP2"):
+        if trade.get("outcome") not in ("CLOSED_SL", "CLOSED_TP2", "CLOSED_BE"):
             continue
         if trade.get("side") not in ("LONG", "SHORT"):
             continue
@@ -30,7 +30,7 @@ def build_learning_profile(state: dict[str, Any]) -> dict[str, Any]:
             "closed": n, "tp1": tp1, "tp2": tp2, "sl": sl,
             "tp1_rate": round(tp1 / n, 4) if n else 0.0,
             "mature": n >= MIN_CLOSED_SAMPLES,
-            "mode": "ADAPTIVE_ELIGIBLE" if n >= MIN_CLOSED_SAMPLES else "OBSERVE_ONLY",
+            "mode": "READY_FOR_REVIEW" if n >= MIN_CLOSED_SAMPLES else "OBSERVE_ONLY",
         }
     return profile
 
@@ -40,6 +40,6 @@ def learning_summary(state: dict[str, Any]) -> dict[str, Any]:
         "closed_trades": len(state.get("history", [])),
         "open_trades": sum(1 for t in state.get("active", []) if t.get("status") == "OPEN"),
         "groups": profile["groups"],
-        "automatic_adjustments_enabled": any(g["mature"] for g in profile["groups"].values()),
+        "ready_for_adaptive_review": any(g["mature"] for g in profile["groups"].values()),
         "min_samples_per_group": MIN_CLOSED_SAMPLES,
     }
