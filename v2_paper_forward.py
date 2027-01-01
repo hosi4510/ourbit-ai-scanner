@@ -116,8 +116,7 @@ def collect_candidates(symbol_limit: int = 100, candle_count: int = 240,
                     errors[f"{symbol}:{timeframe}"] = str(exc)
 
     for _, symbol, candle_time, candidate, status in results:
-        if status != "no_setup":
-            diagnostics["candles_ok"] += 1
+        diagnostics["candles_ok"] += 1
         if status == "no_setup":
             diagnostics["detector_no_setup"] += 1
         elif status == "rejected":
