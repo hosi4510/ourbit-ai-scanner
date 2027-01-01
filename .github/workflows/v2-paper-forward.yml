@@ -1,6 +1,8 @@
-name: OURBIT V2 Forward Paper Alerts
+name: OURBIT V2 Automatic Paper Signals
 
 on:
+  schedule:
+    - cron: "*/15 * * * *"
   workflow_dispatch:
     inputs:
       symbols:
@@ -14,7 +16,7 @@ on:
         default: "240"
         type: string
       send_telegram:
-        description: "Send PAPER-labelled alerts to Telegram (requires repository secrets)"
+        description: "Send PAPER-labelled alerts to Telegram"
         required: false
         default: false
         type: boolean
@@ -44,19 +46,19 @@ jobs:
       - name: Run V2 unit tests
         run: python -m unittest discover -s tests -v
       - name: Collect and evaluate fresh market data (dry run)
-        if: ${{ !inputs.send_telegram }}
+        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.send_telegram }}
         env:
           OURBIT_BASE_URL: https://futures.ourbit.com
-        run: python v2_paper_forward.py --dry-run --symbols "${{ inputs.symbols }}" --candles "${{ inputs.candles }}"
+        run: python v2_paper_forward.py --dry-run --symbols "${{ inputs.symbols || '100' }}" --candles "${{ inputs.candles || '240' }}"
       - name: Send PAPER alerts to Telegram
-        if: ${{ inputs.send_telegram }}
+        if: ${{ github.event_name == 'schedule' || inputs.send_telegram }}
         env:
           OURBIT_BASE_URL: https://futures.ourbit.com
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python v2_paper_forward.py --symbols "${{ inputs.symbols }}" --candles "${{ inputs.candles }}"
+        run: python v2_paper_forward.py --symbols "${{ inputs.symbols || '100' }}" --candles "${{ inputs.candles || '240' }}"
       - name: Persist V2 paper deduplication state
-        if: ${{ inputs.send_telegram }}
+        if: ${{ github.event_name == 'schedule' || inputs.send_telegram }}
         run: |
           git add -f paper_state_v2.json
           if ! git diff --cached --quiet; then
