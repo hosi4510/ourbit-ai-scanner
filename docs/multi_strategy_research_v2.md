@@ -23,6 +23,10 @@ Each vote includes its strategy ID, side, bounded heuristic score, stop referenc
 - No legacy performance file or historical live-signal record is used to calibrate this research layer.
 - Automated exchange trading remains disabled.
 
+## Current research status
+
+Three independent detectors are now registered. The EMA trend-pullback detector has dedicated LONG and SHORT fixtures; these unit tests validate implementation behavior only, not trading edge.
+
 ## Promotion gates
 
 A strategy must pass all of the following before it can influence published paper signals:
