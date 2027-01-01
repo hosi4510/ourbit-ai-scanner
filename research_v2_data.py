@@ -103,6 +103,7 @@ class OurbitPublicClient:
             "excluded_invalid_ticker": 0,
             "selected_symbols": 0,
             "contract_type_fields_present": 0,
+            "contract_type_values": {},
         }
         eligible = set()
         for item in contracts:
@@ -113,8 +114,12 @@ class OurbitPublicClient:
             if not symbol:
                 audit["excluded_missing_symbol"] += 1
                 continue
-            if str(item.get("contractType", item.get("type", ""))).strip():
+            contract_type = str(item.get("contractType", item.get("type", ""))).strip()
+            if contract_type:
                 audit["contract_type_fields_present"] += 1
+                audit["contract_type_values"][contract_type] = (
+                    audit["contract_type_values"].get(contract_type, 0) + 1
+                )
             if str(item.get("quoteCoin", "")).upper() != "USDT":
                 audit["excluded_not_usdt_margined"] += 1
                 continue
