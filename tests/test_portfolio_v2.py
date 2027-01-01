@@ -73,10 +73,6 @@ class PortfolioV2Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             simulate_portfolio([], {}, initial_equity_usdt=0)
 
-
-if __name__ == "__main__":
-    unittest.main()
-
     def test_risk_remains_fixed_fraction_after_losses(self):
         plans = [
             PortfolioPlan("AAA_USDT", TradePlan("LONG", "MARKET", 100, 90, 104, 0)),
@@ -91,3 +87,7 @@ if __name__ == "__main__":
         self.assertEqual(len(trades), 1)
         self.assertAlmostEqual(trades[0].risk_usdt, 1.0)
         self.assertGreaterEqual(summary.recovery_r_required, 0.0)
+
+
+if __name__ == "__main__":
+    unittest.main()
