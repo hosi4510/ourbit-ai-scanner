@@ -133,6 +133,9 @@ def run(*, dry_run: bool = False, symbol_limit: int = 100, candle_count: int = 2
             "last_checked_candle_time": candle_time,
             "tp1_hit": False,
             "tp2_hit": False,
+            "setup_score": candidate.score,
+            "sweep_distance_fraction": abs(candidate.entry - candidate.sweep_extreme) / candidate.entry,
+            "has_fvg": candidate.fvg_low is not None and candidate.fvg_high is not None,
             "status": "OPEN",
         })
         new_count += 1
