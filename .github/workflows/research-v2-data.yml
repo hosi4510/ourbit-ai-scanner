@@ -6,12 +6,12 @@ on:
       symbols:
         description: "Maximum active OURBIT USDT-M symbols"
         required: false
-        default: "30"
+        default: "100"
         type: string
       candles:
         description: "Closed candles per timeframe and symbol"
         required: false
-        default: "240"
+        default: "1000"
         type: string
 
 permissions:
@@ -20,7 +20,7 @@ permissions:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - name: Checkout research branch
         uses: actions/checkout@v4
