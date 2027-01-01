@@ -10,12 +10,13 @@ class LearningV2Tests(unittest.TestCase):
         self.assertEqual(group["mode"],"OBSERVE_ONLY")
 
     def test_current_and_legacy_tp1_events_are_supported(self):
+        legacy_key="a|Min15|123|LONG"
         state={"history":[
-            {"key":"a","side":"LONG","timeframe":"Min15","outcome":"CLOSED_SL","tp1_hit":True},
+            {"key":legacy_key,"side":"LONG","timeframe":"Min15","outcome":"CLOSED_SL","tp1_hit":True},
             {"key":"b","side":"SHORT","timeframe":"Min15","outcome":"CLOSED_SL"},
         ],"events":[
             {"key":"b","event":"TP1"},
-            "a|Min15|123|LONG|TP1",
+            legacy_key+"|TP1",
         ],"active":[]}
         groups=build_learning_profile(state)["groups"]
         self.assertEqual(groups["LONG|Min15"]["tp1"],1)
