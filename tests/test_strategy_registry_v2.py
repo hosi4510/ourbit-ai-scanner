@@ -63,7 +63,7 @@ class StrategyRegistryV2Tests(unittest.TestCase):
             close = 100.0 + i * 0.5
             candles.append({"open": close - 0.2, "high": close + 0.3,
                             "low": close - 0.4, "close": close})
-        candles[-1] = {"open": 124.8, "high": 124.9, "low": 124.4, "close": 124.0}
+        candles[-1] = {"open": 124.8, "high": 124.9, "low": 123.8, "close": 124.0}
         candles.append({"open": 125.5, "high": 126.5, "low": 124.5, "close": 126.0})
         vote = trend_pullback_vote(candles)
         self.assertIsNotNone(vote)
@@ -77,7 +77,7 @@ class StrategyRegistryV2Tests(unittest.TestCase):
             close = 160.0 - i * 0.5
             candles.append({"open": close + 0.2, "high": close + 0.4,
                             "low": close - 0.3, "close": close})
-        candles[-1] = {"open": 135.0, "high": 135.5, "low": 134.8, "close": 136.0}
+        candles[-1] = {"open": 135.0, "high": 136.2, "low": 134.8, "close": 136.0}
         candles.append({"open": 129.5, "high": 134.8, "low": 127.5, "close": 128.0})
         vote = trend_pullback_vote(candles)
         self.assertIsNotNone(vote)
