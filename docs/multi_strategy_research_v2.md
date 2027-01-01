@@ -25,7 +25,7 @@ Each vote includes its strategy ID, side, bounded heuristic score, stop referenc
 
 ## Current research status
 
-Three independent detectors are now registered. The EMA trend-pullback detector has dedicated LONG and SHORT fixtures; these unit tests validate implementation behavior only, not trading edge.
+Three independent detectors are now registered. The EMA trend-pullback detector has dedicated LONG and SHORT fixtures; these unit tests validate implementation behavior only, not trading edge. OHLC fixtures are checked for internally consistent open/high/low/close bounds.
 
 ## Promotion gates
 
