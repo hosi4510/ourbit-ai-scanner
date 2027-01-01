@@ -69,6 +69,31 @@ class AdvancedMarketAnalysisTests(unittest.TestCase):
         result = market_regime_analysis(rows, adx_value=30, atr_value=8)
         self.assertEqual(result["regime"], "high_volatility")
 
+    def test_bundle_treats_none_optional_modules_as_neutral(self):
+        import advanced_analysis as module
+        original = (
+            module.candle_pattern_analysis, module.liquidity_sweep_analysis,
+            module.fair_value_gap_analysis, module.order_block_proxy_analysis,
+            module.volume_profile_analysis, module.market_regime_analysis,
+        )
+        try:
+            module.candle_pattern_analysis = lambda *args: None
+            module.liquidity_sweep_analysis = lambda *args: None
+            module.fair_value_gap_analysis = lambda *args: None
+            module.order_block_proxy_analysis = lambda *args: None
+            module.volume_profile_analysis = lambda *args: None
+            module.market_regime_analysis = lambda *args: None
+            result = module.advanced_market_context(
+                [candle(10, 11, 9, 10) for _ in range(5)]
+            )
+            self.assertEqual(result["long_points"], 0)
+            self.assertEqual(result["short_points"], 0)
+            self.assertEqual(result["regime"]["regime"], "unknown")
+        finally:
+            (module.candle_pattern_analysis, module.liquidity_sweep_analysis,
+             module.fair_value_gap_analysis, module.order_block_proxy_analysis,
+             module.volume_profile_analysis, module.market_regime_analysis) = original
+
     def test_bundle_has_directional_points_and_all_modules(self):
         rows = [candle(100+i, 102+i, 99+i, 101.5+i, 100+i) for i in range(60)]
         result = advanced_market_context(rows, adx_value=28, atr_value=1.5)
