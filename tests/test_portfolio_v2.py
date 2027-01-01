@@ -41,6 +41,8 @@ class PortfolioV2Tests(unittest.TestCase):
         )
         self.assertEqual(len(trades), 1)
         self.assertEqual(summary.capacity_rejections, 1)
+        self.assertEqual(summary.concurrency_rejections, 1)
+        self.assertEqual(summary.margin_rejections, 0)
 
     def test_margin_budget_rejects_oversized_position(self):
         plan = PortfolioPlan("AAA_USDT", TradePlan("LONG", "MARKET", 100, 90, 104, 0))
@@ -50,6 +52,8 @@ class PortfolioV2Tests(unittest.TestCase):
             spread_bps=0, slippage_bps=0,
         )
         self.assertEqual(summary.capacity_rejections, 1)
+        self.assertEqual(summary.margin_rejections, 1)
+        self.assertEqual(summary.concurrency_rejections, 0)
         self.assertEqual(summary.filled_trades, 0)
 
     def test_unfilled_limit_is_reported_not_counted_as_loss(self):
