@@ -16,6 +16,7 @@ import requests
 from research_v2_data import OurbitPublicClient
 from signal_v2 import SignalCandidate, build_candidate, format_telegram_preview
 from strategy_v2_price_action import detect_setup
+from learning_v2 import learning_summary
 
 STATE_PATH = Path(os.getenv("V2_PAPER_STATE_FILE", "paper_state_v2.json"))
 MAX_MESSAGES = max(1, int(os.getenv("V2_MAX_MESSAGES_PER_RUN", "10")))
@@ -146,6 +147,8 @@ def run(*, dry_run: bool = False, symbol_limit: int = 100, candle_count: int = 2
         print(f"DRY_RUN candidates={len(candidates)} new={new_count} errors={len(errors)}")
     else:
         save_state(state, state_path)
+    learning = learning_summary(state)
+    print("V2_LEARNING " + json.dumps(learning, sort_keys=True))
     return {"symbols_scanned": symbol_limit, "candidates": len(candidates),
             "new_alerts": new_count, "errors": len(errors)}
 
