@@ -58,6 +58,27 @@ class StrategyV2Tests(unittest.TestCase):
         self.assertEqual(setup.sweep_index, 20)
         self.assertEqual(setup.displacement_index, len(candles) - 1)
 
+    def test_short_score_rewards_strong_bearish_displacement(self):
+        candles = base(10)
+        candles[8] = {"open": 100.0, "high": 102.0, "low": 99.0, "close": 100.0}
+        candles[9] = {"open": 100.0, "high": 100.5, "low": 97.0, "close": 97.5}
+        cfg = StrategyConfig(range_lookback=5, structure_lookback=3, max_sweep_age=2)
+        setup = detect_setup(candles, cfg)
+        self.assertIsNotNone(setup)
+        self.assertEqual(setup.side, "SHORT")
+        self.assertGreaterEqual(setup.score, 65)
+
+    def test_short_score_does_not_reject_weaker_displacement(self):
+        candles = base(10)
+        candles[8] = {"open": 100.0, "high": 102.0, "low": 99.0, "close": 100.0}
+        # Still closes below structure, but has a weak body relative to its range.
+        candles[9] = {"open": 100.0, "high": 104.0, "low": 96.0, "close": 98.8}
+        cfg = StrategyConfig(range_lookback=5, structure_lookback=3, max_sweep_age=2)
+        setup = detect_setup(candles, cfg)
+        self.assertIsNotNone(setup)
+        self.assertEqual(setup.side, "SHORT")
+        self.assertLess(setup.score, 65)
+
     def test_config_is_exposed(self):
         cfg = StrategyConfig(range_lookback=10, structure_lookback=4, max_sweep_age=2)
         self.assertEqual(cfg.range_lookback, 10)

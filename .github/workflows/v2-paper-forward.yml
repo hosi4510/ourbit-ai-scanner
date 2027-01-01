@@ -42,7 +42,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
       - name: Compile V2 paper path
-        run: python -m py_compile strategy_v2_price_action.py signal_v2.py research_v2_data.py v2_paper_forward.py
+        run: python -m py_compile strategy_v2_price_action.py signal_v2.py research_v2_data.py learning_v2.py v2_paper_forward.py v2_paper_monitor.py
       - name: Run V2 unit tests
         run: python -m unittest discover -s tests -v
       - name: Collect and evaluate fresh market data (dry run)

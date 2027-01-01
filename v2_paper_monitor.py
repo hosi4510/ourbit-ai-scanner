@@ -75,7 +75,10 @@ def monitor(*, state_path: Path = STATE_PATH, client: OurbitPublicClient | None 
                 # stop and a target were touched in the same candle.
                 hits: list[tuple[str, str]] = []
                 if sl_hit:
-                    hits.append(("SL", "حد ضرر"))
+                    if trade.get("tp1_hit", False):
+                        hits.append(("BE", "حد سر‌به‌سر پس از هدف اول"))
+                    else:
+                        hits.append(("SL", "حد ضرر"))
                 else:
                     if tp1_hit and not trade.get("tp1_hit", False):
                         hits.append(("TP1", "هدف اول"))
@@ -103,6 +106,9 @@ def monitor(*, state_path: Path = STATE_PATH, client: OurbitPublicClient | None 
                     })
                     if event == "TP1":
                         trade["tp1_hit"] = True
+                        # Protect the remaining paper position after TP1.
+                        # Fees/slippage mean this is approximate break-even, not guaranteed net zero.
+                        trade["stop"] = float(trade["entry"])
                         counts["tp1"] += 1
                     elif event == "TP2":
                         trade["tp2_hit"] = True
@@ -111,6 +117,8 @@ def monitor(*, state_path: Path = STATE_PATH, client: OurbitPublicClient | None 
                     elif event == "SL":
                         trade["status"] = "CLOSED_SL"
                         counts["sl"] += 1
+                    elif event == "BE":
+                        trade["status"] = "CLOSED_BE"
 
                 trade["last_checked_candle_time"] = candle_time
                 counts["candles_checked"] += 1
