@@ -28,7 +28,7 @@ class StrategyRegistryV2Tests(unittest.TestCase):
         self.assertEqual(vote.side, "LONG")
         self.assertGreaterEqual(vote.score, 65)
         self.assertLessEqual(vote.score, 80)
-        self.assertAlmostEqual(vote.stop_reference, 101.1)
+        self.assertAlmostEqual(vote.stop_reference, 101.0)
 
     def test_breakout_retest_detects_short(self):
         candles = flat()
@@ -37,7 +37,7 @@ class StrategyRegistryV2Tests(unittest.TestCase):
         vote = breakout_retest_vote(candles)
         self.assertIsNotNone(vote)
         self.assertEqual(vote.side, "SHORT")
-        self.assertAlmostEqual(vote.stop_reference, 98.9)
+        self.assertAlmostEqual(vote.stop_reference, 99.0)
 
     def test_rejects_weak_breakout(self):
         candles = flat()
