@@ -5,6 +5,9 @@ from research_v2_data import OurbitPublicClient, normalize_candle
 
 
 class DataAdapterTests(unittest.TestCase):
+    def test_min1_interval_is_configured(self):
+        from research_v2_data import INTERVALS
+        self.assertEqual(INTERVALS["Min1"], 60_000)
     def test_normalizes_list_candle(self):
         row = [1700000000000, "10", "12", "9", "11", "50"]
         candle = normalize_candle(row)
