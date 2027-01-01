@@ -16,7 +16,7 @@ from urllib.parse import quote
 import requests
 
 BASE_URL = os.getenv("OURBIT_BASE_URL", "https://futures.ourbit.com").rstrip("/")
-INTERVALS = {"Min15": 15 * 60_000, "Min60": 60 * 60_000}
+INTERVALS = {"Min1": 60_000, "Min15": 15 * 60_000, "Min60": 60 * 60_000}
 
 
 def _unwrap(payload: Any) -> Any:
