@@ -4,6 +4,7 @@ from strategy_registry_v2 import (
     breakout_retest_vote,
     evaluate_strategy_registry,
     liquidity_sweep_vote,
+    trend_pullback_vote,
 )
 
 
@@ -54,6 +55,42 @@ class StrategyRegistryV2Tests(unittest.TestCase):
     def test_invalid_configuration_raises(self):
         with self.assertRaises(ValueError):
             breakout_retest_vote(flat(), lookback=2)
+
+
+    def test_ema_trend_pullback_detects_long(self):
+        candles = []
+        for i in range(60):
+            close = 100.0 + i * 0.5
+            candles.append({"open": close - 0.2, "high": close + 0.3,
+                            "low": close - 0.4, "close": close})
+        candles[-1] = {"open": 124.8, "high": 124.9, "low": 124.4, "close": 124.0}
+        candles.append({"open": 125.5, "high": 126.5, "low": 124.5, "close": 126.0})
+        vote = trend_pullback_vote(candles)
+        self.assertIsNotNone(vote)
+        self.assertEqual(vote.strategy_id, "ema_trend_pullback")
+        self.assertEqual(vote.side, "LONG")
+        self.assertEqual(vote.stop_reference, 124.5)
+
+    def test_ema_trend_pullback_detects_short(self):
+        candles = []
+        for i in range(60):
+            close = 160.0 - i * 0.5
+            candles.append({"open": close + 0.2, "high": close + 0.4,
+                            "low": close - 0.3, "close": close})
+        candles[-1] = {"open": 135.0, "high": 135.5, "low": 134.8, "close": 136.0}
+        candles.append({"open": 129.5, "high": 134.8, "low": 127.5, "close": 128.0})
+        vote = trend_pullback_vote(candles)
+        self.assertIsNotNone(vote)
+        self.assertEqual(vote.strategy_id, "ema_trend_pullback")
+        self.assertEqual(vote.side, "SHORT")
+        self.assertEqual(vote.stop_reference, 134.8)
+
+    def test_ema_trend_pullback_rejects_flat_market(self):
+        self.assertIsNone(trend_pullback_vote(flat(60)))
+
+    def test_ema_trend_pullback_rejects_invalid_configuration(self):
+        with self.assertRaises(ValueError):
+            trend_pullback_vote(flat(60), fast_period=50, slow_period=20)
 
     def test_registry_keeps_strategy_votes_separate(self):
         candles = flat()
