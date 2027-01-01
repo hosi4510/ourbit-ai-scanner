@@ -224,12 +224,14 @@ def market_regime_analysis(candles, adx_value=None, atr_value=None):
 
 def advanced_market_context(candles, adx_value=None, atr_value=None):
     """Bundle OHLCV-derived context with directional evidence and explainable labels."""
-    patterns = candle_pattern_analysis(candles)
-    sweep = liquidity_sweep_analysis(candles)
-    fvg = fair_value_gap_analysis(candles)
-    ob = order_block_proxy_analysis(candles)
-    volume = volume_profile_analysis(candles)
-    regime = market_regime_analysis(candles, adx_value, atr_value)
+    # Treat malformed/insufficient optional analysis results as neutral evidence.
+    # A missing sub-analysis must never crash the whole candidate pipeline.
+    patterns = candle_pattern_analysis(candles) or {"patterns": [], "long_points": 0, "short_points": 0}
+    sweep = liquidity_sweep_analysis(candles) or {"signal": "none", "long_points": 0, "short_points": 0}
+    fvg = fair_value_gap_analysis(candles) or {"direction": "none", "long_points": 0, "short_points": 0}
+    ob = order_block_proxy_analysis(candles) or {"direction": "none", "long_points": 0, "short_points": 0}
+    volume = volume_profile_analysis(candles) or {"relative_volume": None, "obv_trend": "unknown", "cmf": None, "long_points": 0, "short_points": 0}
+    regime = market_regime_analysis(candles, adx_value, atr_value) or {"regime": "unknown", "trend": "unknown", "atr_pct": None}
     long_points = sum(x.get("long_points", 0) for x in (patterns, sweep, fvg, ob, volume))
     short_points = sum(x.get("short_points", 0) for x in (patterns, sweep, fvg, ob, volume))
     return {
