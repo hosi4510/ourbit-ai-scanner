@@ -1,4 +1,4 @@
-name: OURBIT Futures Scanner
+name: OURBIT Legacy Scanner (CI only)
 
 on:
   push:
@@ -15,79 +15,24 @@ on:
       - "tests/**"
       - ".github/workflows/scan.yml"
   workflow_dispatch:
-    inputs:
-      telegram_test:
-        description: 'Send one Telegram connection test only'
-        required: false
-        type: boolean
-        default: false
-      sample_signal_test:
-        description: 'Send one clearly labeled fake signal example only'
-        required: false
-        type: boolean
-        default: false
-  schedule:
-    - cron: "2/5 * * * *"
 
 permissions:
-  contents: write
-
-concurrency:
-  group: ourbit-scanner
-  cancel-in-progress: false
+  contents: read
 
 jobs:
-  scan:
+  validate:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
       - name: Install dependencies
         run: pip install -r requirements.txt
-
-      - name: Validate scanner syntax
+      - name: Validate legacy scanner syntax
         run: python -m py_compile scanner.py
-
-      - name: Run scanner unit tests
+      - name: Run repository unit tests
         run: python -m unittest discover -s tests -v
-
-      - name: Run scanner (safe mode unless ENABLE_SIGNALS=true)
-        if: github.event_name != 'pull_request'
-        env:
-          OURBIT_BASE_URL: https://futures.ourbit.com
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          ENABLE_SIGNALS: "true"
-          TELEGRAM_TEST_ONLY: ${{ inputs.telegram_test }}
-          SAMPLE_SIGNAL_TEST: ${{ inputs.sample_signal_test }}
-          MAX_SYMBOLS_PER_RUN: "1000"
-          MIN_RELATIVE_VOLUME: "0.55"
-          NO_SIGNAL_HEARTBEAT_HOURS: "24"
-          MAX_ENTRY_DRIFT_ATR: "0.75"
-          ACCOUNT_EQUITY_USDT: "100"
-          RISK_PERCENT: "1.0"
-          MIN_LEVERAGE: "10"
-          MAX_MARGIN_FRACTION: "0.20"
-          EST_ROUND_TRIP_COST: "0.0015"
-          EST_MAINTENANCE_MARGIN: "0.005"
-          LIQUIDATION_BUFFER_MULTIPLIER: "1.5"
-          # Both LONG and SHORT alerts are enabled; directional validation remains in scanner.py.
-        run: python scanner.py
-
-      - name: Save scanner and shadow-paper state
-        if: github.event_name != 'pull_request'
-        run: |
-          git add -f state.json performance.json
-          if ! git diff --cached --quiet; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -m "Update scanner state and signal outcomes"
-            git push
-          fi
