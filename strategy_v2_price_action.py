@@ -100,6 +100,23 @@ def detect_setup(candles: Sequence[Mapping[str, float]], config: StrategyConfig 
                 body = abs(float(candle["close"]) - float(candle["open"]))
                 if float(candle["close"]) < float(candle["open"]) and body >= body_threshold and float(candle["close"]) < structure:
                     lo, hi = _fvg(candles, j, "SHORT")
-                    score = 60 + (15 if lo is not None else 0) + (10 if j == last else 0)
+                    # Short setups receive a dedicated quality score. A bearish
+                    # structure break remains the trigger, while close location,
+                    # body dominance, upper-wick rejection and bearish FVG add
+                    # evidence without stacking hard filters that silence scans.
+                    candle_high = float(candle["high"])
+                    candle_low = float(candle["low"])
+                    candle_open = float(candle["open"])
+                    candle_close = float(candle["close"])
+                    candle_range = max(candle_high - candle_low, 1e-12)
+                    close_position = (candle_close - candle_low) / candle_range
+                    body_ratio = body / candle_range
+                    upper_wick = candle_high - max(candle_open, candle_close)
+                    score = 45
+                    score += 10 if close_position <= 0.25 else 0
+                    score += 10 if body_ratio >= 0.55 else 0
+                    score += 10 if upper_wick >= body * 0.5 else 0
+                    score += 10 if lo is not None else 0
+                    score += 5 if j == last else 0
                     return Setup("SHORT", sweep_i, prior_high, float(sweep["high"]), structure, j, lo, hi, min(score, 85))
     return None
