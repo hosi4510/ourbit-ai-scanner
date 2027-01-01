@@ -2289,6 +2289,10 @@ def analyze(symbol, performance=None):
     dow_15m_opposed = dow_15m.startswith(opposing_trend)
     dow_1h_opposed = dow_1h.startswith(opposing_trend)
 
+    # Price-action-led setups bypass the higher-timeframe gate; initialize its
+    # score ceiling explicitly so the later scoring path is defined for both routes.
+    htf_score_cap = 100
+    htf_gate_reason = ""
     if not price_action_setup:
         btc_gate_allowed, btc_gate_reason = btc_countertrend_gate(
             side, btc_bias, structure, long_reclaim, short_reclaim,
