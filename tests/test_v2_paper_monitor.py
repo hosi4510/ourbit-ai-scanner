@@ -64,7 +64,7 @@ class V2PaperMonitorTests(unittest.TestCase):
                 result=monitor(state_path=path,client=FakeClient(candles),token="x",chat_id="y")
             self.assertEqual(result["candles_checked"],3)
             self.assertEqual(result["tp1"],1); self.assertEqual(result["tp2"],1)
-            self.assertEqual([c.args[0].split("برخورد به ")[1].split("\\n")[0] for c in send.call_args_list],
+            self.assertEqual([c.args[0].split("برخورد به ")[1].split("تایم")[0].replace("\\n", "") for c in send.call_args_list],
                              ["هدف اول","هدف دوم"])
             saved=json.loads(path.read_text())
             self.assertEqual(saved["history"][0]["outcome_candle_time"],400)
