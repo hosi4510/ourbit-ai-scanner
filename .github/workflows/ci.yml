@@ -29,7 +29,7 @@ jobs:
   fresh-market-snapshot:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - name: Checkout research branch
         uses: actions/checkout@v4
@@ -40,11 +40,9 @@ jobs:
       - name: Install public data dependency
         run: pip install -r requirements.txt
       - name: Collect an expanded fresh OURBIT V2 snapshot
-        continue-on-error: true
-        run: python research_v2_data.py --symbols 30 --candles 240 --output v2_market_snapshot.json
+        run: python research_v2_data.py --symbols 100 --candles 1000 --output v2_market_snapshot.json
       - name: Replay strategy on fresh snapshot
-        if: hashFiles('v2_market_snapshot.json') != ''
-        continue-on-error: true
+        if: success() && hashFiles('v2_market_snapshot.json') != ''
         run: python research_v2_replay.py --input v2_market_snapshot.json --output v2_replay_report.json
       - name: Upload fresh snapshot and replay report
         if: always() && hashFiles('v2_market_snapshot.json') != ''

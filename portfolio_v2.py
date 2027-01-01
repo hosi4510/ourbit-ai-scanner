@@ -35,6 +35,8 @@ class PortfolioSummary:
     filled_trades: int
     unfilled_orders: int
     capacity_rejections: int
+    margin_rejections: int
+    concurrency_rejections: int
     wins: int
     losses: int
     win_rate: float
@@ -112,6 +114,8 @@ def simulate_portfolio(
     active: list[tuple[PortfolioTrade, int]] = []
     accepted: list[PortfolioTrade] = []
     capacity_rejections = 0
+    margin_rejections = 0
+    concurrency_rejections = 0
     peak_margin = 0.0
     realized: dict[int, list[PortfolioTrade]] = {}
 
@@ -140,8 +144,13 @@ def simulate_portfolio(
             max_concurrent_positions is not None
             and len(active) >= max_concurrent_positions
         )
-        if concurrency_full or margin_used + margin > margin_limit:
+        if concurrency_full:
             capacity_rejections += 1
+            concurrency_rejections += 1
+            continue
+        if margin_used + margin > margin_limit:
+            capacity_rejections += 1
+            margin_rejections += 1
             continue
 
         actual_entry = float(result.entry_price)
@@ -169,6 +178,8 @@ def simulate_portfolio(
         filled_trades=len(accepted),
         unfilled_orders=unfilled,
         capacity_rejections=capacity_rejections,
+        margin_rejections=margin_rejections,
+        concurrency_rejections=concurrency_rejections,
         wins=wins,
         losses=losses,
         win_rate=wins / len(accepted) if accepted else 0.0,

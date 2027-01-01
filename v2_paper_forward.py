@@ -75,7 +75,7 @@ def collect_candidates(symbol_limit: int = 100, candle_count: int = 240,
     symbols = client.symbols(limit=symbol_limit)
     diagnostics["symbols_returned"] = len(symbols)
     for symbol in symbols:
-        for timeframe in ("Min15", "Min60"):
+        for timeframe in ("Min1", "Min15", "Min60"):
             diagnostics["timeframes_checked"] += 1
             try:
                 candles = client.candles(symbol, timeframe, count=candle_count)

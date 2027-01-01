@@ -41,6 +41,8 @@ class PortfolioV2Tests(unittest.TestCase):
         )
         self.assertEqual(len(trades), 1)
         self.assertEqual(summary.capacity_rejections, 1)
+        self.assertEqual(summary.concurrency_rejections, 1)
+        self.assertEqual(summary.margin_rejections, 0)
 
     def test_margin_budget_rejects_oversized_position(self):
         plan = PortfolioPlan("AAA_USDT", TradePlan("LONG", "MARKET", 100, 90, 104, 0))
@@ -50,6 +52,8 @@ class PortfolioV2Tests(unittest.TestCase):
             spread_bps=0, slippage_bps=0,
         )
         self.assertEqual(summary.capacity_rejections, 1)
+        self.assertEqual(summary.margin_rejections, 1)
+        self.assertEqual(summary.concurrency_rejections, 0)
         self.assertEqual(summary.filled_trades, 0)
 
     def test_unfilled_limit_is_reported_not_counted_as_loss(self):
@@ -69,10 +73,6 @@ class PortfolioV2Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             simulate_portfolio([], {}, initial_equity_usdt=0)
 
-
-if __name__ == "__main__":
-    unittest.main()
-
     def test_risk_remains_fixed_fraction_after_losses(self):
         plans = [
             PortfolioPlan("AAA_USDT", TradePlan("LONG", "MARKET", 100, 90, 104, 0)),
@@ -87,3 +87,7 @@ if __name__ == "__main__":
         self.assertEqual(len(trades), 1)
         self.assertAlmostEqual(trades[0].risk_usdt, 1.0)
         self.assertGreaterEqual(summary.recovery_r_required, 0.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -51,7 +51,7 @@ def build_candidate(
     because the displacement candle is no longer the newest candle. The latest
     close must still hold beyond the displacement structure level.
     """
-    if not symbol.endswith("_USDT") or timeframe not in ("Min15", "Min60"):
+    if not symbol.endswith("_USDT") or timeframe not in ("Min1", "Min15", "Min60"):
         return None
     if target_1_r <= 0 or target_2_r <= target_1_r or stop_buffer_fraction < 0:
         raise ValueError("Invalid target or stop-buffer configuration")
@@ -118,7 +118,7 @@ def format_telegram_preview(candidate: SignalCandidate) -> str:
     return "\\n".join((
         "OURBIT V2 | " + candidate.symbol + " | #" + side,
         "وضعیت: آزمایشی، فقط هشدار کاغذی",
-        "تایم‌فریم: " + candidate.timeframe,
+        "تایم‌فریم: " + {"Min1": "M01", "Min15": "M15", "Min60": "H1"}.get(candidate.timeframe, candidate.timeframe),
         "ورود مرجع: " + format(candidate.entry, ".10g"),
         "حد ضرر: " + format(candidate.stop, ".10g"),
         "هدف ۱: " + format(candidate.target_1, ".10g") + " | R:R ناخالص " + format(candidate.gross_rr_1, ".2f"),

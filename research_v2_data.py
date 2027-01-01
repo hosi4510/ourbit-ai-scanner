@@ -16,7 +16,7 @@ from urllib.parse import quote
 import requests
 
 BASE_URL = os.getenv("OURBIT_BASE_URL", "https://futures.ourbit.com").rstrip("/")
-INTERVALS = {"Min15": 15 * 60_000, "Min60": 60 * 60_000}
+INTERVALS = {"Min1": 60_000, "Min15": 15 * 60_000, "Min60": 60 * 60_000}
 
 
 def _unwrap(payload: Any) -> Any:
@@ -85,34 +85,85 @@ class OurbitPublicClient:
             raise RuntimeError(f"OURBIT API error: {payload.get('code')}")
         return payload
 
-    def symbols(self, limit: int = 100) -> list[str]:
+    def symbol_audit(self, limit: int = 100) -> tuple[list[str], dict[str, Any]]:
         contracts = _rows(self.get("/api/v1/contract/detail"))
         tickers = _rows(self.get("/api/v1/contract/ticker"))
+        audit: dict[str, Any] = {
+            "contract_rows_received": len(contracts),
+            "non_object_contract_rows": 0,
+            "excluded_missing_symbol": 0,
+            "excluded_not_usdt_margined": 0,
+            "excluded_not_usdt_settled": 0,
+            "excluded_non_usdt_symbol_suffix": 0,
+            "excluded_inactive": 0,
+            "excluded_hidden": 0,
+            "eligible_contracts": 0,
+            "eligible_contracts_without_ticker": 0,
+            "ticker_rows_received": len(tickers),
+            "excluded_invalid_ticker": 0,
+            "selected_symbols": 0,
+            "contract_type_fields_present": 0,
+            "contract_type_values": {},
+        }
         eligible = set()
         for item in contracts:
             if not isinstance(item, dict):
+                audit["non_object_contract_rows"] += 1
                 continue
             symbol = str(item.get("symbol", "")).upper()
-            quote_coin = str(item.get("quoteCoin", "")).upper()
-            settle_coin = str(item.get("settleCoin", "")).upper()
-            if symbol and quote_coin == "USDT" and settle_coin == "USDT" and str(item.get("state", "0")) == "0" and not item.get("isHidden", False):
-                eligible.add(symbol)
+            if not symbol:
+                audit["excluded_missing_symbol"] += 1
+                continue
+            contract_type = str(item.get("contractType", item.get("type", ""))).strip()
+            if contract_type:
+                audit["contract_type_fields_present"] += 1
+                audit["contract_type_values"][contract_type] = (
+                    audit["contract_type_values"].get(contract_type, 0) + 1
+                )
+            if str(item.get("quoteCoin", "")).upper() != "USDT":
+                audit["excluded_not_usdt_margined"] += 1
+                continue
+            if str(item.get("settleCoin", "")).upper() != "USDT":
+                audit["excluded_not_usdt_settled"] += 1
+                continue
+            if not symbol.endswith("_USDT"):
+                audit["excluded_non_usdt_symbol_suffix"] += 1
+                continue
+            if str(item.get("state", "0")) != "0":
+                audit["excluded_inactive"] += 1
+                continue
+            if item.get("isHidden", False):
+                audit["excluded_hidden"] += 1
+                continue
+            eligible.add(symbol)
+        audit["eligible_contracts"] = len(eligible)
         ranked = []
+        ticker_symbols = set()
         for item in tickers:
             if not isinstance(item, dict):
                 continue
             symbol = str(item.get("symbol", "")).upper()
             if symbol not in eligible:
                 continue
+            ticker_symbols.add(symbol)
             try:
                 price = _number(item.get("last", item.get("lastPrice", 0)))
                 volume = _number(item.get("amount", item.get("turnover", item.get("quoteVolume", 0))) or 0)
             except (TypeError, ValueError):
+                audit["excluded_invalid_ticker"] += 1
                 continue
             if price > 0:
                 ranked.append((symbol, volume))
+            else:
+                audit["excluded_invalid_ticker"] += 1
+        audit["eligible_contracts_without_ticker"] = len(eligible - ticker_symbols)
         ranked.sort(key=lambda x: x[1], reverse=True)
-        return [s for s, _ in ranked[:max(1, limit)]]
+        selected = [s for s, _ in ranked[:max(1, limit)]]
+        audit["selected_symbols"] = len(selected)
+        return selected, audit
+
+    def symbols(self, limit: int = 100) -> list[str]:
+        return self.symbol_audit(limit)[0]
 
     def candles(self, symbol: str, interval: str, count: int = 240,
                 now_ms: int | None = None) -> list[dict[str, float | int]]:
@@ -161,8 +212,11 @@ def collect_snapshot(output: str = "v2_market_snapshot.json", limit: int = 30,
         "source": "public OURBIT futures API",
         "symbols": {},
         "errors": {},
+        "universe_audit": {},
     }
-    for symbol in client.symbols(limit=limit):
+    selected_symbols, audit = client.symbol_audit(limit=limit)
+    snapshot["universe_audit"] = audit
+    for symbol in selected_symbols:
         snapshot["symbols"][symbol] = {}
         for interval in INTERVALS:
             try:

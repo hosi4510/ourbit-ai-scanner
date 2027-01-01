@@ -21,8 +21,9 @@ def bullish_setup_candles():
 
 class SignalV2Tests(unittest.TestCase):
     def test_builds_long_candidate_from_latest_confirmed_setup(self):
-        candidate = build_candidate("BTC_USDT", "Min15", bullish_setup_candles())
+        candidate = build_candidate("BTC_USDT", "Min1", bullish_setup_candles())
         self.assertIsNotNone(candidate)
+        self.assertEqual(candidate.timeframe, "Min1")
         self.assertEqual(candidate.side, "LONG")
         self.assertGreater(candidate.entry, candidate.stop)
         self.assertGreater(candidate.target_2, candidate.target_1)
@@ -62,6 +63,9 @@ class SignalV2Tests(unittest.TestCase):
         self.assertIsNotNone(candidate)
         preview = format_telegram_preview(candidate)
         self.assertIn("فقط هشدار کاغذی", preview)
+        self.assertIn("تایم‌فریم: M01", format_telegram_preview(
+            build_candidate("BTC_USDT", "Min1", bullish_setup_candles())
+        ))
         self.assertIn("معامله خودکار: غیرفعال", preview)
 
     def test_serialization_is_json_friendly(self):

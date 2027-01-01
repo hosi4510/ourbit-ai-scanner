@@ -36,7 +36,7 @@ def build_plans(
     for symbol, intervals in symbols.items():
         if not isinstance(intervals, dict):
             continue
-        for interval in ("Min15", "Min60"):
+        for interval in ("Min1", "Min15", "Min60"):
             candles = intervals.get(interval)
             if not isinstance(candles, list):
                 continue
@@ -114,7 +114,7 @@ def evaluate_snapshot(
             timeframe: summarize([
                 trade for trade in case_trades if trade.symbol.endswith(f":{timeframe}")
             ])
-            for timeframe in ("Min15", "Min60")
+            for timeframe in ("Min1", "Min15", "Min60")
         }
         return {
             "summary": asdict(case_summary),
