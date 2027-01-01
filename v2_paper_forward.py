@@ -62,42 +62,74 @@ def send_telegram(text: str, token: str, chat_id: str, session: requests.Session
 
 def collect_candidates(symbol_limit: int = 100, candle_count: int = 240,
                        client: OurbitPublicClient | None = None) -> tuple[list[tuple[int, str, SignalCandidate]], dict[str, str]]:
-    client = client or OurbitPublicClient()
-    candidates: list[tuple[int, str, SignalCandidate]] = []
-    errors: dict[str, str] = {}
+    """Fetch symbol/timeframe candles concurrently to reduce alert latency.
+
+    Injected clients (used by tests) stay sequential. Production workers each
+    own a requests session to avoid sharing a Session across threads.
+    """
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    source = client or OurbitPublicClient()
+    symbols = source.symbols(limit=symbol_limit)
     diagnostics = {
-        "symbols_returned": 0,
-        "timeframes_checked": 0,
+        "symbols_returned": len(symbols),
+        "timeframes_checked": len(symbols) * 2,
         "candles_ok": 0,
         "detector_no_setup": 0,
         "setup_detected": 0,
         "candidate_rejected_after_setup": 0,
+        "fetch_workers": 1 if client is not None else 8,
     }
-    symbols = client.symbols(limit=symbol_limit)
-    diagnostics["symbols_returned"] = len(symbols)
-    for symbol in symbols:
-        for timeframe in ("Min15", "Min60"):
-            diagnostics["timeframes_checked"] += 1
+    candidates: list[tuple[int, str, SignalCandidate]] = []
+    errors: dict[str, str] = {}
+
+    def evaluate(symbol: str, timeframe: str, worker: OurbitPublicClient):
+        candles = worker.candles(symbol, timeframe, count=candle_count)
+        setup = detect_setup(candles)
+        if setup is None:
+            return symbol, timeframe, int(candles[-1]["time"]), None, "no_setup"
+        candidate = build_candidate(symbol, timeframe, candles)
+        if candidate is None:
+            return symbol, timeframe, int(candles[-1]["time"]), None, "rejected"
+        return symbol, timeframe, int(candles[-1]["time"]), candidate, "candidate"
+
+    tasks = [(symbol, timeframe) for symbol in symbols for timeframe in ("Min15", "Min60")]
+    if client is not None:
+        results = []
+        for symbol, timeframe in tasks:
             try:
-                candles = client.candles(symbol, timeframe, count=candle_count)
-                diagnostics["candles_ok"] += 1
-                setup = detect_setup(candles)
-                if setup is None:
-                    diagnostics["detector_no_setup"] += 1
-                    continue
-                diagnostics["setup_detected"] += 1
-                candidate = build_candidate(symbol, timeframe, candles)
-                if candidate is None:
-                    diagnostics["candidate_rejected_after_setup"] += 1
-                    continue
-                candidates.append((int(candles[-1]["time"]), symbol, candidate))
+                results.append(evaluate(symbol, timeframe, client))
             except Exception as exc:
                 errors[f"{symbol}:{timeframe}"] = str(exc)
-    candidates.sort(key=lambda item: (item[0], item[2].score), reverse=True)
-    # Aggregate counts only. Never print account data, credentials, or candle payloads.
-    print("V2_DIAGNOSTICS " + json.dumps(diagnostics, sort_keys=True))
-    return candidates, errors
+    else:
+        results = []
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            futures = {
+                pool.submit(evaluate, symbol, timeframe, OurbitPublicClient()): (symbol, timeframe)
+                for symbol, timeframe in tasks
+            }
+            for future in as_completed(futures):
+                symbol, timeframe = futures[future]
+                try:
+                    results.append(future.result())
+                except Exception as exc:
+                    errors[f"{symbol}:{timeframe}"] = str(exc)
 
+    for _, symbol, candle_time, candidate, status in results:
+        if status != "no_setup":
+            diagnostics["candles_ok"] += 1
+        if status == "no_setup":
+            diagnostics["detector_no_setup"] += 1
+        elif status == "rejected":
+            diagnostics["setup_detected"] += 1
+            diagnostics["candidate_rejected_after_setup"] += 1
+        else:
+            diagnostics["setup_detected"] += 1
+            candidates.append((candle_time, symbol, candidate))
+    candidates.sort(key=lambda item: (item[0], item[2].score), reverse=True)
+    print("V2_DIAGNOSTICS " + json.dumps(diagnostics, sort_keys=True))
+    print("V2_SCAN_ERRORS " + json.dumps({"count": len(errors)}, sort_keys=True))
+    return candidates, errors
 
 def run(*, dry_run: bool = False, symbol_limit: int = 100, candle_count: int = 240,
         state_path: Path = STATE_PATH, token: str | None = None, chat_id: str | None = None) -> dict[str, int]:
