@@ -39,6 +39,39 @@ def _archive_closed(state: dict[str, Any], trade: dict[str, Any], reason: str,
     history.append(archived)
 
 
+def _reconcile_sent_keys(state: dict[str, Any]) -> int:
+    """Preserve sent keys whose trade records are missing, without guessing outcomes."""
+    known = {
+        str(item.get("key", ""))
+        for bucket in ("active", "history", "unresolved")
+        for item in state.get(bucket, [])
+    }
+    recovered = 0
+    unresolved = state.setdefault("unresolved", [])
+    for raw_key in state.get("sent", []):
+        key = str(raw_key)
+        if key in known:
+            continue
+        parts = key.split("|")
+        record: dict[str, Any] = {
+            "key": key,
+            "status": "UNRESOLVED_MISSING_RECORD",
+            "outcome": "UNRESOLVED_MISSING_RECORD",
+            "recovery_source": "sent_key_reconciliation",
+        }
+        if len(parts) == 4:
+            record.update({
+                "symbol": parts[0],
+                "timeframe": parts[1],
+                "entry_candle_time": int(parts[2]) if parts[2].isdigit() else 0,
+                "side": parts[3],
+            })
+        unresolved.append(record)
+        known.add(key)
+        recovered += 1
+    return recovered
+
+
 def _recover_non_open_active(state: dict[str, Any]) -> int:
     """Move terminal/stale active records out of the active queue without loss."""
     kept: list[dict[str, Any]] = []
@@ -75,6 +108,7 @@ def monitor(*, state_path: Path = STATE_PATH, client: OurbitPublicClient | None 
     kept: list[dict[str, Any]] = []
     counts = {"active_checked": 0, "candles_checked": 0, "tp1": 0, "tp2": 0, "sl": 0, "errors": 0}
 
+    _reconcile_sent_keys(state)
     _recover_non_open_active(state)
     for trade in state["active"]:
         try:
