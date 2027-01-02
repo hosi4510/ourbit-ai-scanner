@@ -24,7 +24,8 @@ def audit_state(state: dict[str, Any], *, partial_fraction: float = 0.5,
     active = state.get("active", [])
     history = state.get("history", [])
     events = state.get("events", [])
-    records = [*active, *history]
+    unresolved = state.get("unresolved", [])
+    records = [*active, *history, *unresolved]
 
     sent_set = set(sent)
     record_keys = [str(t.get("key", "")) for t in records]
@@ -68,6 +69,7 @@ def audit_state(state: dict[str, Any], *, partial_fraction: float = 0.5,
         "tracked_record_count": len(records),
         "active_count": len(active),
         "history_count": len(history),
+        "unresolved_count": len(unresolved),
         "duplicate_sent_keys": duplicate_sent_keys,
         "duplicate_record_keys": duplicate_record_keys,
         "sent_without_record": missing_records,
