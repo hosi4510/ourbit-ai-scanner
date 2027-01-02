@@ -51,7 +51,22 @@ def monitor(*, state_path: Path = STATE_PATH, client: OurbitPublicClient | None 
     counts = {"active_checked": 0, "candles_checked": 0, "tp1": 0, "tp2": 0, "sl": 0, "errors": 0}
 
     for trade in state["active"]:
+        # Never silently discard a non-OPEN item. Older versions could leave a
+        # terminal record in active after an interrupted state transition; move
+        # it to history so sent-key reconciliation remains possible.
         if trade.get("status") != "OPEN":
+            terminal_status = str(trade.get("status", "UNKNOWN"))
+            if terminal_status.startswith("CLOSED_"):
+                _archive_closed(
+                    state, trade, terminal_status,
+                    int(trade.get("outcome_candle_time", trade.get("last_checked_candle_time", trade.get("entry_candle_time", 0)))),
+                    float(trade.get("outcome_close", trade.get("entry", 0.0))),
+                )
+            else:
+                unresolved = dict(trade)
+                unresolved["status"] = "UNRESOLVED_" + terminal_status
+                unresolved["outcome"] = "UNRESOLVED_" + terminal_status
+                state.setdefault("unresolved", []).append(unresolved)
             continue
         try:
             interval = TIMEFRAME_TO_API[trade["timeframe"]]
