@@ -39,6 +39,31 @@ def _archive_closed(state: dict[str, Any], trade: dict[str, Any], reason: str,
     history.append(archived)
 
 
+def _recover_non_open_active(state: dict[str, Any]) -> int:
+    """Move terminal/stale active records out of the active queue without loss."""
+    kept: list[dict[str, Any]] = []
+    recovered = 0
+    for trade in state.get("active", []):
+        status = str(trade.get("status", "UNKNOWN"))
+        if status == "OPEN":
+            kept.append(trade)
+            continue
+        recovered += 1
+        if status.startswith("CLOSED_"):
+            _archive_closed(
+                state, trade, status,
+                int(trade.get("outcome_candle_time", trade.get("last_checked_candle_time", trade.get("entry_candle_time", 0)))),
+                float(trade.get("outcome_close", trade.get("entry", 0.0))),
+            )
+        else:
+            unresolved = dict(trade)
+            unresolved["status"] = "UNRESOLVED_" + status
+            unresolved["outcome"] = "UNRESOLVED_" + status
+            state.setdefault("unresolved", []).append(unresolved)
+    state["active"] = kept
+    return recovered
+
+
 def monitor(*, state_path: Path = STATE_PATH, client: OurbitPublicClient | None = None,
             token: str | None = None, chat_id: str | None = None,
             dry_run: bool = False) -> dict[str, int]:
@@ -50,24 +75,8 @@ def monitor(*, state_path: Path = STATE_PATH, client: OurbitPublicClient | None 
     kept: list[dict[str, Any]] = []
     counts = {"active_checked": 0, "candles_checked": 0, "tp1": 0, "tp2": 0, "sl": 0, "errors": 0}
 
+    _recover_non_open_active(state)
     for trade in state["active"]:
-        # Never silently discard a non-OPEN item. Older versions could leave a
-        # terminal record in active after an interrupted state transition; move
-        # it to history so sent-key reconciliation remains possible.
-        if trade.get("status") != "OPEN":
-            terminal_status = str(trade.get("status", "UNKNOWN"))
-            if terminal_status.startswith("CLOSED_"):
-                _archive_closed(
-                    state, trade, terminal_status,
-                    int(trade.get("outcome_candle_time", trade.get("last_checked_candle_time", trade.get("entry_candle_time", 0)))),
-                    float(trade.get("outcome_close", trade.get("entry", 0.0))),
-                )
-            else:
-                unresolved = dict(trade)
-                unresolved["status"] = "UNRESOLVED_" + terminal_status
-                unresolved["outcome"] = "UNRESOLVED_" + terminal_status
-                state.setdefault("unresolved", []).append(unresolved)
-            continue
         try:
             interval = TIMEFRAME_TO_API[trade["timeframe"]]
             candles = client.candles(trade["symbol"], interval, count=500)
