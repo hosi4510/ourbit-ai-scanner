@@ -4,11 +4,12 @@ from v2_paper_monitor import _recover_non_open_active, _reconcile_sent_keys
 
 
 class MonitorRecoveryTests(unittest.TestCase):
-    def test_terminal_active_record_is_archived(self):
+    def test_terminal_active_record_is_archived_when_exit_evidence_exists(self):
         state = {
             "active": [{
                 "key": "x", "status": "CLOSED_SL", "entry": 10,
                 "entry_candle_time": 100, "last_checked_candle_time": 200,
+                "outcome_candle_time": 200, "outcome_close": 9.5,
             }],
             "history": [],
         }
@@ -18,6 +19,25 @@ class MonitorRecoveryTests(unittest.TestCase):
         self.assertEqual(len(state["history"]), 1)
         self.assertEqual(state["history"][0]["key"], "x")
         self.assertEqual(state["history"][0]["outcome"], "CLOSED_SL")
+        self.assertEqual(state["history"][0]["outcome_close"], 9.5)
+
+    def test_closed_record_without_exit_evidence_is_unresolved(self):
+        state = {
+            "active": [{
+                "key": "missing-exit", "status": "CLOSED_SL", "entry": 10,
+                "entry_candle_time": 100, "last_checked_candle_time": 200,
+            }],
+            "history": [],
+        }
+        _recover_non_open_active(state)
+        self.assertEqual(state["active"], [])
+        self.assertEqual(state["history"], [])
+        self.assertEqual(state["unresolved"][0]["key"], "missing-exit")
+        self.assertEqual(
+            state["unresolved"][0]["status"],
+            "UNRESOLVED_CLOSED_MISSING_EXIT_EVIDENCE",
+        )
+        self.assertNotIn("outcome_close", state["unresolved"][0])
 
     def test_unknown_terminal_record_is_preserved_as_unresolved(self):
         state = {
