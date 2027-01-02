@@ -73,7 +73,7 @@ def _reconcile_sent_keys(state: dict[str, Any]) -> int:
 
 
 def _recover_non_open_active(state: dict[str, Any]) -> int:
-    """Move terminal/stale active records out of the active queue without loss."""
+    """Archive terminal records only when their exit evidence is present."""
     kept: list[dict[str, Any]] = []
     recovered = 0
     for trade in state.get("active", []):
@@ -83,11 +83,18 @@ def _recover_non_open_active(state: dict[str, Any]) -> int:
             continue
         recovered += 1
         if status.startswith("CLOSED_"):
-            _archive_closed(
-                state, trade, status,
-                int(trade.get("outcome_candle_time", trade.get("last_checked_candle_time", trade.get("entry_candle_time", 0)))),
-                float(trade.get("outcome_close", trade.get("entry", 0.0))),
-            )
+            # Never substitute entry price for a missing exit price. Preserve the
+            # original record as unresolved until its actual exit evidence exists.
+            close_price = trade.get("outcome_close")
+            candle_time = trade.get("outcome_candle_time")
+            if close_price is None or candle_time is None:
+                unresolved = dict(trade)
+                unresolved["status"] = "UNRESOLVED_CLOSED_MISSING_EXIT_EVIDENCE"
+                unresolved["outcome"] = "UNRESOLVED_CLOSED_MISSING_EXIT_EVIDENCE"
+                unresolved["original_terminal_status"] = status
+                state.setdefault("unresolved", []).append(unresolved)
+            else:
+                _archive_closed(state, trade, status, int(candle_time), float(close_price))
         else:
             unresolved = dict(trade)
             unresolved["status"] = "UNRESOLVED_" + status
