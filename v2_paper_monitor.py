@@ -39,6 +39,71 @@ def _archive_closed(state: dict[str, Any], trade: dict[str, Any], reason: str,
     history.append(archived)
 
 
+def _reconcile_sent_keys(state: dict[str, Any]) -> int:
+    """Preserve sent keys whose trade records are missing, without guessing outcomes."""
+    known = {
+        str(item.get("key", ""))
+        for bucket in ("active", "history", "unresolved")
+        for item in state.get(bucket, [])
+    }
+    recovered = 0
+    unresolved = state.setdefault("unresolved", [])
+    for raw_key in state.get("sent", []):
+        key = str(raw_key)
+        if key in known:
+            continue
+        parts = key.split("|")
+        record: dict[str, Any] = {
+            "key": key,
+            "status": "UNRESOLVED_MISSING_RECORD",
+            "outcome": "UNRESOLVED_MISSING_RECORD",
+            "recovery_source": "sent_key_reconciliation",
+        }
+        if len(parts) == 4:
+            record.update({
+                "symbol": parts[0],
+                "timeframe": parts[1],
+                "entry_candle_time": int(parts[2]) if parts[2].isdigit() else 0,
+                "side": parts[3],
+            })
+        unresolved.append(record)
+        known.add(key)
+        recovered += 1
+    return recovered
+
+
+def _recover_non_open_active(state: dict[str, Any]) -> int:
+    """Archive terminal records only when their exit evidence is present."""
+    kept: list[dict[str, Any]] = []
+    recovered = 0
+    for trade in state.get("active", []):
+        status = str(trade.get("status", "UNKNOWN"))
+        if status == "OPEN":
+            kept.append(trade)
+            continue
+        recovered += 1
+        if status.startswith("CLOSED_"):
+            # Never substitute entry price for a missing exit price. Preserve the
+            # original record as unresolved until its actual exit evidence exists.
+            close_price = trade.get("outcome_close")
+            candle_time = trade.get("outcome_candle_time")
+            if close_price is None or candle_time is None:
+                unresolved = dict(trade)
+                unresolved["status"] = "UNRESOLVED_CLOSED_MISSING_EXIT_EVIDENCE"
+                unresolved["outcome"] = "UNRESOLVED_CLOSED_MISSING_EXIT_EVIDENCE"
+                unresolved["original_terminal_status"] = status
+                state.setdefault("unresolved", []).append(unresolved)
+            else:
+                _archive_closed(state, trade, status, int(candle_time), float(close_price))
+        else:
+            unresolved = dict(trade)
+            unresolved["status"] = "UNRESOLVED_" + status
+            unresolved["outcome"] = "UNRESOLVED_" + status
+            state.setdefault("unresolved", []).append(unresolved)
+    state["active"] = kept
+    return recovered
+
+
 def monitor(*, state_path: Path = STATE_PATH, client: OurbitPublicClient | None = None,
             token: str | None = None, chat_id: str | None = None,
             dry_run: bool = False) -> dict[str, int]:
@@ -50,9 +115,9 @@ def monitor(*, state_path: Path = STATE_PATH, client: OurbitPublicClient | None 
     kept: list[dict[str, Any]] = []
     counts = {"active_checked": 0, "candles_checked": 0, "tp1": 0, "tp2": 0, "sl": 0, "errors": 0}
 
+    _reconcile_sent_keys(state)
+    _recover_non_open_active(state)
     for trade in state["active"]:
-        if trade.get("status") != "OPEN":
-            continue
         try:
             interval = TIMEFRAME_TO_API[trade["timeframe"]]
             candles = client.candles(trade["symbol"], interval, count=500)
